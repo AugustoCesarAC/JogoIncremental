@@ -1,0 +1,28 @@
+{
+  "name": "Game.Editor",
+  "rootNamespace": "JogoIncremental.Editor",
+  "references": [
+    "Game.Core",
+    "Game.Runtime",
+    "Unity.AI.Navigation",
+    "Unity.AI.Navigation.Editor",
+    "Unity.Cinemachine",
+    "Unity.Mathematics",
+    "Unity.Splines",
+    "Unity.Animation.Rigging",
+    "Unity.RenderPipelines.Core.Runtime",
+    "Unity.RenderPipelines.Universal.Runtime",
+    "glTFast"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

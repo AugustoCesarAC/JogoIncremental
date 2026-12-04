@@ -1,0 +1,15 @@
+{
+  "base_path": "C:/ProjetoGame/_BaseEstudio",
+  "remote_url": "https://github.com/AugustoCesarAC/_BaseEstudio.git",
+  "ultimo_commit_sincronizado": "70ee3f4",
+  "ultima_tag": "v1.1",
+  "data_sincronia": "2026-12-04",
+  "modulos_adotados": [
+    "00_Comum/01_Regras_e_Agentes",
+    "00_Comum/02_Automacao_e_Testes",
+    "00_Comum/03_Blender_Heroi_e_LOD",
+    "00_Comum/05_Codigo_Base_Unity/Camera_Isometrica_e_Cutaway",
+    "00_Comum/05_Codigo_Base_Unity/Localizacao_e_UI",
+    "00_Comum/05_Codigo_Base_Unity/Save_e_Boot"
+  ]
+}

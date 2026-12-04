@@ -1,0 +1,38 @@
+key,pt-BR,en,es,zh-Hans
+game.title,Alquimista Urbano Lo-Fi,Lo-Fi Urban Alchemist,Alquimista Urbano Lo-Fi,都市低保真炼金师
+ui.build_mode,Modo Construção (B),Build Mode (B),Modo Construcción (B),建造模式 (B)
+ui.phone,Celular (Tab),Phone (Tab),Celular (Tab),手机 (Tab)
+ui.grimoire,Grimório de Alquimia,Alchemy Grimoire,Grimorio de Alquimia,炼金魔典
+ui.confirm,Confirmar,Confirm,Confirmar,确认
+ui.cancel,Cancelar,Cancel,Cancelar,取消
+room.porao_inicial.name,Porão Chuvoso,Rainy Basement,Sótano Lluvioso,雨夜地下室
+room.loft_centro.name,Loft Noturno,Night Loft,Loft Nocturno,夜色阁楼
+item.pot_clay.name,Vaso de Barro Artesanal,Artisanal Clay Pot,Maceta de Barro Artesanal,手工陶盆
+item.grow_lamp_uv.name,Luminária UV Quente,Warm UV Grow Lamp,Lámpara UV Cálida,暖光紫外生长灯
+item.packing_bench.name,Bancada de Embalagem,Packing Workbench,Mesa de Empaque,包装工作台
+item.carbon_filter.name,Exaustor c/ Filtro de Carvão,Carbon Filter Exhaust,Extractor con Filtro de Carbón,活性炭排风扇
+miniscene.step_progress,Passo {0} de {1},Step {0} of {1},Paso {0} de {1},第 {0}/{1} 步
+miniscene.pot.cut_bag,Cortar saco de substrato,Cut soil bag,Cortar bolsa de sustrato,剪开营养土袋
+miniscene.pot.pour_soil,Inclinar e despejar a terra até a faixa,Tilt and pour soil into the target band,Inclinar y verter tierra hasta la franja,倾斜倒入泥土至目标线
+miniscene.pot.plant_seed,Plantar semente e cobrir,Plant seed and cover,Plantar semilla y cubrir,播下种子并覆土
+miniscene.pot.water,Regar na umidade ideal,Water to ideal moisture,Regar a la humedad ideal,浇水至理想湿度
+miniscene.pot.trim_pack,Podar folhas e selar pacote,Trim leaves and seal pouch,Podar hojas y sellar paquete,修剪叶片并封袋
+grade.standard,Padrão,Standard,Estándar,标准品
+grade.silver,Prata,Silver,Plata,白银级
+grade.gold,Ouro,Gold,Oro,黄金级
+grade.signature_s,Assinatura S,Signature S,Firma S,大师S级
+grid.refusal.out_of_bounds,Fora dos limites do cômodo,Outside room bounds,Fuera de los límites del cuarto,超出房间边界
+grid.refusal.blocks_door,Não pode bloquear a porta de entrada,Cannot block the entrance door,No puede bloquear la puerta de entrada,不能堵住入口门
+grid.refusal.front_blocked_wall,A frente da estação precisa ficar livre,Station front must remain clear,El frente de la estación debe quedar libre,工作台正面必须留空
+grid.refusal.cell_occupied,Espaço já ocupado por outro móvel,Cell already occupied by furniture,Espacio ya ocupado por otro mueble,该格已被其他家具占用
+grid.refusal.blocks_station_access,Bloqueia o acesso frontal de outra estação,Blocks front access to another station,Bloquea el acceso frontal de otra estación,挡住了其他工作台的正面通道
+grid.refusal.front_blocked_item,Há um móvel bloqueando a frente desta estação,Furniture is blocking this station's front,Hay un mueble bloqueando el frente de esta estación,正前方有家具阻挡
+risk.calm,Ambiente Discreto & Equilibrado,Discreet & Balanced Room,Ambiente Discreto y Equilibrado,隐蔽且平衡
+risk.neighbor_curious,Síndico no interfone! Instale filtros de aroma.,Landlord on the intercom! Add odor filters.,¡Conserje en el interfono! Instala filtros de olor.,房东按门铃了！请增加除味滤网。
+risk.breaker_tripped,Disjuntor caiu! Clique no quadro de força para religar.,Breaker tripped! Click the fuse box to reset.,¡Saltó el disyuntor! Haz clic en el cuadro eléctrico.,跳闸了！点击配电箱复位。
+risk.street_spot_hot,Ponto de entrega visado. Alterne a rota no celular.,Delivery spot is hot. Switch routes on your phone.,Punto de entrega vigilado. Cambia de ruta en el celular.,交货点受关注，请在手机上切换地点。
+prestige.action,Queimar o Chip & Vender a Rede (+{0} Selos),Burn SIM & Sell Network (+{0} Seals),Quemar Chip y Vender Red (+{0} Sellos),销毁电话卡并出售网络（+{0} 印记）
+prestige.branch.master_hands,Mãos de Mestre,Master Hands,Manos de Maestro,大师之手
+prestige.branch.feng_shui,Feng Shui Subterrâneo,Subterranean Feng Shui,Feng Shui Subterráneo,地下风水
+prestige.branch.shadow,Sombra & Vizinhança,Shadow & Neighborhood,Sombra y Vecindario,暗影与邻里
+prestige.branch.heirloom,Sementes de Herança,Heirloom Seeds,Semillas de Herencia,传世良种
