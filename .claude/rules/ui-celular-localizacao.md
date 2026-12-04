@@ -11,5 +11,5 @@ paths:
 
 # UI Toolkit, Celular e Localização Estrita
 
-- **UI Toolkit Exclusivo:** HUD enxuta, Celular no canto (`Tab` ou clique no mouse), Modo Construção (`B` ou botão) e Telas de Venda construídas em UI Toolkit (`UXML`/`USS`).
+- **UI Toolkit Exclusivo (`BasementHudController`, `UXML` / `USS` ou árvore em C#):** HUD enxuta com alternância Porão/Beco (`V`), Modal 3D lateral, Gaveta do Grimório Vivo (`G`) para Prestígio e Talentos, Celular retrátil (`Tab`) com Pedidos (Entrega Rápida ou Beco +30%)/Catálogo/Equipe e Modo Construção (`B`).
 - **Zero String Hardcoded (`LocalizationCsvValidatorRules`, `Loc`, `LocalizedTree`):** `Assets/_Game/Resources/Localization/strings.csv` mantém paridade estrita RFC-4180 em 4 idiomas (`pt-BR`, `en`, `es`, `zh-Hans`), sem BOM UTF-8, auditada por `LocalizationTests` no `testes_core.py`.

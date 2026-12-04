@@ -1,9 +1,9 @@
 # JogoIncremental (Alquimista Urbano Lo-Fi) — Regras Universais (`CLAUDE.md`)
 
 > **Engine & Stack:** Unity `6000.4.0f1` + URP `17.4.0` + Input System + AI Navigation + Cinemachine `3.1.7` + Animation Rigging `1.4.1` + glTFast `6.20.0` + Splines `2.8.3` + UI Toolkit.
-> **Modo & Controles:** 100% Singleplayer. Jogável 100% no mouse nos cômodos/matriz *The Sims*; mini-cenas aceitam teclas opcionais e o Celular/HUD tem atalhos rápidos (`Tab`, `B`, `Q/E`, `Espaço`).
+> **Modo & Controles:** 100% Singleplayer. Jogável 100% no mouse nos cômodos/matriz *The Sims* e no Beco Chuvoso; mini-cenas aceitam teclas opcionais e HUD/Celular/Grimório têm atalhos rápidos (`Tab`, `B`, `V`, `G`, `Q/E`, `Espaço`).
 > **Namespaces:** `JogoIncremental.Core` (C# 100% puro, `noEngineReferences: true`) e `JogoIncremental` / `JogoIncremental.Editor` / `JogoIncremental.Tests`.
-> **Marco Atual:** **Marco 0 (Fundação `_BaseEstudio`) -> Marco 1 ("O Brinquedo de 30 Segundos" no Porão Lo-Fi `6×6`)**. Fontes da verdade: `Docs/2_ANDAMENTO_GDD_ALQUIMISTA_LOFI.md` e `Docs/2_ANDAMENTO_MINICENAS_ESTACOES_ARQUITETURA.md`.
+> **Marco Atual:** **Marco 0 (`_BaseEstudio`) -> Marco 1 Completo ("O Brinquedo de 30 Segundos" no Porão Lo-Fi `6×6` + Escada `D..B -> A -> S -> S+` com precisão `>= 95%` + 2ª Tela 3D Beco Chuvoso + Grimório de Prestígio + IA Playtester Evolutiva de 20 Mecânicas)**. Fontes da verdade: `Docs/2_ANDAMENTO_GDD_ALQUIMISTA_LOFI.md` e `Docs/2_ANDAMENTO_MINICENAS_ESTACOES_ARQUITETURA.md`.
 > **Acervo Base:** Sincronizado com `C:\ProjetoGame\_BaseEstudio` via `Docs/BASE_ESTUDIO_SYNC.json`.
 
 ---
@@ -42,6 +42,8 @@
   `python -I Tools/Claude/conferir_regras.py [--diff]`
 - **Trava do Editor Unity:**
   `python -I Tools/Claude/trava.py ver | pegar <dono> | soltar <dono>`
+- **Build Standalone Offline + Bateria Silenciosa da IA Playtester (5 Personas / 20 Mecânicas):**
+  `python -I Tools/Claude/rodar_ia_playtester.py --build --duracao 50 --time-scale 4.0`
 
 ---
 
@@ -49,6 +51,7 @@
 
 ```text
 Assets/_Game/
+  Scenes/                                # Boot.unity -> PoraoMarco1.unity
   Resources/Localization/strings.csv     # Tabela PT-BR, EN, ES, zh-Hans (UTF-8 sem BOM)
   Shaders/IsometricCutawayLit.shader     # Paredes maquete Cutaway URP 17 SRP-Batcher
   Scripts/
@@ -57,14 +60,21 @@ Assets/_Game/
       Camera/                            # IsometricCameraAndCutawayRules, PlanarPrimitives
       Grid/                              # RoomGridRules (matriz The Sims, rotação 90°, paredes, adjacência)
       MiniScenes/                        # MiniSceneScoreRules, StationMiniGameContract (7 gestos táteis Carbon)
-      Progression/                       # CozyRiskRules (Cheiro/Watts/Suspeita) + GrimoirePrestigeRules (Selos & 4 Ramos)
+      Production/                        # BasementSliceRules (catálogo, vasos, cura B->A, infusão S/S+, pedidos, operador)
+      Progression/                       # CozyRiskRules (Cheiro/Watts/Suspeita) + GrimoirePrestigeRules (D..S+, Selos)
+      AiTester/                          # AiAlchemistPlaytesterRules, AiEvolutionAndFunRules (5 Personas, 20 mecânicas, anti-regressão)
     Runtime/                             # Game.Runtime.asmdef (JogoIncremental)
-      Boot/                              # Bootstrap, Loc, LocalizedTree
+      Boot/                              # Bootstrap, Loc, LocalizedTree, AutomatedAudioMuteGuard
+      Room/                              # BasementRoomController (Porão 6x6 + Beco Chuvoso 3D + Grimório), AlchemistAvatarView, LoFiMaterialPalette
+      MiniScenes/                        # MiniSceneModalStage (palco 3D isolado dos 7 mini-games táteis)
+      UI/                                # BasementHudController (HUD Lo-Fi + Modal + Grimório + Celular)
+      AiTester/                          # AiAlchemistRuntimePilot (piloto autônomo em background + tour visual)
     Editor/                              # Game.Editor.asmdef (JogoIncremental.Editor)
       Guards/                            # SceneSaveGuard
-  Tests/EditMode/                        # Game.Tests.EditMode.asmdef (LocalizationTests, CoreFoundationTests)
-Docs/                                    # 2_ANDAMENTO_GDD_ALQUIMISTA_LOFI.md + BASE_ESTUDIO_SYNC.json
-Tools/Claude/                            # checar.py, testes_core.py, conferir_regras.py, status_doc.py, trava.py
+      Setup/                             # BasementSliceSetup, GameBuild (Standalone + McpOutOfPlayerBuild)
+  Tests/EditMode/                        # Game.Tests.EditMode.asmdef (LocalizationTests, CoreFoundationTests, BasementSliceRulesTests, AiAlchemistPlaytesterTests)
+Docs/                                    # 2_ANDAMENTO_GDD_ALQUIMISTA_LOFI.md + 2_ANDAMENTO_MINICENAS_ESTACOES_ARQUITETURA.md + BASE_ESTUDIO_SYNC.json
+Tools/Claude/                            # checar.py, testes_core.py, conferir_regras.py, status_doc.py, trava.py, rodar_ia_playtester.py
 ```
 
 ---
@@ -72,6 +82,7 @@ Tools/Claude/                            # checar.py, testes_core.py, conferir_r
 ## 4. Fichas por Área (`.claude/rules/`)
 
 - `.claude/rules/comodos-matriz-isometrica.md` — Câmera isométrica maquete (`FOV 25°`, `IsometricCameraAndCutawayRules`), shader `IsometricCutawayLit`, construção em matriz estilo *The Sims* (`RoomGridRules`), sinergias espaciais e caminhada do boneco no mouse.
-- `.claude/rules/minicenas-producao-operadores.md` — Dupla camada (boneco ao fundo + Modal 3D tátil na frente), passos físicos de cultivo/alquimia, notas `C..S` e automação por Operadores.
+- `.claude/rules/minicenas-producao-operadores.md` — Dupla camada (boneco ao fundo + Modal 3D tátil na frente), escada de qualidade `D..B -> A -> S -> S+` (`BasementSliceRules`) e automação por Operadores.
 - `.claude/rules/economia-riscos-prestigio.md` — Save versionado (`SaveDataRules`, `SaveWriteQueue`), 3 riscos cozy de equilíbrio (`CozyRiskRules`), expansão de mundos e Prestígio + Árvore do Grimório (`GrimoirePrestigeRules`).
 - `.claude/rules/ui-celular-localizacao.md` — UI Toolkit, Celular (`Tab`/clique), atalhos opcionais e localização estrita em 4 idiomas (`LocalizationCsvValidatorRules`, `Loc`, `LocalizedTree`).
+- `.claude/rules/qualidade-ia-playtester-build.md` — Build standalone sem Unity aberta (`GameBuild`), guarda de áudio mudo (`AutomatedAudioMuteGuard`) e IA Playtester evolutiva de 5 Personas (`AiAlchemistPlaytesterRules`, `rodar_ia_playtester.py`).
