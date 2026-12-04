@@ -5,22 +5,35 @@ ui.phone,Celular (Tab),Phone (Tab),Celular (Tab),手机 (Tab)
 ui.grimoire,Grimório de Alquimia,Alchemy Grimoire,Grimorio de Alquimia,炼金魔典
 ui.confirm,Confirmar,Confirm,Confirmar,确认
 ui.cancel,Cancelar,Cancel,Cancelar,取消
+ui.not_enough_money,Saldo insuficiente no caixa,Not enough cash,Saldo insuficiente en caja,现金不足
 room.porao_inicial.name,Porão Chuvoso,Rainy Basement,Sótano Lluvioso,雨夜地下室
 room.loft_centro.name,Loft Noturno,Night Loft,Loft Nocturno,夜色阁楼
 item.pot_clay.name,Vaso de Barro Artesanal,Artisanal Clay Pot,Maceta de Barro Artesanal,手工陶盆
+item.pot_clay.desc,Cultiva ervas do zero (teto até Nota B),Grows herbs from scratch (caps at Grade B),Cultiva hierbas desde cero (máx. Nota B),从零培育草本（最高B级）
 item.grow_lamp_uv.name,Luminária UV Quente,Warm UV Grow Lamp,Lámpara UV Cálida,暖光紫外生长灯
+item.grow_lamp_uv.desc,Halo quente que acelera vasos vizinhos,Warm halo that speeds up nearby pots,Halo cálido que acelera macetas vecinas,暖光光环，加速周围花盆生长
+item.curing_rack.name,Varal de Cura Artesanal,Artisanal Curing Rack,Tendedero de Curado Artesanal,手工风干架
+item.curing_rack.desc,Cura ramos colhidos e sobe o teto p/ Nota A,Cures harvested buds and raises cap to Grade A,Cura brotes cosechados y sube el tope a Nota A,醇化采收花苞，将上限提升至A级
+item.terpene_infuser.name,Infusor de Terpenos,Terpene Infuser,Infusor de Terpenos,萜烯萃取仪
+item.terpene_infuser.desc,Infusiona essências e libera Notas S e S+,Infuses essences and unlocks Grades S & S+,Infusiona esencias y desbloquea Notas S y S+,注入植物精华，解锁S与S+级
 item.packing_bench.name,Bancada de Embalagem,Packing Workbench,Mesa de Empaque,包装工作台
+item.packing_bench.desc,Pesa e sela pacotes prontos para venda,Weighs and seals pouches ready for sale,Pesa y sella paquetes listos para vender,称重并密封可供出售的包装
 item.carbon_filter.name,Exaustor c/ Filtro de Carvão,Carbon Filter Exhaust,Extractor con Filtro de Carbón,活性炭排风扇
+item.carbon_filter.desc,Neutraliza o aroma intenso no cômodo,Neutralizes heavy aroma across the room,Neutraliza el aroma intenso en el cuarto,中和房间内的浓郁气味
+item.lofi_radio.name,Rádio Lo-Fi Cassete,Lo-Fi Cassette Radio,Radio Lo-Fi de Casete,Lo-Fi磁带收音机
+item.lofi_radio.desc,Batidas lo-fi que animam você e a equipe,Lo-fi beats that boost room mood and pace,Ritmos lo-fi que animan el cuarto y al equipo,Lo-Fi节拍提升你与团队的工作节奏
 miniscene.step_progress,Passo {0} de {1},Step {0} of {1},Paso {0} de {1},第 {0}/{1} 步
 miniscene.pot.cut_bag,Cortar saco de substrato,Cut soil bag,Cortar bolsa de sustrato,剪开营养土袋
 miniscene.pot.pour_soil,Inclinar e despejar a terra até a faixa,Tilt and pour soil into the target band,Inclinar y verter tierra hasta la franja,倾斜倒入泥土至目标线
 miniscene.pot.plant_seed,Plantar semente e cobrir,Plant seed and cover,Plantar semilla y cubrir,播下种子并覆土
 miniscene.pot.water,Regar na umidade ideal,Water to ideal moisture,Regar a la humedad ideal,浇水至理想湿度
 miniscene.pot.trim_pack,Podar folhas e selar pacote,Trim leaves and seal pouch,Podar hojas y sellar paquete,修剪叶片并封袋
-grade.standard,Padrão,Standard,Estándar,标准品
-grade.silver,Prata,Silver,Plata,白银级
-grade.gold,Ouro,Gold,Oro,黄金级
-grade.signature_s,Assinatura S,Signature S,Firma S,大师S级
+grade.d,D - Rústico,D - Rough,D - Rústico,D级-粗糙
+grade.c,C - Comum,C - Common,C - Común,C级-普通
+grade.b,B - Fresco (Máx. Vaso),B - Fresh (Pot Max),B - Fresco (Máx. Maceta),B级-鲜品(花盆上限)
+grade.a,A - Curado Fino,A - Fine Cured,A - Curado Fino,A级-精制醇化
+grade.s,S - Puro Terpeno,S - Pure Terpene,S - Puro Terpeno,S级-纯正萜烯
+grade.s_plus,S+ - Obra-Prima Alquímica,S+ - Alchemical Masterpiece,S+ - Obra Maestra Alquímica,S+级-炼金杰作
 grid.refusal.out_of_bounds,Fora dos limites do cômodo,Outside room bounds,Fuera de los límites del cuarto,超出房间边界
 grid.refusal.blocks_door,Não pode bloquear a porta de entrada,Cannot block the entrance door,No puede bloquear la puerta de entrada,不能堵住入口门
 grid.refusal.front_blocked_wall,A frente da estação precisa ficar livre,Station front must remain clear,El frente de la estación debe quedar libre,工作台正面必须留空
@@ -36,3 +49,68 @@ prestige.branch.master_hands,Mãos de Mestre,Master Hands,Manos de Maestro,大�
 prestige.branch.feng_shui,Feng Shui Subterrâneo,Subterranean Feng Shui,Feng Shui Subterráneo,地下风水
 prestige.branch.shadow,Sombra & Vizinhança,Shadow & Neighborhood,Sombra y Vecindario,暗影与邻里
 prestige.branch.heirloom,Sementes de Herança,Heirloom Seeds,Semillas de Herencia,传世良种
+hud.money,Caixa,Cash,Caja,资金
+hud.raw_stock,Colhidos,Harvested,Cosechados,鲜采库存
+hud.cured_stock,Curados,Cured,Curados,醇化库存
+hud.packed_stock,Embalados,Packed,Empacados,成品包装
+hud.rotate_cam_q,Girar (Q),Rotate (Q),Girar (Q),旋转视角 (Q)
+hud.rotate_cam_e,Girar (E),Rotate (E),Girar (E),旋转视角 (E)
+hud.build_hint,"Clique na grade para posicionar • Clique direito/R gira • B fecha","Click grid to place • Right-click/R rotates • B closes","Clic en la cuadrícula para colocar • Clic der./R gira • B cierra","点击网格放置 • 右键/R旋转 • B关闭"
+station.pot.empty,Vaso vazio (Clique p/ plantar),Empty pot (Click to plant),Maceta vacía (Clic para plantar),空花盆（点击种植）
+station.pot.growing,Crescendo...,Growing...,Creciendo...,生长中...
+station.pot.needs_water,Precisa de água (Clique p/ regar),Needs water (Click to water),Necesita agua (Clic para regar),需要浇水（点击浇水）
+station.pot.ready_harvest,Pronto p/ colher! (Clique),Ready to harvest! (Click),¡Listo para cosechar! (Clic),可采收！（点击）
+station.curing.ready,Varal pronto (Clique p/ curar ramos),Rack ready (Click to cure buds),Tendedero listo (Clic para curar brotes),风干架就绪（点击醇化花苞）
+station.infuser.ready,Infusor pronto (Clique p/ elevar nota),Infuser ready (Click to boost grade),Infusor listo (Clic para subir nota),萃取仪就绪（点击提升品级）
+station.bench.ready,Bancada pronta (Clique p/ embalar),Bench ready (Click to pack),Mesa lista (Clic para empacar),工作台就绪（点击包装）
+modal.close_esc,Fechar (Esc),Close (Esc),Cerrar (Esc),关闭 (Esc)
+modal.score_preview,Precisão: {0}% -> Nota {1},Accuracy: {0}% -> Grade {1},Precisión: {0}% -> Nota {1},精准度：{0}% -> 品级 {1}
+modal.pot.title_plant,Preparar Vaso & Semear,Prep Pot & Sow Seed,Preparar Maceta y Sembrar,整土与播种
+modal.pot.hint_snip,Clique/arraste nas 4 abas do topo para cortar o saco,Click/drag across the 4 top tabs to cut open the bag,Haz clic/arrastra por las 4 pestañas para abrir la bolsa,点击或划过顶部4个切口剪开土袋
+modal.pot.hint_pour,"Segure sobre o vaso, incline no Botão Direito/Scroll e sacuda o mouse!","Hold over the pot, tilt with Right-Click/Scroll and shake the mouse!","Mantén sobre la maceta, inclina con Clic Der./Rueda y agita el ratón!",悬停在花盆上方，用右键或滚轮倾斜并晃动鼠标！
+modal.pot.hint_seed,"Clique na rolha, vire o tubinho na cova e feche os 3 montinhos de terra","Pop the cork, tip the vial into the hollow and cover the 3 soil mounds","Quita el corcho, vuelca el tubito en el hoyo y cubre los 3 montículos",拔开瓶塞，将种子倒入小坑并盖好3个小土堆
+modal.pot.title_water,Regar o Vaso,Water the Pot,Regar la Maceta,为花盆浇水
+modal.pot.hint_water,Incline o regador e acompanhe os 3 anéis secos na terra,Tilt the watering can and follow the 3 dry rings on the soil,Inclina la regadera y sigue los 3 anillos secos en la tierra,倾斜水壶，对准泥土上的3个干燥圈浇水
+modal.pot.title_harvest,Poda & Colheita,Trim & Harvest,Poda y Cosecha,修剪与采收
+modal.pot.hint_harvest,Gire o vaso (A/D ou Botão Direito) e corte os 4 ramos maduros,Rotate the pot (A/D or Right-Click) and snip the 4 ripe branches,Gira la maceta (A/D o Clic Derecho) y corta las 4 ramas maduras,旋转花盆（A/D或右键）并剪下4根成熟枝条
+modal.cure.title,Varal de Cura Artesanal,Artisanal Curing Rack,Tendedero de Curado Artesanal,手工风干醇化
+modal.cure.hint,Pendure os 3 ramos nos ganchos e mantenha o fluxo de ar na faixa verde (sobe teto p/ A!),Hang the 3 buds on hooks and keep airflow in the green zone (raises cap to A!),Cuelga los 3 brotes y mantén el flujo de aire en la zona verde (¡sube tope a A!),将3根花枝挂上挂钩，并将风量保持在绿色区间（上限升至A级！）
+modal.infuse.title,Infusor de Terpenos,Terpene Infuser,Infusor de Terpenos,萜烯精华萃取
+modal.infuse.hint,Pingue a essência botânica na espiral dourada (sobe teto p/ S / S+!),Drip botanical essence onto the golden spiral (raises cap to S / S+!),Gotea la esencia botánica en la espiral dorada (¡sube tope a S / S+!),将植物精华滴入金色螺旋中（上限升至S / S+级！）
+modal.pack.title,Bancada de Embalagem,Packing Workbench,Mesa de Empaque,包装工作台
+modal.pack.hint,"Solte os brotos no funil, puxe o fecho Ziplock até o fim e envie à bandeja","Drop the buds into the funnel, zip the pouch all the way and send to tray","Suelta los brotes en el embudo, cierra el Ziplock hasta el final y envía a la bandeja",将花苞放入漏斗，拉紧密封条并送入出货托盘
+phone.tab.orders,Pedidos,Orders,Pedidos,订单
+phone.tab.shop,Catálogo,Shop,Catálogo,商店
+phone.tab.crew,Equipe,Crew,Equipo,团队
+phone.order.deliver_btn,Entregar ({0}x) por {1},Deliver ({0}x) for {1},Entregar ({0}x) por {1},交付 ({0}x) 赚取 {1}
+phone.order.min_grade,Pede mín.: {0},Min. grade: {0},Mín. pedido: {0},最低要求：{0}
+phone.order.need_pack,Embale pacotes na bancada primeiro,Pack pouches at the workbench first,Empaca paquetes en la mesa primero,请先在工作台完成包装
+phone.client.1.name,Maya (Estúdio Lo-Fi),Maya (Lo-Fi Studio),Maya (Estudio Lo-Fi),玛雅（Lo-Fi录音室）
+phone.client.1.msg,Chuva lá fora e beat no fone. Manda algo leve pra inspirar a mixagem de hoje.,Rain outside and beats in my headphones. Send something smooth for tonight's mix.,Lluvia afuera y beats en los audífonos. Manda algo suave para la mezcla de hoy.,窗外下着雨，耳机里放着节拍。来点温和的帮我找找混音灵感。
+phone.client.2.name,Léo (Turno da Madrugada),Leo (Night Shift),Leo (Turno Nocturno),里奥（夜班守夜人）
+phone.client.2.msg,Fechei a livraria tarde. Quero um lote bem curado pra relaxar antes de dormir.,Closed the bookshop late. Looking for a well-cured batch to unwind before bed.,Cerré tarde la librería. Busco un lote bien curado para relajarme antes de dormir.,书店刚打烊，想要一份醇化到位的放松一下再睡。
+phone.client.3.name,Helena (Colecionadora),Helena (Collector),Helena (Coleccionista),海伦娜（鉴赏藏家）
+phone.client.3.msg,Só aceito aroma puro e acabamento impecável. Pago bem pela sua melhor safra.,Only pure aroma and spotless finish will do. I pay top dollar for your finest batch.,Solo acepto aroma puro y acabado impecable. Pago bien por tu mejor cosecha.,我只收香气纯正、品相无可挑剔的珍品。好货高价。
+phone.crew.botanist_name,Téo — Botânico Aprendiz,Theo — Apprentice Botanist,Teo — Botánico Aprendiz,提奥 — 见习植物师
+phone.crew.botanist_desc,Rega e colhe vasos automaticamente enquanto você cria no porão.,Waters and harvests pots automatically while you craft in the basement.,Riega y cosecha macetas automáticamente mientras trabajas en el sótano.,你在地下室忙别的事时，他会自动浇水并采收花盆。
+phone.crew.hire_btn,Contratar por {0},Hire for {0},Contratar por {0},雇佣 ({0})
+phone.crew.hired_status,Operador Ativo: {0},Active Operator: {0},Operador Activo: {0},在岗成员：{0}
+ui.alley_go,Ir ao Beco (V),Go to Alley (V),Ir al Callejón (V),前往雨巷 (V)
+ui.alley_back_basement,Voltar ao Porão (V),Back to Basement (V),Volver al Sótano (V),返回地下室 (V)
+modal.alley.title,Entrega Discreta no Beco (+30%),Discreet Alley Handoff (+30%),Entrega Discreta en Callejón (+30%),雨巷隐秘交货 (+30%)
+modal.alley.hint,Clique nas 3 notas para conferir e deslize o pacote pela fresta!,Click the 3 bills to verify and slide the pouch through the gap!,¡Haz clic en los 3 billetes para verificar y desliza el paquete!,点击核对3张钞票并将密封袋滑过窗缝！
+phone.order.alley_btn,Vender no Beco (+30%),Sell in Alley (+30%),Vender en Callejón (+30%),去雨巷当面交货 (+30%)
+ui.grimoire_btn,Grimório (G),Grimoire (G),Grimorio (G),炼金魔典 (G)
+grimoire.header,Selos de Alquimia: {0}  •  Ciclos de Lenda: {1},Alchemy Seals: {0}  •  Legend Cycles: {1},Sellos de Alquimia: {0}  •  Ciclos de Leyenda: {1},炼金印记：{0}  •  传奇轮回：{1}
+grimoire.prestige_ready,Queimar o Chip & Prestigiar (+{0} Selos),Burn SIM & Prestige (+{0} Seals),Quemar Chip y Prestigiar (+{0} Sellos),销毁电话卡并转生（+{0} 印记）
+grimoire.prestige_locked,Meta p/ Prestigiar: {0} / {1},Prestige Goal: {0} / {1},Meta de Prestigio: {0} / {1},转生目标：{0} / {1}
+grimoire.talent_unlocked,Aprendido,Unlocked,Aprendido,已习得
+grimoire.talent_buy,Aprender ({0} Selos),Unlock ({0} Seals),Aprender ({0} Sellos),学习（{0} 印记）
+grimoire.talent.golden_zone.name,Zona Dourada,Golden Zone,Zona Dorada,黄金区间
+grimoire.talent.golden_zone.desc,Amplia a precisão nas mini-cenas e facilita atingir S+.,Expands mini-scene precision and makes reaching S+ easier.,Amplía la precisión en minijuegos y facilita llegar a S+.,扩大迷你工序精准区间，更容易达成S+。
+grimoire.talent.alchemist_template.name,Gabarito do Alquimista,Alchemist Template,Plantilla del Alquimista,炼金师母版
+grimoire.talent.alchemist_template.desc,Seus Operadores herdam a maior Nota manual que você gravou!,Your Operators inherit the highest manual Grade you recorded!,¡Tus Operadores heredan la mejor Nota manual que registraste!,你的操作员将继承你亲手创下的最高品质等级！
+grimoire.talent.hidden_wiring.name,Fiação & Halo Lo-Fi,Lo-Fi Wiring & Halo,Cableado y Halo Lo-Fi,低保真暗线与光环
+grimoire.talent.hidden_wiring.desc,+320W no disjuntor e aumenta o alcance da Luz UV para 3 células.,+320W breaker capacity and expands UV Lamp reach to 3 cells.,+320W en el disyuntor y amplía el alcance UV a 3 celdas.,配电箱容量+320W，紫外灯覆盖范围扩大至3格。
+grimoire.talent.vip_rolodex.name,Agenda Criptografada,Encrypted Rolodex,Agenda Cifrada,加密客户名录
+grimoire.talent.vip_rolodex.desc,Começa novos ciclos com $300 e clientes pagam +25% em tudo.,Start new cycles with $300 and clients pay +25% on all orders.,Empieza ciclos con $300 y los clientes pagan +25% en todo.,新轮回初始资金提升至$300，所有订单报酬+25%。

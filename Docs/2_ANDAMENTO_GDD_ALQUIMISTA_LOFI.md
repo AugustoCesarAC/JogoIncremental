@@ -27,8 +27,8 @@ Aprendizado central trazido do `_BaseEstudio` (*Assalto Manager* e *V8 Vendetta*
 - **Exemplos do Ciclo Inicial (Erva Artesanal no Porão):**
   1. **Preparar Substrato:** puxar a tesoura na linha pontilhada do saco de terra → inclinar o saco (`MeasureStep`) despejando a terra preta até a faixa verde/dourada do vaso.
   2. **Semear & Regar:** afundar a semente com o dedo (`ClickStep`) → inclinar o regador mantendo o fluxo na umidade ideal.
-  3. **Poda Artesanal (*Trimming*):** cortar folhinhas secas ao redor do broto maduro para elevar o *Grau Artesanal* (`Comum -> Prata -> Ouro -> Assinatura S`).
-  4. **Pesagem & Embalagem:** colocar na balança digital, fechar o *ziplock* selado e colar o rótulo da sua cepa.
+  3. **Poda Artesanal (*Trimming*):** cortar os ramos maduros girando o vaso (`360°`). **Regra de Teto por Estações:** a flor recém-colhida do Vaso Básico tem **teto máximo `Nota B`** (`D -> C -> B`), incentivando refinar a safra nas estações seguintes (**Varal de Cura** sobe o teto para **`A`**, e **Infusor de Terpenos / Insumos Especiais** sobem para **`S`** e **`S+`** — cada estação com seu próprio mini-game pontuado!).
+  4. **Pesagem & Embalagem:** colocar no funil da bancada, fechar o *ziplock* selado (também pontuado!) e enviar à cesta de vendas.
 
 ---
 

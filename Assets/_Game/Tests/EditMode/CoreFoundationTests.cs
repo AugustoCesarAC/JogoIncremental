@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using System.IO;
+using System.Runtime.CompilerServices;
 using JogoIncremental.Core;
 using NUnit.Framework;
 
@@ -91,22 +93,82 @@ namespace JogoIncremental.Tests
         [Test]
         public void GrimoirePrestigeRules_RewardsDiversityAndTransfersSignatureSToOperators()
         {
-            Assert.IsFalse(GrimoirePrestigeRules.CanPrestige(10_000, 1));
-            Assert.IsTrue(GrimoirePrestigeRules.CanPrestige(25_000, 1));
+            Assert.AreEqual(2200L, GrimoirePrestigeRules.BasePrestigeNetWorthThreshold);
+            Assert.IsFalse(GrimoirePrestigeRules.CanPrestige(1000L, 1));
+            Assert.IsTrue(GrimoirePrestigeRules.CanPrestige(GrimoirePrestigeRules.BasePrestigeNetWorthThreshold, 1));
 
-            int sealsMono = GrimoirePrestigeRules.CalculateEarnedSeals(25_000, discoveredRecipesCount: 1, loyalVipClientsCount: 0);
-            int sealsDiverse = GrimoirePrestigeRules.CalculateEarnedSeals(25_000, discoveredRecipesCount: 3, loyalVipClientsCount: 2);
+            int sealsMono = GrimoirePrestigeRules.CalculateEarnedSeals(
+                GrimoirePrestigeRules.BasePrestigeNetWorthThreshold,
+                discoveredRecipesCount: 1,
+                loyalVipClientsCount: 0);
+            int sealsDiverse = GrimoirePrestigeRules.CalculateEarnedSeals(
+                GrimoirePrestigeRules.BasePrestigeNetWorthThreshold,
+                discoveredRecipesCount: 3,
+                loyalVipClientsCount: 2);
             Assert.Greater(sealsDiverse, sealsMono);
 
-            // Sem o talento Gabarito do Alquimista, operador nível 1 produz Standard mesmo se o jogador já tirou S.
+            // Sem o talento Gabarito do Alquimista, operador nível 1 produz grau C mesmo se o jogador já tirou S.
             Assert.AreEqual(
-                CraftGrade.Standard,
-                GrimoirePrestigeRules.ResolveOperatorOutputGrade(CraftGrade.SignatureS, hasAlchemistTemplateTalent: false, operatorSkillLevel: 1));
+                CraftGrade.C,
+                GrimoirePrestigeRules.ResolveOperatorOutputGrade(
+                    CraftGrade.S,
+                    installedStationsCeiling: CraftGrade.S,
+                    hasAlchemistTemplateTalent: false,
+                    operatorSkillLevel: 1));
 
-            // Com o talento Gabarito do Alquimista + Nota S manual gravada, o operador herda SignatureS!
+            // Com o talento Gabarito do Alquimista + Nota S manual gravada, o operador herda S (limitado ao teto das estações)!
             Assert.AreEqual(
-                CraftGrade.SignatureS,
-                GrimoirePrestigeRules.ResolveOperatorOutputGrade(CraftGrade.SignatureS, hasAlchemistTemplateTalent: true, operatorSkillLevel: 1));
+                CraftGrade.S,
+                GrimoirePrestigeRules.ResolveOperatorOutputGrade(
+                    CraftGrade.S,
+                    installedStationsCeiling: CraftGrade.S,
+                    hasAlchemistTemplateTalent: true,
+                    operatorSkillLevel: 1));
+
+            // Vaso básico cru NUNCA passa da nota B mesmo com 100% de precisão!
+            float perfectPotScore = GrimoirePrestigeRules.EvaluateRawPotHarvestScore(1f, 1f, 1f);
+            Assert.AreEqual(CraftGrade.B, GrimoirePrestigeRules.ScoreToGrade(perfectPotScore, CraftGrade.B));
+
+            // Passando pelo Varal de Cura (teto A) -> Estação de Terpenos (teto S) -> Prensa/Insumo Ouro (teto S+), sobe degrau por degrau!
+            float curedScore = GrimoirePrestigeRules.ApplyRefinementStationScore(perfectPotScore, CraftGrade.A, 1f, 15f);
+            Assert.AreEqual(CraftGrade.A, GrimoirePrestigeRules.ScoreToGrade(curedScore, CraftGrade.A));
+            float infusedScore = GrimoirePrestigeRules.ApplyRefinementStationScore(curedScore, CraftGrade.S, 1f, 15f);
+            Assert.AreEqual(CraftGrade.S, GrimoirePrestigeRules.ScoreToGrade(infusedScore, CraftGrade.S));
+            float masterScore = GrimoirePrestigeRules.ApplyRefinementStationScore(infusedScore, CraftGrade.SPlus, 1f, 15f);
+            Assert.AreEqual(CraftGrade.SPlus, GrimoirePrestigeRules.ScoreToGrade(masterScore, CraftGrade.SPlus));
+        }
+
+        [Test]
+        public void GrimoireTalents_UnlockWithSeals_AndApplyGameplayBonuses()
+        {
+            var unlocked = new HashSet<string>();
+
+            // Estado inicial sem talentos desbloqueados
+            Assert.AreEqual(150, GrimoirePrestigeRules.StartingCashForRun(unlocked));
+            Assert.AreEqual(0f, GrimoirePrestigeRules.ExtraBreakerWattsFromTalents(unlocked), 1e-4f);
+            Assert.AreEqual(2, GrimoirePrestigeRules.LampManhattanRadiusFromTalents(unlocked));
+            Assert.AreEqual(1.0f, GrimoirePrestigeRules.VipPayoutBonusMultiplier(unlocked, prestigeCount: 0), 1e-4f);
+
+            // Selos insuficientes ou ID inválido não desbloqueiam
+            int fewSeals = 1;
+            Assert.IsFalse(GrimoirePrestigeRules.TryUnlockTalent(unlocked, ref fewSeals, GrimoirePrestigeRules.TalentHiddenWiring));
+            Assert.AreEqual(1, fewSeals);
+            Assert.IsFalse(GrimoirePrestigeRules.TryUnlockTalent(unlocked, ref fewSeals, "talento.inexistente"));
+
+            // Desbloqueia Fiação Oculta (2 selos) + Rede VIP (2 selos) e valida bônus acumuláveis
+            int availableSeals = 4;
+            Assert.IsTrue(GrimoirePrestigeRules.TryUnlockTalent(unlocked, ref availableSeals, GrimoirePrestigeRules.TalentHiddenWiring));
+            Assert.AreEqual(2, availableSeals);
+            Assert.IsFalse(GrimoirePrestigeRules.TryUnlockTalent(unlocked, ref availableSeals, GrimoirePrestigeRules.TalentHiddenWiring));
+
+            Assert.AreEqual(320f, GrimoirePrestigeRules.ExtraBreakerWattsFromTalents(unlocked), 1e-4f);
+            Assert.AreEqual(3, GrimoirePrestigeRules.LampManhattanRadiusFromTalents(unlocked));
+
+            Assert.IsTrue(GrimoirePrestigeRules.TryUnlockTalent(unlocked, ref availableSeals, GrimoirePrestigeRules.TalentVipRolodex));
+            Assert.AreEqual(0, availableSeals);
+
+            Assert.AreEqual(300, GrimoirePrestigeRules.StartingCashForRun(unlocked));
+            Assert.AreEqual(1.25f * 1.08f, GrimoirePrestigeRules.VipPayoutBonusMultiplier(unlocked, prestigeCount: 1), 1e-4f);
         }
 
         [Test]
@@ -188,6 +250,61 @@ namespace JogoIncremental.Tests
             shakenBag.ContainerFill01 = 0.82f;
             float cleanScore = StationMiniGameContract.EvaluatePourStepScore01(in shakenBag);
             Assert.GreaterOrEqual(cleanScore, 0.95f);
+        }
+
+        [Test]
+        public void BasementSceneYaml_PreservesNonNullPanelSettingsAfterNewSceneSingle()
+        {
+            string scenePath = ResolveScenePath();
+            Assert.IsTrue(File.Exists(scenePath), $"Cena PoraoMarco1.unity não encontrada em: {scenePath}");
+
+            string yaml = File.ReadAllText(scenePath);
+            Assert.IsTrue(yaml.Contains("UnityEngine.UIElements.UIDocument"), "PoraoMarco1.unity deve conter UIDocument da HUD.");
+            Assert.IsFalse(
+                yaml.Contains("m_PanelSettings: {fileID: 0}"),
+                "Regressão NewScene(Single): m_PanelSettings serializado como {fileID: 0} deixa a HUD UI Toolkit invisível!");
+        }
+
+        [Test]
+        public void HudOverlayVisibility_ShowsModalImmediately_AndAutoClearsSideDrawersDuringMiniScene()
+        {
+            HudOverlayVisibility modalActive = StationMiniGameContract.ComputeHudOverlayVisibility(
+                isModalOpen: true,
+                isPhoneOpen: true,
+                isGrimoireOpen: true,
+                isBuildMode: true);
+
+            Assert.IsTrue(modalActive.ShowModalWindow);
+            Assert.IsFalse(modalActive.ShowPhoneDrawer);
+            Assert.IsFalse(modalActive.ShowGrimoireDrawer);
+            Assert.IsFalse(modalActive.ShowBuildToolbar);
+
+            HudOverlayVisibility modalClosed = StationMiniGameContract.ComputeHudOverlayVisibility(
+                isModalOpen: false,
+                isPhoneOpen: true,
+                isGrimoireOpen: false,
+                isBuildMode: true);
+
+            Assert.IsFalse(modalClosed.ShowModalWindow);
+            Assert.IsTrue(modalClosed.ShowPhoneDrawer);
+            Assert.IsFalse(modalClosed.ShowGrimoireDrawer);
+            Assert.IsTrue(modalClosed.ShowBuildToolbar);
+        }
+
+        static string ResolveScenePath([CallerFilePath] string callerFile = "")
+        {
+            if (!string.IsNullOrEmpty(callerFile))
+            {
+                DirectoryInfo dir = Directory.GetParent(callerFile);
+                while (dir != null)
+                {
+                    string candidate = Path.Combine(dir.FullName, "Assets", "_Game", "Scenes", "PoraoMarco1.unity");
+                    if (File.Exists(candidate))
+                        return candidate;
+                    dir = dir.Parent;
+                }
+            }
+            return Path.GetFullPath("Assets/_Game/Scenes/PoraoMarco1.unity");
         }
     }
 }

@@ -221,7 +221,7 @@ namespace JogoIncremental.Core
         public const float YawStepDegrees = 90.0f;
         public const int YawQuadrantCount = 4;
 
-        public const float MinBoomDistanceMeters = 20.0f;
+        public const float MinBoomDistanceMeters = 8.0f;
         public const float MaxBoomDistanceMeters = 48.0f;
         public const float DefaultBoomDistanceMeters = 32.0f;
         public const float DefaultFocusHeightMeters = 1.10f;

@@ -1,23 +1,28 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using JogoIncremental.Core;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace JogoIncremental
 {
     /// <summary>
     /// Ponto de entrada explícito de inicialização do <c>JogoIncremental</c> (sem singletons preguiçosos soltos).
     /// Inicializa em ordem conhecida: localização (<see cref="Loc"/>) -&gt; fila assíncrona de save (<see cref="SaveWriteQueue"/>)
-    /// -&gt; carregamento/migração do <see cref="SaveGameData"/>.
+    /// -&gt; carregamento/migração do <see cref="SaveGameData"/> e transição da Boot para PoraoMarco1.
     /// </summary>
     [DefaultExecutionOrder(-900)]
     public sealed class Bootstrap : MonoBehaviour
     {
+        public const string DefaultGameplaySceneName = "PoraoMarco1";
+
         [SerializeField] string defaultSaveSlot = "slot_1";
         [SerializeField] string defaultProfileId = "default";
         [SerializeField] bool persistAcrossScenes = true;
 
+        static Bootstrap _activeInstance;
         bool _initialized;
         bool _isBotScenario;
 
@@ -33,8 +38,23 @@ namespace JogoIncremental
 
         void Awake()
         {
+            if (_activeInstance != null && _activeInstance != this)
+            {
+                Destroy(gameObject);
+                return;
+            }
+            _activeInstance = this;
+
             if (!_initialized)
                 InitializeFromEnvironment();
+        }
+
+        void Start()
+        {
+            if (Application.isPlaying && SceneManager.GetActiveScene().name == AiTesterBuildRules.BootSceneName)
+            {
+                SceneManager.LoadScene(DefaultGameplaySceneName);
+            }
         }
 
         void OnApplicationQuit()
