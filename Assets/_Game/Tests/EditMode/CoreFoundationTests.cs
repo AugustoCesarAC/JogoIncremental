@@ -329,8 +329,22 @@ namespace JogoIncremental.Tests
             float pourRight = StationMiniGameContract.StepTiltAndShakePour(ref bag, 0.25f);
             Assert.Greater(pourRight, 0f);
 
-            // 3) Tubinho de semente: inclina com A até liberar, escorre até o centro e cobre 3 terrinhas
+            // 3) Tubinho de semente: sem tirar a tampa não solta; após TryPopSeedVialCap, inclina com A até liberar, escorre até o centro e cobre 3 terrinhas
             var seed = new SeedSowStepState();
+            Assert.IsFalse(seed.CapPopped);
+            bool releasedBeforeCap = StationMiniGameContract.StepSeedVialTiltAndSlide(
+                ref seed,
+                horizontalKeyAxis: -1f,
+                isOverPotOpening: true,
+                landingRadialDist01: 0.75f,
+                dtSeconds: 0.5f);
+            Assert.IsFalse(releasedBeforeCap);
+            Assert.IsFalse(seed.SeedReleased);
+            Assert.IsFalse(seed.SeedDroppedInHole);
+
+            Assert.IsTrue(StationMiniGameContract.TryPopSeedVialCap(ref seed));
+            Assert.IsTrue(seed.CapPopped);
+
             for (int i = 0; i < 10 && !seed.SeedReleased; i++)
             {
                 StationMiniGameContract.StepSeedVialTiltAndSlide(
@@ -360,6 +374,38 @@ namespace JogoIncremental.Tests
             Assert.IsTrue(StationMiniGameContract.TryCoverSoilChunk(ref seed, 1));
             Assert.IsTrue(StationMiniGameContract.TryCoverSoilChunk(ref seed, 2));
             Assert.IsTrue(seed.IsComplete);
+        }
+
+        [Test]
+        public void PackingWorkbench_PacksOneBudPerPouch_TossesToTray_AndSpawnsNextEmptyPouch()
+        {
+            var pack = new ZipPackStepState { TotalBudsOnTable = 3, RequiredBuds = 1 };
+
+            for (int bud = 0; bud < 3; bud++)
+            {
+                Assert.IsTrue(StationMiniGameContract.TryDropSingleBudIntoPouch(ref pack));
+                Assert.IsTrue(pack.AllBudsLoaded);
+                Assert.IsFalse(StationMiniGameContract.TryDropSingleBudIntoPouch(ref pack));
+
+                StationMiniGameContract.StepZipSlider(ref pack, 1.0f);
+                Assert.IsTrue(pack.IsSealed);
+
+                Assert.IsTrue(StationMiniGameContract.TryTossSealedPouchToSideTray(ref pack, out float score));
+                Assert.AreEqual(1.0f, score, 1e-4f);
+
+                if (bud < 2)
+                {
+                    Assert.AreEqual(bud + 1, pack.CompletedPacksInTrayCount);
+                    Assert.IsFalse(pack.IsComplete);
+                    Assert.AreEqual(0, pack.LoadedBudsCount);
+                    Assert.AreEqual(0f, pack.ZipProgress01, 1e-5f);
+                }
+                else
+                {
+                    Assert.AreEqual(3, pack.CompletedPacksInTrayCount);
+                    Assert.IsTrue(pack.IsComplete);
+                }
+            }
         }
 
         [Test]

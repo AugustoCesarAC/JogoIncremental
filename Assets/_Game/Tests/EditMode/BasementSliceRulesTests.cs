@@ -13,12 +13,26 @@ namespace JogoIncremental.Tests
             var pot = new PotStationState { InstanceId = 1 };
             Assert.AreEqual(PotPhase.Empty, pot.Phase);
 
-            // Plantio perfeito
+            // Plantio perfeito: entra aguardando a 1ª rega inicial
             Assert.IsTrue(pot.ApplyPlanting(1.0f));
-            Assert.AreEqual(PotPhase.GrowingNeedWater, pot.Phase);
+            Assert.AreEqual(PotPhase.NeedsInitialWater, pot.Phase);
+            Assert.IsTrue(pot.IsWaitingForWater);
+            Assert.AreEqual(0, pot.WateringsCompletedCount);
             Assert.AreEqual(0f, pot.GrowthProgress01, 1e-5f);
 
-            // Sem luz UV: em 6 segundos chega exatamente na metade (0.50) e pausa esperando rega
+            // Antes da 1ª rega, o crescimento NÃO avança mesmo com luz UV
+            pot.TickGrowth(6f, hasNearbyUvLamp: true);
+            Assert.AreEqual(0f, pot.GrowthProgress01, 1e-5f);
+            Assert.AreEqual(PotPhase.NeedsInitialWater, pot.Phase);
+            Assert.IsTrue(pot.IsWaitingForWater);
+
+            // 1ª rega inicial libera a primeira metade do crescimento
+            Assert.IsTrue(pot.ApplyWatering(1.0f));
+            Assert.AreEqual(PotPhase.GrowingNeedWater, pot.Phase);
+            Assert.AreEqual(1, pot.WateringsCompletedCount);
+            Assert.IsFalse(pot.IsWaitingForWater);
+
+            // Sem luz UV: em 6 segundos chega exatamente na metade (0.50) e pausa esperando a 2ª rega
             pot.TickGrowth(6f, hasNearbyUvLamp: false);
             Assert.AreEqual(0.50f, pot.GrowthProgress01, 1e-4f);
             Assert.AreEqual(PotPhase.GrowingNeedWater, pot.Phase);
@@ -29,13 +43,16 @@ namespace JogoIncremental.Tests
             Assert.AreEqual(0.50f, pot.GrowthProgress01, 1e-4f);
             Assert.AreEqual(PotPhase.GrowingNeedWater, pot.Phase);
 
-            // Rega perfeita libera a segunda metade do ciclo
+            // 2ª rega perfeita libera a segunda metade do ciclo
             Assert.IsTrue(pot.ApplyWatering(1.0f));
             Assert.AreEqual(PotPhase.WateredGrowing, pot.Phase);
+            Assert.AreEqual(2, pot.WateringsCompletedCount);
+            Assert.IsFalse(pot.IsWaitingForWater);
 
             // Comparação com outro vaso recebendo Luz UV próxima: precisa completar antes dos 6s padrão
             var uvPot = new PotStationState { InstanceId = 2 };
             uvPot.ApplyPlanting(1.0f);
+            uvPot.ApplyWatering(1.0f);
             // Com 1.65x de velocidade, 0.50 de progresso leva ~3.636s (menor que 6s)
             uvPot.TickGrowth(3.7f, hasNearbyUvLamp: true);
             Assert.IsTrue(uvPot.IsWaitingForWater);
@@ -63,8 +80,9 @@ namespace JogoIncremental.Tests
         {
             var pot = new PotStationState { InstanceId = 10 };
             pot.ApplyPlanting(1.0f);
+            pot.ApplyWatering(1.0f); // 1ª rega inicial
             pot.TickGrowth(6f, false);
-            pot.ApplyWatering(1.0f);
+            pot.ApplyWatering(1.0f); // 2ª rega na metade
             pot.TickGrowth(6f, false);
 
             ProductBatch raw = pot.Harvest(1.0f);
@@ -205,9 +223,14 @@ namespace JogoIncremental.Tests
             Assert.AreEqual(OperatorTaskKind.PlantPot, d5.Kind);
             Assert.AreEqual(1, d5.TargetPotInstanceId);
 
-            // Planta todos os vasos vazios (ficam em GrowingNeedWater a 0.0) -> None sem travar
+            // Planta todos os vasos vazios (ficam em NeedsInitialWater até a 1ª rega) -> WaterPot, depois GrowingNeedWater a 0.0 -> None sem travar
             emptyPot.ApplyPlanting(1.0f);
             readyPot.ApplyPlanting(1.0f);
+            OperatorTaskDecision d6Water = BasementSliceRules.DecideNextOperatorTask(placedItems, pots, batches);
+            Assert.AreEqual(OperatorTaskKind.WaterPot, d6Water.Kind);
+
+            emptyPot.ApplyWatering(1.0f);
+            readyPot.ApplyWatering(1.0f);
             OperatorTaskDecision d6 = BasementSliceRules.DecideNextOperatorTask(placedItems, pots, batches);
             Assert.AreEqual(OperatorTaskKind.None, d6.Kind);
         }
@@ -264,6 +287,55 @@ namespace JogoIncremental.Tests
             Assert.IsTrue(pots[0].TryHarvest(batchId: 50, harvestTrimScore01: 0.9f, hasGoldenZoneTalent: false, out ProductBatch firstBatch));
             Assert.AreEqual(CraftGrade.B, firstBatch.AllowedCeiling);
             Assert.IsFalse(pots[0].TryHarvest(batchId: 51, harvestTrimScore01: 0.9f, hasGoldenZoneTalent: false, out _));
+        }
+
+        [Test]
+        public void HarvestPotToBuds_YieldsThreeIndividualBuds_AndOrdersRequestVariedQuantities()
+        {
+            var pot = new PotStationState { InstanceId = 7 };
+            Assert.IsTrue(pot.ApplyPlanting(1.0f));
+            Assert.IsTrue(pot.ApplyWatering(1.0f));
+            pot.TickGrowth(6f, hasNearbyUvLamp: false);
+            Assert.IsTrue(pot.ApplyWatering(1.0f));
+            pot.TickGrowth(6f, hasNearbyUvLamp: false);
+            Assert.AreEqual(PotPhase.ReadyToHarvest, pot.Phase);
+
+            int nextId = 300;
+            var list = new List<ProductBatch>();
+            int harvestedCount = BasementSliceRules.HarvestPotToBuds(pot, ref nextId, 1.0f, false, list);
+
+            Assert.AreEqual(3, harvestedCount);
+            Assert.AreEqual(3, list.Count);
+            Assert.AreEqual(303, nextId);
+            Assert.AreEqual(PotPhase.Empty, pot.Phase);
+
+            for (int i = 0; i < list.Count; i++)
+            {
+                Assert.AreEqual(300 + i, list[i].BatchId);
+                Assert.AreEqual(BatchStage.RawHarvest, list[i].Stage);
+                Assert.AreEqual(CraftGrade.B, list[i].AllowedCeiling);
+                Assert.AreEqual(CraftGrade.B, list[i].Grade);
+                Assert.LessOrEqual(list[i].QualityScore, GrimoirePrestigeRules.MaxRawPotScoreCapB);
+            }
+
+            // Colher novamente o mesmo vaso já vazio retorna 0 e não altera nextId
+            Assert.AreEqual(0, BasementSliceRules.HarvestPotToBuds(pot, ref nextId, 1.0f, false, list));
+            Assert.AreEqual(303, nextId);
+
+            // Pedidos do celular variam entre 1 e 4 pacotes conforme cliente e serial
+            var observedCounts = new HashSet<int>();
+            for (int serial = 1; serial <= 6; serial++)
+            {
+                for (int slot = 1; slot <= 3; slot++)
+                {
+                    int req = BasementSliceRules.ComputeOrderRequiredPacks(serial, slot);
+                    Assert.GreaterOrEqual(req, 1);
+                    Assert.LessOrEqual(req, 4);
+                    observedCounts.Add(req);
+                }
+            }
+
+            CollectionAssert.AreEquivalent(new[] { 1, 2, 3, 4 }, observedCounts);
         }
     }
 }

@@ -829,7 +829,21 @@ namespace JogoIncremental
                     _room.ModalStage.CloseModal();
 
                 _room.World.Pots[0].ApplyPlanting(0.95f);
+                _room.World.Pots[0].ApplyWatering(0.95f);
                 _room.World.Pots[0].TickGrowth(7f, true);
+            }
+
+            // Adiciona 3 brotos curados soltos para fotografar a Mesa de Embalagem (estilo Schedule I) + 3 pacotes prontos
+            for (int b = 0; b < 3; b++)
+            {
+                _room.World.Batches.Add(new ProductBatch
+                {
+                    BatchId = 80 + b,
+                    AllowedCeiling = CraftGrade.A,
+                    Grade = CraftGrade.A,
+                    QualityScore = 88f,
+                    Stage = BatchStage.Cured,
+                });
             }
 
             _room.World.Batches.Add(new ProductBatch
@@ -848,6 +862,14 @@ namespace JogoIncremental
                 QualityScore = 95f,
                 Stage = BatchStage.Packaged,
             });
+            _room.World.Batches.Add(new ProductBatch
+            {
+                BatchId = 92,
+                AllowedCeiling = CraftGrade.SPlus,
+                Grade = CraftGrade.S,
+                QualityScore = 94f,
+                Stage = BatchStage.Packaged,
+            });
 
             yield return new WaitForSecondsRealtime(0.5f);
             yield return CaptureTourScreenshotCoroutine("01_porao_isometrico_cutaway.png");
@@ -860,6 +882,16 @@ namespace JogoIncremental
             yield return CaptureTourScreenshotCoroutine("02_modal_3d_vaso.png");
             if (_room.ModalStage != null && _room.ModalStage.IsOpen)
                 _room.ModalStage.CloseModal();
+
+            // 2b. Mesa de Embalagem Estilo Schedule I (brotos soltos + saquinho aberto + bandeja direita)
+            int benchId = FindFirstStationId(_room.World.PlacedItems, "packing_bench");
+            if (benchId > 0 && _room.InteractWithStationInstance(benchId))
+            {
+                yield return new WaitForSecondsRealtime(0.45f);
+                yield return CaptureTourScreenshotCoroutine("02b_modal_3d_mesa_embalagem.png");
+                if (_room.ModalStage != null && _room.ModalStage.IsOpen)
+                    _room.ModalStage.CloseModal();
+            }
 
             // 3. Beco Chuvoso 3D + Modal de Entrega Discreta
             _room.StartAlleyHandoffForOrder(0);

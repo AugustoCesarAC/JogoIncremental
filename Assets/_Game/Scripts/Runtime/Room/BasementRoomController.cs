@@ -460,11 +460,33 @@ namespace JogoIncremental
                         _playerAvatar.CommandWalkAndWork(frontWorld, stationWorld, AvatarWorkPose.CrouchingLowPot);
                         modalStage.OpenMiniGame(ModalMiniGameMode.PotPlant, CraftGrade.B, acc =>
                         {
-                            _playerModalStationId = 0;
                             pot.ApplyPlanting(acc);
-                            _playerAvatar.ClearWorkPose();
                             RefreshStationBadge(station);
                             StateChanged?.Invoke();
+
+                            // Encadeia automaticamente a 1ª Rega já no começo, logo após plantar e fechar as terrinhas!
+                            if (pot.Phase == PotPhase.NeedsInitialWater)
+                            {
+                                _playerModalStationId = instanceId;
+                                modalStage.OpenMiniGame(
+                                    ModalMiniGameMode.PotWater,
+                                    CraftGrade.B,
+                                    waterAcc =>
+                                    {
+                                        _playerModalStationId = 0;
+                                        pot.ApplyWatering(waterAcc);
+                                        _playerAvatar.ClearWorkPose();
+                                        RefreshStationBadge(station);
+                                        StateChanged?.Invoke();
+                                    },
+                                    isInitialSeedWatering: true);
+                                StateChanged?.Invoke();
+                            }
+                            else
+                            {
+                                _playerModalStationId = 0;
+                                _playerAvatar.ClearWorkPose();
+                            }
                         });
                         StateChanged?.Invoke();
                         return true;
@@ -472,16 +494,21 @@ namespace JogoIncremental
 
                     if (pot.IsWaitingForWater)
                     {
+                        bool initialWater = pot.Phase == PotPhase.NeedsInitialWater;
                         _playerModalStationId = instanceId;
                         _playerAvatar.CommandWalkAndWork(frontWorld, stationWorld, AvatarWorkPose.CrouchingLowPot);
-                        modalStage.OpenMiniGame(ModalMiniGameMode.PotWater, CraftGrade.B, acc =>
-                        {
-                            _playerModalStationId = 0;
-                            pot.ApplyWatering(acc);
-                            _playerAvatar.ClearWorkPose();
-                            RefreshStationBadge(station);
-                            StateChanged?.Invoke();
-                        });
+                        modalStage.OpenMiniGame(
+                            ModalMiniGameMode.PotWater,
+                            CraftGrade.B,
+                            acc =>
+                            {
+                                _playerModalStationId = 0;
+                                pot.ApplyWatering(acc);
+                                _playerAvatar.ClearWorkPose();
+                                RefreshStationBadge(station);
+                                StateChanged?.Invoke();
+                            },
+                            isInitialSeedWatering: initialWater);
                         StateChanged?.Invoke();
                         return true;
                     }
@@ -494,12 +521,19 @@ namespace JogoIncremental
                         {
                             _playerModalStationId = 0;
                             bool hasGolden = _world.UnlockedTalents.Contains(GrimoirePrestigeRules.TalentGoldenZone);
-                            if (pot.TryHarvest(_nextBatchId, acc, hasGoldenZoneTalent: hasGolden, out ProductBatch raw))
+                            int countBefore = _world.Batches.Count;
+                            int added = BasementSliceRules.HarvestPotToBuds(
+                                pot,
+                                ref _nextBatchId,
+                                acc,
+                                hasGolden,
+                                _world.Batches,
+                                BasementSliceRules.HarvestBudsPerPot);
+                            if (added > 0 && countBefore < _world.Batches.Count)
                             {
-                                _nextBatchId++;
-                                _world.Batches.Add(raw);
-                                RecordManualGrade(raw.Grade);
-                                BatchProduced?.Invoke("harvest", raw.Grade);
+                                CraftGrade g = _world.Batches[countBefore].Grade;
+                                RecordManualGrade(g);
+                                BatchProduced?.Invoke("harvest", g);
                             }
                             _playerAvatar.ClearWorkPose();
                             RefreshStationBadge(station);
@@ -522,13 +556,23 @@ namespace JogoIncremental
                     modalStage.OpenMiniGame(ModalMiniGameMode.CuringRack, CraftGrade.A, acc =>
                     {
                         _playerModalStationId = 0;
-                        int idxNow = FindBatchIndexInStage(BatchStage.RawHarvest);
-                        if (idxNow >= 0)
+                        int curedCount = 0;
+                        CraftGrade bestCured = CraftGrade.C;
+                        for (int k = 0; k < BasementSliceRules.MaxBudsPerRefinementCycle; k++)
                         {
+                            int idxNow = FindBatchIndexInStage(BatchStage.RawHarvest);
+                            if (idxNow < 0)
+                                break;
                             ProductBatch cured = BasementSliceRules.RefineInCuringRack(_world.Batches[idxNow], acc);
                             _world.Batches[idxNow] = cured;
-                            RecordManualGrade(cured.Grade);
-                            BatchProduced?.Invoke("cure", cured.Grade);
+                            if (cured.Grade > bestCured)
+                                bestCured = cured.Grade;
+                            curedCount++;
+                        }
+                        if (curedCount > 0)
+                        {
+                            RecordManualGrade(bestCured);
+                            BatchProduced?.Invoke("cure", bestCured);
                         }
                         _playerAvatar.ClearWorkPose();
                         StateChanged?.Invoke();
@@ -548,15 +592,25 @@ namespace JogoIncremental
                     modalStage.OpenMiniGame(ModalMiniGameMode.TerpeneInfuser, CraftGrade.SPlus, acc =>
                     {
                         _playerModalStationId = 0;
-                        int idxNow = FindBatchIndexInStage(BatchStage.Cured);
-                        if (idxNow >= 0)
+                        bool hasGolden = _world.UnlockedTalents.Contains(GrimoirePrestigeRules.TalentGoldenZone);
+                        bool allowSPlus = acc >= (hasGolden ? 0.88f : 0.94f);
+                        int infusedCount = 0;
+                        CraftGrade bestInfused = CraftGrade.C;
+                        for (int k = 0; k < BasementSliceRules.MaxBudsPerRefinementCycle; k++)
                         {
-                            bool hasGolden = _world.UnlockedTalents.Contains(GrimoirePrestigeRules.TalentGoldenZone);
-                            bool allowSPlus = acc >= (hasGolden ? 0.88f : 0.94f);
+                            int idxNow = FindBatchIndexInStage(BatchStage.Cured);
+                            if (idxNow < 0)
+                                break;
                             ProductBatch infused = BasementSliceRules.RefineInTerpeneInfuser(_world.Batches[idxNow], acc, allowSPlus);
                             _world.Batches[idxNow] = infused;
-                            RecordManualGrade(infused.Grade);
-                            BatchProduced?.Invoke("infuse", infused.Grade);
+                            if (infused.Grade > bestInfused)
+                                bestInfused = infused.Grade;
+                            infusedCount++;
+                        }
+                        if (infusedCount > 0)
+                        {
+                            RecordManualGrade(bestInfused);
+                            BatchProduced?.Invoke("infuse", bestInfused);
                         }
                         _playerAvatar.ClearWorkPose();
                         StateChanged?.Invoke();
@@ -572,22 +626,32 @@ namespace JogoIncremental
                         return false;
 
                     CraftGrade ceil = _world.Batches[batchIdx].AllowedCeiling;
+                    int tableBuds = Mathf.Clamp(CountPackableBuds(), 1, 5);
                     _playerModalStationId = instanceId;
                     _playerAvatar.CommandWalkAndWork(frontWorld, stationWorld, AvatarWorkPose.StandingBench);
-                    modalStage.OpenMiniGame(ModalMiniGameMode.PackingBench, ceil, acc =>
-                    {
-                        _playerModalStationId = 0;
-                        int idxNow = FindBestPackableBatchIndex();
-                        if (idxNow >= 0)
+                    modalStage.OpenMiniGame(
+                        ModalMiniGameMode.PackingBench,
+                        ceil,
+                        onCompletedWithAccuracy01: _ =>
                         {
-                            ProductBatch packed = BasementSliceRules.PackageBatch(_world.Batches[idxNow], acc);
-                            _world.Batches[idxNow] = packed;
-                            RecordManualGrade(packed.Grade);
-                            BatchProduced?.Invoke("pack", packed.Grade);
-                        }
-                        _playerAvatar.ClearWorkPose();
-                        StateChanged?.Invoke();
-                    });
+                            _playerModalStationId = 0;
+                            _playerAvatar.ClearWorkPose();
+                            StateChanged?.Invoke();
+                        },
+                        isInitialSeedWatering: false,
+                        budsOnTableCount: tableBuds,
+                        onSinglePackCompleted: singleAcc =>
+                        {
+                            int idxNow = FindBestPackableBatchIndex();
+                            if (idxNow >= 0)
+                            {
+                                ProductBatch packed = BasementSliceRules.PackageBatch(_world.Batches[idxNow], singleAcc);
+                                _world.Batches[idxNow] = packed;
+                                RecordManualGrade(packed.Grade);
+                                BatchProduced?.Invoke("pack", packed.Grade);
+                                StateChanged?.Invoke();
+                            }
+                        });
                     StateChanged?.Invoke();
                     return true;
                 }
@@ -805,14 +869,26 @@ namespace JogoIncremental
                 {
                     PotStationState pot = FindPotState(task.TargetPotInstanceId);
                     if (pot != null && pot.Phase == PotPhase.ReadyToHarvest)
-                        _world.Batches.Add(pot.Harvest(_nextBatchId++, opAcc));
+                    {
+                        BasementSliceRules.HarvestPotToBuds(
+                            pot,
+                            ref _nextBatchId,
+                            opAcc,
+                            hasGoldenZoneTalent: false,
+                            _world.Batches,
+                            BasementSliceRules.HarvestBudsPerPot);
+                    }
                     break;
                 }
                 case OperatorTaskKind.CureBatch:
                 {
-                    int idx = _world.Batches.FindIndex(b => b.BatchId == task.TargetBatchId && b.Stage == BatchStage.RawHarvest);
-                    if (idx >= 0)
+                    for (int k = 0; k < BasementSliceRules.MaxBudsPerRefinementCycle; k++)
+                    {
+                        int idx = _world.Batches.FindIndex(b => b.Stage == BatchStage.RawHarvest);
+                        if (idx < 0)
+                            break;
                         _world.Batches[idx] = BasementSliceRules.RefineInCuringRack(_world.Batches[idx], opAcc);
+                    }
                     break;
                 }
                 case OperatorTaskKind.PackBatch:
@@ -1274,19 +1350,31 @@ namespace JogoIncremental
         {
             while (_world.ActiveOrders.Count < 3)
             {
-                int slot = (_nextOrderId - 1) % 3 + 1;
+                int serial = _nextOrderId++;
+                int slot = (serial - 1) % 3 + 1;
                 CraftGrade minG = slot == 1 ? CraftGrade.C : CraftGrade.B;
-                int qty = slot == 3 ? 2 : 1;
+                int qty = BasementSliceRules.ComputeOrderRequiredPacks(serial, slot);
                 _world.ActiveOrders.Add(new ClientPhoneOrder
                 {
-                    OrderId = _nextOrderId++,
+                    OrderId = serial,
                     ClientNameKey = $"phone.client.{slot}.name",
                     FlavorKey = $"phone.client.{slot}.msg",
                     RequiredCount = qty,
                     MinGrade = minG,
-                    BasePricePerPack = 55 + (slot - 1) * 12,
+                    BasePricePerPack = 34 + (slot - 1) * 10,
                 });
             }
+        }
+
+        int CountPackableBuds()
+        {
+            int count = 0;
+            for (int i = 0; i < _world.Batches.Count; i++)
+            {
+                if (_world.Batches[i].Stage != BatchStage.Packaged)
+                    count++;
+            }
+            return count;
         }
 
         void RecordManualGrade(CraftGrade g)

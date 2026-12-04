@@ -89,15 +89,19 @@ namespace JogoIncremental.Core
 
     public struct ZipPackStepState
     {
+        public int TotalBudsOnTable;
         public int RequiredBuds;
         public int LoadedBudsCount;
         public float ZipProgress01;
         public int ZipReverseJamsCount;
+        public int CompletedPacksInTrayCount;
         public bool SentToOutputTray;
 
-        public bool AllBudsLoaded => RequiredBuds > 0 && LoadedBudsCount >= RequiredBuds;
+        public bool AllBudsLoaded => LoadedBudsCount >= Math.Max(1, RequiredBuds);
         public bool IsSealed => AllBudsLoaded && ZipProgress01 >= 0.98f;
-        public bool IsComplete => IsSealed && SentToOutputTray;
+        public bool IsComplete => TotalBudsOnTable > 0
+            ? CompletedPacksInTrayCount >= TotalBudsOnTable
+            : (IsSealed && SentToOutputTray);
     }
 
     public struct AlleyHandoffStepState
@@ -229,9 +233,17 @@ namespace JogoIncremental.Core
             return Math.Clamp(fillScore - spillPenalty, 0f, 1f);
         }
 
+        public static bool TryPopSeedVialCap(ref SeedSowStepState state)
+        {
+            if (state.CapPopped)
+                return false;
+            state.CapPopped = true;
+            return true;
+        }
+
         /// <summary>
-        /// Vira o pote de semente com A/D: quando passa do ângulo de queda sobre o vaso, a semente cai na terra
-        /// e escorre fisicamente pela superfície côncava até o centro da covinha (SeedDroppedInHole = true).
+        /// Após tirar a tampa do potinho (CapPopped = true), vira com A/D: quando passa do ângulo de queda sobre o vaso,
+        /// a semente cai na terra e escorre fisicamente até o centro da covinha (SeedDroppedInHole = true).
         /// </summary>
         public static bool StepSeedVialTiltAndSlide(
             ref SeedSowStepState state,
@@ -240,7 +252,7 @@ namespace JogoIncremental.Core
             float landingRadialDist01,
             float dtSeconds)
         {
-            if (dtSeconds <= 0f)
+            if (dtSeconds <= 0f || !state.CapPopped)
                 return false;
 
             state.VialSignedTiltDegrees = StepSignedTiltInput(state.VialSignedTiltDegrees, horizontalKeyAxis, dtSeconds, maxAbsTiltDeg: 122f);
@@ -249,7 +261,6 @@ namespace JogoIncremental.Core
             {
                 if (isOverPotOpening)
                 {
-                    state.CapPopped = true;
                     state.SeedReleased = true;
                     state.SeedRadialOffset01 = Math.Clamp(landingRadialDist01, 0f, 1f);
                     if (state.SeedRadialOffset01 <= 0.02f)
@@ -392,6 +403,19 @@ namespace JogoIncremental.Core
             return Math.Clamp(1.0f - dist01 * 0.25f, 0.30f, 1.0f);
         }
 
+        public static bool TryDropSingleBudIntoPouch(ref ZipPackStepState state)
+        {
+            if (state.RequiredBuds <= 0)
+                state.RequiredBuds = 1;
+            if (state.AllBudsLoaded)
+                return false;
+            if (state.TotalBudsOnTable > 0 && state.CompletedPacksInTrayCount >= state.TotalBudsOnTable)
+                return false;
+
+            state.LoadedBudsCount++;
+            return true;
+        }
+
         public static void StepZipSlider(ref ZipPackStepState state, float targetSlider01)
         {
             if (!state.AllBudsLoaded)
@@ -402,6 +426,33 @@ namespace JogoIncremental.Core
                 state.ZipReverseJamsCount++;
             if (clamped > state.ZipProgress01)
                 state.ZipProgress01 = clamped;
+        }
+
+        public static bool TryTossSealedPouchToSideTray(ref ZipPackStepState state, out float completedPackScore01)
+        {
+            if (!state.IsSealed)
+            {
+                completedPackScore01 = 0f;
+                return false;
+            }
+
+            completedPackScore01 = EvaluateZipPackScore01(in state);
+            state.CompletedPacksInTrayCount++;
+
+            int targetTotal = Math.Max(1, state.TotalBudsOnTable);
+            if (state.CompletedPacksInTrayCount >= targetTotal)
+            {
+                state.SentToOutputTray = true;
+            }
+            else
+            {
+                // Prepara nova embalagem vazia para o próximo broto da mesa!
+                state.LoadedBudsCount = 0;
+                state.ZipProgress01 = 0f;
+                state.ZipReverseJamsCount = 0;
+            }
+
+            return true;
         }
 
         public static float EvaluateZipPackScore01(in ZipPackStepState state)

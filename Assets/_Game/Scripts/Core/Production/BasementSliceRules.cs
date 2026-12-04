@@ -177,9 +177,10 @@ namespace JogoIncremental.Core
     public enum PotPhase : byte
     {
         Empty = 0,
-        GrowingNeedWater = 1,
-        WateredGrowing = 2,
-        ReadyToHarvest = 3,
+        NeedsInitialWater = 1,
+        GrowingNeedWater = 2,
+        WateredGrowing = 3,
+        ReadyToHarvest = 4,
     }
 
     public enum BatchStage : byte
@@ -211,11 +212,14 @@ namespace JogoIncremental.Core
         public int InstanceId { get; set; }
         public float GrowthProgress01 { get; set; }
         public float PlantMiniGameScore01 { get; set; }
+        public float FirstWaterScore01 { get; set; }
         public float WaterMiniGameScore01 { get; set; }
+        public int WateringsCompletedCount { get; set; }
         public PotPhase Phase { get; set; }
 
         public bool IsWaitingForWater =>
-            Phase == PotPhase.GrowingNeedWater && GrowthProgress01 >= WaterGateProgress01 - 1e-4f;
+            Phase == PotPhase.NeedsInitialWater
+            || (Phase == PotPhase.GrowingNeedWater && GrowthProgress01 >= WaterGateProgress01 - 1e-4f);
 
         public bool ApplyPlanting(float plantScore01)
         {
@@ -223,9 +227,11 @@ namespace JogoIncremental.Core
                 return false;
 
             PlantMiniGameScore01 = Math.Clamp(plantScore01, 0f, 1f);
+            FirstWaterScore01 = 0f;
             WaterMiniGameScore01 = 0f;
+            WateringsCompletedCount = 0;
             GrowthProgress01 = 0f;
-            Phase = PotPhase.GrowingNeedWater;
+            Phase = PotPhase.NeedsInitialWater;
             return true;
         }
 
@@ -234,7 +240,7 @@ namespace JogoIncremental.Core
             if (dtSeconds <= 0f)
                 return;
 
-            if (Phase == PotPhase.Empty || Phase == PotPhase.ReadyToHarvest)
+            if (Phase == PotPhase.Empty || Phase == PotPhase.NeedsInitialWater || Phase == PotPhase.ReadyToHarvest)
                 return;
 
             float speedMultiplier = hasNearbyUvLamp ? UvLampSpeedMultiplier : 1f;
@@ -242,7 +248,7 @@ namespace JogoIncremental.Core
 
             if (Phase == PotPhase.GrowingNeedWater)
             {
-                // Pausa exatamente na metade do ciclo até o jogador ou operador regar.
+                // Pausa exatamente na metade do ciclo para a 2ª rega!
                 GrowthProgress01 = Math.Min(WaterGateProgress01, GrowthProgress01 + deltaProgress);
                 return;
             }
@@ -260,12 +266,28 @@ namespace JogoIncremental.Core
 
         public bool ApplyWatering(float waterScore01)
         {
-            if (Phase != PotPhase.GrowingNeedWater)
-                return false;
+            float clamped = Math.Clamp(waterScore01, 0f, 1f);
 
-            WaterMiniGameScore01 = Math.Clamp(waterScore01, 0f, 1f);
-            Phase = PotPhase.WateredGrowing;
-            return true;
+            if (Phase == PotPhase.NeedsInitialWater)
+            {
+                FirstWaterScore01 = clamped;
+                WaterMiniGameScore01 = clamped;
+                WateringsCompletedCount = 1;
+                Phase = PotPhase.GrowingNeedWater;
+                return true;
+            }
+
+            if (Phase == PotPhase.GrowingNeedWater)
+            {
+                WaterMiniGameScore01 = WateringsCompletedCount > 0
+                    ? (FirstWaterScore01 + clamped) * 0.5f
+                    : clamped;
+                WateringsCompletedCount = 2;
+                Phase = PotPhase.WateredGrowing;
+                return true;
+            }
+
+            return false;
         }
 
         public ProductBatch Harvest(float harvestTrimScore01, bool hasGoldenZoneTalent = false)
@@ -308,7 +330,9 @@ namespace JogoIncremental.Core
             Phase = PotPhase.Empty;
             GrowthProgress01 = 0f;
             PlantMiniGameScore01 = 0f;
+            FirstWaterScore01 = 0f;
             WaterMiniGameScore01 = 0f;
+            WateringsCompletedCount = 0;
 
             return batch;
         }
@@ -405,10 +429,53 @@ namespace JogoIncremental.Core
     public static class BasementSliceRules
     {
         public const int HireCostDollars = 180;
+        public const int HarvestBudsPerPot = 3;
+        public const int MaxBudsPerRefinementCycle = 3;
         public const float RefinementBonusPoints = 16f;
         public const float LoFiRadioSpeedMultiplier = 1.25f;
         public const float LoyaltyTipMultiplier = 1.15f;
         public const int NearbyLampMaxManhattanDistance = 2;
+
+        public static int HarvestPotToBuds(
+            PotStationState pot,
+            ref int nextBatchId,
+            float harvestTrimScore01,
+            bool hasGoldenZoneTalent,
+            IList<ProductBatch> outputList,
+            int budsPerPlant = HarvestBudsPerPot)
+        {
+            if (pot == null || outputList == null || !pot.TryHarvest(nextBatchId, harvestTrimScore01, hasGoldenZoneTalent, out ProductBatch firstBud))
+                return 0;
+
+            int count = Math.Clamp(budsPerPlant, 1, 6);
+            outputList.Add(firstBud);
+            nextBatchId++;
+
+            for (int i = 1; i < count; i++)
+            {
+                ProductBatch clone = firstBud;
+                clone.BatchId = nextBatchId++;
+                outputList.Add(clone);
+            }
+
+            return count;
+        }
+
+        /// <summary>
+        /// Calcula quantidades variadas de pacotes pedidos por cada cliente (1 a 4 unidades),
+        /// onde clientes comuns pedem 1–2 pacotes e colecionadores VIP pedem 2–4 pacotes.
+        /// </summary>
+        public static int ComputeOrderRequiredPacks(int orderSerialNumber, int clientSlot1To3)
+        {
+            int serial = Math.Max(1, orderSerialNumber);
+            int slot = Math.Clamp(clientSlot1To3, 1, 3);
+            return slot switch
+            {
+                1 => (serial % 3 == 0) ? 2 : 1,
+                2 => 2 + (serial % 2),           // 2 ou 3 pacotes
+                _ => 2 + (serial % 3),           // 2, 3 ou 4 pacotes
+            };
+        }
 
         public static ProductBatch RefineInCuringRack(ProductBatch rawBatch, float miniGameAccuracy01)
         {

@@ -68,7 +68,7 @@ modal.score_preview,Precisão: {0}% -> Nota {1},Accuracy: {0}% -> Grade {1},Prec
 modal.pot.title_plant,Preparar Vaso & Semear,Prep Pot & Sow Seed,Preparar Maceta y Sembrar,整土与播种
 modal.pot.hint_snip,Arraste pelo topo do saquinho para rasgar o lacre,Drag across the top of the bag to tear the seal,Arrastra por la parte superior de la bolsa para rasgar el sello,按住划过土袋顶部撕开封口
 modal.pot.hint_pour,Mova o saco sobre o vaso oco e segure A ou D para virar a terra até a linha verde,Move the bag over the hollow pot and hold A or D to pour soil up to the green line,Mueve la bolsa sobre la maceta hueca y mantén A o D para verter tierra hasta la línea verde,将土袋移至空花盆上方，按住 A 或 D 倾斜倒土至绿线
-modal.pot.hint_seed,Posicione o pote de semente e segure A ou D para virar até a semente cair,Position the seed jar and hold A or D to tilt until the seed drops,Coloca el frasco de semillas y mantén A o D para volcar hasta que caiga la semilla,对准花盆，按住 A 或 D 倾斜种子瓶让种子落入盆中
+modal.pot.hint_seed,Clique na tampa do potinho para abrir e segure A ou D para virar a semente no vaso,Click the vial lid to open and hold A or D to tip the seed into the pot,Haz clic en la tapa del tubito para abrir y mantén A o D para volcar la semilla,点击拔开种子管瓶塞，再按住 A 或 D 倾斜将种子倒入盆中
 modal.pot.title_water,Regar o Vaso,Water the Pot,Regar la Maceta,为花盆浇水
 modal.pot.hint_water,Mova o regador sobre os 3 anéis azuis na terra e segure o clique ou A/D para regar,Move the watering can over the 3 blue rings on the soil and hold click or A/D to water,Mueve la regadera sobre los 3 anillos azules en la tierra y mantén clic o A/D para regar,将水壶移至泥土上的3个蓝色水圈上方，按住左键或 A/D 浇水
 modal.pot.title_harvest,Poda & Colheita,Trim & Harvest,Poda y Cosecha,修剪与采收
@@ -78,7 +78,7 @@ modal.cure.hint,Pendure os 3 ramos nos ganchos e mantenha o fluxo de ar na faixa
 modal.infuse.title,Infusor de Terpenos,Terpene Infuser,Infusor de Terpenos,萜烯精华萃取
 modal.infuse.hint,Pingue a essência botânica na espiral dourada (sobe teto p/ S / S+!),Drip botanical essence onto the golden spiral (raises cap to S / S+!),Gotea la esencia botánica en la espiral dorada (¡sube tope a S / S+!),将植物精华滴入金色螺旋中（上限升至S / S+级！）
 modal.pack.title,Bancada de Embalagem,Packing Workbench,Mesa de Empaque,包装工作台
-modal.pack.hint,"Solte os brotos no funil, puxe o fecho Ziplock até o fim e envie à bandeja","Drop the buds into the funnel, zip the pouch all the way and send to tray","Suelta los brotes en el embudo, cierra el Ziplock hasta el final y envía a la bandeja",将花苞放入漏斗，拉紧密封条并送入出货托盘
+modal.pack.hint,"Segure 1 broto da mesa, arraste até a boca da embalagem e solte lá dentro","Hold 1 bud from the table, drag it over the open pouch and release inside","Sujeta 1 brote de la mesa, arrástralo sobre la bolsa abierta y suéltalo dentro",按住桌面上的1颗花苞，拖到包装袋口上方松开装入
 phone.tab.orders,Pedidos,Orders,Pedidos,订单
 phone.tab.shop,Catálogo,Shop,Catálogo,商店
 phone.tab.crew,Equipe,Crew,Equipo,团队
@@ -115,3 +115,5 @@ grimoire.talent.hidden_wiring.desc,+320W no disjuntor e aumenta o alcance da Luz
 grimoire.talent.vip_rolodex.name,Agenda Criptografada,Encrypted Rolodex,Agenda Cifrada,加密客户名录
 grimoire.talent.vip_rolodex.desc,Começa novos ciclos com $300 e clientes pagam +25% em tudo.,Start new cycles with $300 and clients pay +25% on all orders.,Empieza ciclos con $300 y los clientes pagan +25% en todo.,新轮回初始资金提升至$300，所有订单报酬+25%。
 modal.pot.hint_cover_soil,Arraste ou clique nas 3 terrinhas ao redor para fechar sobre a semente,Drag or click the 3 soil mounds around the center to cover the seed,Arrastra o haz clic en los 3 montículos de tierra para cubrir la semilla,划过或点击周围的3个小土堆将种子掩埋
+modal.pack.hint_zip,Arraste o fecho azul de ponta a ponta para fechar a embalagem,Drag the blue slider all the way across to seal the pouch,Arrastra el cierre azul de extremo a extremo para sellar la bolsa,将蓝色密封扣拉到底封好包装袋
+modal.pack.hint_toss,Segure a embalagem fechada e arraste para a bandeja da direita!,Hold the sealed pouch and drag it onto the right-hand tray!,¡Sujeta la bolsa cerrada y arrástrala a la bandeja de la derecha!,按住封好的包装袋，拖到右侧出货托盘放下！
