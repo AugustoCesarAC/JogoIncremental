@@ -41,6 +41,7 @@ namespace JogoIncremental.Editor.Setup
     public static class GameBuild
     {
         public const string ReleaseOutputFolder = "Builds/Release";
+        public const string ReleaseFallbackOutputFolder = "Builds/Release_Atualizada";
         public const string ReleaseExeName = "JogoIncremental.exe";
         public const string ReleaseProductName = "JogoIncremental";
 
@@ -102,13 +103,45 @@ namespace JogoIncremental.Editor.Setup
 
         static bool BuildReleaseInternal()
         {
+            string targetFolder = IsBuildFolderLockedByRunningGame(ReleaseOutputFolder, ReleaseExeName)
+                ? ReleaseFallbackOutputFolder
+                : ReleaseOutputFolder;
+
+            if (targetFolder != ReleaseOutputFolder)
+                Debug.LogWarning($"[GameBuild] {ReleaseOutputFolder}/{ReleaseExeName} está em execução; gerando Release limpa em {targetFolder}/{ReleaseExeName}.");
+
             return RunStandaloneBuild(
-                outputFolder: ReleaseOutputFolder,
+                outputFolder: targetFolder,
                 exeName: ReleaseExeName,
                 productName: ReleaseProductName,
                 buildOptions: BuildOptions.CompressWithLz4,
                 extraDefines: AiTesterBuildRules.ReleaseExtraDefines(),
                 useMonoBackend: false);
+        }
+
+        static bool IsBuildFolderLockedByRunningGame(string folder, string exeName)
+        {
+            string exePath = Path.Combine(folder, exeName);
+            if (!File.Exists(exePath))
+                return false;
+            try
+            {
+                using (File.Open(exePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { }
+                string burstDll = Path.Combine(folder, "JogoIncremental_Data", "Plugins", "x86_64", "lib_burst_generated.dll");
+                if (File.Exists(burstDll))
+                {
+                    using (File.Open(burstDll, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { }
+                }
+                return false;
+            }
+            catch (IOException)
+            {
+                return true;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return true;
+            }
         }
 
         static bool RunStandaloneBuild(

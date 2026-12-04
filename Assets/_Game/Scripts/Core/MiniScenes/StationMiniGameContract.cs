@@ -21,6 +21,8 @@ namespace JogoIncremental.Core
     {
         public int TotalTopSegments;
         public int CutSegmentsCount;
+        public float TearDragProgress01;
+        public float SignedTiltDegrees;
         public float TiltAngleDegrees;
         public float ShakeVelocity01;
         public float ContainerFill01;
@@ -33,8 +35,11 @@ namespace JogoIncremental.Core
     public struct SeedSowStepState
     {
         public bool CapPopped;
+        public bool SeedReleased;
         public bool SeedDroppedInHole;
-        public int CoveredChunksMask; // bits 0, 1, 2 = 3 montinhos de terra ao redor da covinha
+        public float VialSignedTiltDegrees;
+        public float SeedRadialOffset01; // 1.0 = caiu na borda da terra -> escorre até 0.0 (covinha central!)
+        public int CoveredChunksMask;    // bits 0, 1, 2 = 3 montinhos de terra ("terrinhas") ao redor da covinha
         public int MissedDropsCount;
 
         public bool AllChunksCovered => (CoveredChunksMask & 0b111) == 0b111;
@@ -115,7 +120,11 @@ namespace JogoIncremental.Core
     {
         public const float MinPourTiltDegrees = 35f;
         public const float MaxPourTiltDegrees = 115f;
-        public const float BasePourRatePerSec = 0.42f;
+        public const float SeedDropMinTiltDegrees = 82f;
+        public const float KeyboardTiltSpeedDegPerSec = 175f;
+        public const float KeyboardUntiltSpeedDegPerSec = 185f;
+        public const float SeedSlideToCenterSpeedPerSec = 2.6f;
+        public const float BasePourRatePerSec = 0.44f;
         public const float MaxShakeBoostMultiplier = 1.65f;
         public const float BullseyeHoldSecondsRequired = 0.55f;
         public const float BranchVisibleHalfAngleDeg = 45f;
@@ -131,7 +140,52 @@ namespace JogoIncremental.Core
                 return false;
 
             state.CutSegmentsCount++;
+            state.TearDragProgress01 = Math.Clamp((float)state.CutSegmentsCount / state.TotalTopSegments, 0f, 1f);
             return true;
+        }
+
+        /// <summary>
+        /// Rasga o topo do saquinho continuamente conforme o jogador arrasta de uma ponta à outra (sem exigir cliques repetidos).
+        /// </summary>
+        public static int StepDragTearBagTop(ref PourBagStepState state, float dragDistanceDelta01)
+        {
+            if (state.TotalTopSegments <= 0)
+                state.TotalTopSegments = 4;
+            if (state.IsBagOpened || dragDistanceDelta01 <= 0f)
+                return 0;
+
+            state.TearDragProgress01 = Math.Clamp(state.TearDragProgress01 + dragDistanceDelta01, 0f, 1f);
+            int targetCut = Math.Min(state.TotalTopSegments, (int)MathF.Floor(state.TearDragProgress01 * state.TotalTopSegments + 0.001f));
+            int newlyTorn = Math.Max(0, targetCut - state.CutSegmentsCount);
+            state.CutSegmentsCount = Math.Max(state.CutSegmentsCount, targetCut);
+            return newlyTorn;
+        }
+
+        /// <summary>
+        /// Inclina saquinho ou pote de semente exclusivamente pelas teclas A (-1) e D (+1);
+        /// ao soltar A/D, retorna suavemente à posição vertical para parar o fluxo na hora exata!
+        /// </summary>
+        public static float StepSignedTiltInput(
+            float currentSignedTiltDeg,
+            float horizontalKeyAxis,
+            float dtSeconds,
+            float maxAbsTiltDeg = 108f)
+        {
+            if (dtSeconds <= 0f)
+                return currentSignedTiltDeg;
+
+            if (MathF.Abs(horizontalKeyAxis) > 0.01f)
+            {
+                float dir = MathF.Sign(horizontalKeyAxis);
+                float next = currentSignedTiltDeg + dir * KeyboardTiltSpeedDegPerSec * dtSeconds;
+                return Math.Clamp(next, -maxAbsTiltDeg, maxAbsTiltDeg);
+            }
+
+            // Soltou A e D: endireita suavemente até 0°
+            float step = KeyboardUntiltSpeedDegPerSec * dtSeconds;
+            if (MathF.Abs(currentSignedTiltDeg) <= step)
+                return 0f;
+            return currentSignedTiltDeg - MathF.Sign(currentSignedTiltDeg) * step;
         }
 
         public static float StepTiltAndShakePour(ref PourBagStepState state, float dtSeconds)
@@ -139,11 +193,12 @@ namespace JogoIncremental.Core
             if (!state.IsBagOpened || dtSeconds <= 0f)
                 return 0f;
 
-            if (state.TiltAngleDegrees < MinPourTiltDegrees)
+            float absTilt = MathF.Max(MathF.Abs(state.SignedTiltDegrees), state.TiltAngleDegrees);
+            if (absTilt < MinPourTiltDegrees)
                 return 0f;
 
             float tilt01 = Math.Clamp(
-                (state.TiltAngleDegrees - MinPourTiltDegrees) / (MaxPourTiltDegrees - MinPourTiltDegrees),
+                (absTilt - MinPourTiltDegrees) / (MaxPourTiltDegrees - MinPourTiltDegrees),
                 0f,
                 1f);
 
@@ -172,6 +227,57 @@ namespace JogoIncremental.Core
 
             float spillPenalty = Math.Clamp(state.SpilledOutside01 * 0.50f, 0f, 0.35f);
             return Math.Clamp(fillScore - spillPenalty, 0f, 1f);
+        }
+
+        /// <summary>
+        /// Vira o pote de semente com A/D: quando passa do ângulo de queda sobre o vaso, a semente cai na terra
+        /// e escorre fisicamente pela superfície côncava até o centro da covinha (SeedDroppedInHole = true).
+        /// </summary>
+        public static bool StepSeedVialTiltAndSlide(
+            ref SeedSowStepState state,
+            float horizontalKeyAxis,
+            bool isOverPotOpening,
+            float landingRadialDist01,
+            float dtSeconds)
+        {
+            if (dtSeconds <= 0f)
+                return false;
+
+            state.VialSignedTiltDegrees = StepSignedTiltInput(state.VialSignedTiltDegrees, horizontalKeyAxis, dtSeconds, maxAbsTiltDeg: 122f);
+
+            if (!state.SeedReleased && MathF.Abs(state.VialSignedTiltDegrees) >= SeedDropMinTiltDegrees)
+            {
+                if (isOverPotOpening)
+                {
+                    state.CapPopped = true;
+                    state.SeedReleased = true;
+                    state.SeedRadialOffset01 = Math.Clamp(landingRadialDist01, 0f, 1f);
+                    if (state.SeedRadialOffset01 <= 0.02f)
+                    {
+                        state.SeedRadialOffset01 = 0f;
+                        state.SeedDroppedInHole = true;
+                        return true;
+                    }
+                }
+                else
+                {
+                    state.MissedDropsCount++;
+                    state.VialSignedTiltDegrees = 0f;
+                }
+            }
+
+            if (state.SeedReleased && !state.SeedDroppedInHole)
+            {
+                state.SeedRadialOffset01 = Math.Max(0f, state.SeedRadialOffset01 - SeedSlideToCenterSpeedPerSec * dtSeconds);
+                if (state.SeedRadialOffset01 <= 0.01f)
+                {
+                    state.SeedRadialOffset01 = 0f;
+                    state.SeedDroppedInHole = true;
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         public static bool TryCoverSoilChunk(ref SeedSowStepState state, int chunkIndex)

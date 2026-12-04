@@ -66,11 +66,11 @@ station.bench.ready,Bancada pronta (Clique p/ embalar),Bench ready (Click to pac
 modal.close_esc,Fechar (Esc),Close (Esc),Cerrar (Esc),关闭 (Esc)
 modal.score_preview,Precisão: {0}% -> Nota {1},Accuracy: {0}% -> Grade {1},Precisión: {0}% -> Nota {1},精准度：{0}% -> 品级 {1}
 modal.pot.title_plant,Preparar Vaso & Semear,Prep Pot & Sow Seed,Preparar Maceta y Sembrar,整土与播种
-modal.pot.hint_snip,Clique/arraste nas 4 abas do topo para cortar o saco,Click/drag across the 4 top tabs to cut open the bag,Haz clic/arrastra por las 4 pestañas para abrir la bolsa,点击或划过顶部4个切口剪开土袋
-modal.pot.hint_pour,"Segure sobre o vaso, incline no Botão Direito/Scroll e sacuda o mouse!","Hold over the pot, tilt with Right-Click/Scroll and shake the mouse!","Mantén sobre la maceta, inclina con Clic Der./Rueda y agita el ratón!",悬停在花盆上方，用右键或滚轮倾斜并晃动鼠标！
-modal.pot.hint_seed,"Clique na rolha, vire o tubinho na cova e feche os 3 montinhos de terra","Pop the cork, tip the vial into the hollow and cover the 3 soil mounds","Quita el corcho, vuelca el tubito en el hoyo y cubre los 3 montículos",拔开瓶塞，将种子倒入小坑并盖好3个小土堆
+modal.pot.hint_snip,Arraste pelo topo do saquinho para rasgar o lacre,Drag across the top of the bag to tear the seal,Arrastra por la parte superior de la bolsa para rasgar el sello,按住划过土袋顶部撕开封口
+modal.pot.hint_pour,Mova o saco sobre o vaso oco e segure A ou D para virar a terra até a linha verde,Move the bag over the hollow pot and hold A or D to pour soil up to the green line,Mueve la bolsa sobre la maceta hueca y mantén A o D para verter tierra hasta la línea verde,将土袋移至空花盆上方，按住 A 或 D 倾斜倒土至绿线
+modal.pot.hint_seed,Posicione o pote de semente e segure A ou D para virar até a semente cair,Position the seed jar and hold A or D to tilt until the seed drops,Coloca el frasco de semillas y mantén A o D para volcar hasta que caiga la semilla,对准花盆，按住 A 或 D 倾斜种子瓶让种子落入盆中
 modal.pot.title_water,Regar o Vaso,Water the Pot,Regar la Maceta,为花盆浇水
-modal.pot.hint_water,Incline o regador e acompanhe os 3 anéis secos na terra,Tilt the watering can and follow the 3 dry rings on the soil,Inclina la regadera y sigue los 3 anillos secos en la tierra,倾斜水壶，对准泥土上的3个干燥圈浇水
+modal.pot.hint_water,Mova o regador sobre os 3 anéis azuis na terra e segure o clique ou A/D para regar,Move the watering can over the 3 blue rings on the soil and hold click or A/D to water,Mueve la regadera sobre los 3 anillos azules en la tierra y mantén clic o A/D para regar,将水壶移至泥土上的3个蓝色水圈上方，按住左键或 A/D 浇水
 modal.pot.title_harvest,Poda & Colheita,Trim & Harvest,Poda y Cosecha,修剪与采收
 modal.pot.hint_harvest,Gire o vaso (A/D ou Botão Direito) e corte os 4 ramos maduros,Rotate the pot (A/D or Right-Click) and snip the 4 ripe branches,Gira la maceta (A/D o Clic Derecho) y corta las 4 ramas maduras,旋转花盆（A/D或右键）并剪下4根成熟枝条
 modal.cure.title,Varal de Cura Artesanal,Artisanal Curing Rack,Tendedero de Curado Artesanal,手工风干醇化
@@ -114,3 +114,4 @@ grimoire.talent.hidden_wiring.name,Fiação & Halo Lo-Fi,Lo-Fi Wiring & Halo,Cab
 grimoire.talent.hidden_wiring.desc,+320W no disjuntor e aumenta o alcance da Luz UV para 3 células.,+320W breaker capacity and expands UV Lamp reach to 3 cells.,+320W en el disyuntor y amplía el alcance UV a 3 celdas.,配电箱容量+320W，紫外灯覆盖范围扩大至3格。
 grimoire.talent.vip_rolodex.name,Agenda Criptografada,Encrypted Rolodex,Agenda Cifrada,加密客户名录
 grimoire.talent.vip_rolodex.desc,Começa novos ciclos com $300 e clientes pagam +25% em tudo.,Start new cycles with $300 and clients pay +25% on all orders.,Empieza ciclos con $300 y los clientes pagan +25% en todo.,新轮回初始资金提升至$300，所有订单报酬+25%。
+modal.pot.hint_cover_soil,Arraste ou clique nas 3 terrinhas ao redor para fechar sobre a semente,Drag or click the 3 soil mounds around the center to cover the seed,Arrastra o haz clic en los 3 montículos de tierra para cubrir la semilla,划过或点击周围的3个小土堆将种子掩埋

@@ -819,8 +819,15 @@ namespace JogoIncremental
             PlaceTourItemWithFallback(BasementItemKind.LoFiRadio, new GridCoord(5, 1), 3);
             _room.TryHireOperator();
 
+            // 2a. Captura o Vaso Oco 3D Vazio + Saquinho de Terra (PotPlant)
             if (_room.World.Pots.Count > 0)
             {
+                _room.InteractWithStationInstance(_room.World.Pots[0].InstanceId);
+                yield return new WaitForSecondsRealtime(0.45f);
+                yield return CaptureTourScreenshotCoroutine("02a_modal_3d_vaso_oco_plantio.png");
+                if (_room.ModalStage != null && _room.ModalStage.IsOpen)
+                    _room.ModalStage.CloseModal();
+
                 _room.World.Pots[0].ApplyPlanting(0.95f);
                 _room.World.Pots[0].TickGrowth(7f, true);
             }

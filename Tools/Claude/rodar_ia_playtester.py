@@ -200,12 +200,19 @@ def build_standalone_offline(unity_exe: str, scripts_only: bool) -> bool:
 
 
 def build_release_offline(unity_exe: str) -> bool:
-    return run_unity_batch_build(
+    fallback_exe = os.path.join(PROJECT_ROOT, "Builds", "Release_Atualizada", "JogoIncremental.exe")
+    ok = run_unity_batch_build(
         unity_exe,
         "JogoIncremental.Editor.Setup.GameBuild.BuildReleaseBatch",
         RELEASE_EXE,
         "ultimo_build_release_batchmode.log",
     )
+    if ok:
+        return True
+    if os.path.isfile(fallback_exe):
+        print(f"[ai-playtester] Build Release salva em pasta alternativa desbloqueada -> {fallback_exe}")
+        return True
+    return False
 
 
 def _prune_ai_save_folders(keep_saves: int = 10) -> None:

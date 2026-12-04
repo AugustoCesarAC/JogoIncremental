@@ -232,8 +232,9 @@ namespace JogoIncremental
             _grimoireDrawer = new VisualElement();
             _grimoireDrawer.style.width = 360;
             _grimoireDrawer.style.height = 470;
-            _grimoireDrawer.style.backgroundColor = new Color(0.13f, 0.10f, 0.18f, 0.97f);
-            SetBorder(_grimoireDrawer, 2, new Color(0.78f, 0.52f, 0.96f));
+            _grimoireDrawer.style.backgroundColor = new Color(0.12f, 0.10f, 0.17f, 0.98f);
+            SetBorder(_grimoireDrawer, 1f, new Color(0.62f, 0.44f, 0.82f, 0.55f));
+            SetRadius(_grimoireDrawer, 8f);
             _grimoireDrawer.style.paddingLeft = 12;
             _grimoireDrawer.style.paddingRight = 12;
             _grimoireDrawer.style.paddingTop = 10;
@@ -259,8 +260,9 @@ namespace JogoIncremental
             // Modal 3D das Mini-Cenas Especiais
             _modalWindow = new VisualElement();
             _modalWindow.style.width = 510;
-            _modalWindow.style.backgroundColor = new Color(0.11f, 0.10f, 0.15f, 0.97f);
-            SetBorder(_modalWindow, 2, new Color(0.92f, 0.64f, 0.30f));
+            _modalWindow.style.backgroundColor = new Color(0.11f, 0.11f, 0.15f, 0.98f);
+            SetBorder(_modalWindow, 1f, new Color(0.86f, 0.62f, 0.34f, 0.55f));
+            SetRadius(_modalWindow, 8f);
             _modalWindow.style.paddingLeft = 12;
             _modalWindow.style.paddingRight = 12;
             _modalWindow.style.paddingTop = 10;
@@ -306,8 +308,9 @@ namespace JogoIncremental
             _phoneDrawer = new VisualElement();
             _phoneDrawer.style.width = 335;
             _phoneDrawer.style.height = 470;
-            _phoneDrawer.style.backgroundColor = new Color(0.10f, 0.11f, 0.15f, 0.96f);
-            SetBorder(_phoneDrawer, 2, new Color(0.45f, 0.62f, 0.88f));
+            _phoneDrawer.style.backgroundColor = new Color(0.10f, 0.11f, 0.15f, 0.98f);
+            SetBorder(_phoneDrawer, 1f, new Color(0.42f, 0.56f, 0.78f, 0.45f));
+            SetRadius(_phoneDrawer, 8f);
             _phoneDrawer.style.paddingLeft = 10;
             _phoneDrawer.style.paddingRight = 10;
             _phoneDrawer.style.paddingTop = 10;
@@ -429,25 +432,28 @@ namespace JogoIncremental
                 string tid = t.TalentId;
                 bool unlocked = w.UnlockedTalents.Contains(tid);
 
-                var card = CreateCardContainer();
-                card.style.borderLeftColor = unlocked
-                    ? new Color(0.35f, 0.92f, 0.58f)
-                    : new Color(0.75f, 0.48f, 0.95f);
-
-                card.Add(CreateStyledLabel(13, new Color(0.96f, 0.88f, 1.0f), bold: true, text: Loc.Get(t.NameKey)));
-                Label desc = CreateStyledLabel(11, new Color(0.80f, 0.84f, 0.90f), text: Loc.Get(t.DescKey));
-                desc.style.whiteSpace = WhiteSpace.Normal;
-                card.Add(desc);
-
+                var card = CreateCardContainer(highlighted: unlocked);
+                var headerRow = CreateCardHeaderRow();
+                headerRow.Add(CreateStyledLabel(13, new Color(0.95f, 0.91f, 0.99f), bold: true, text: Loc.Get(t.NameKey)));
                 if (unlocked)
                 {
-                    card.Add(CreateStyledLabel(12, new Color(0.42f, 0.95f, 0.62f), bold: true, text: Loc.Get("grimoire.talent_unlocked")));
+                    headerRow.Add(CreatePillBadge(
+                        Loc.Get("grimoire.talent_unlocked"),
+                        new Color(0.16f, 0.34f, 0.24f),
+                        new Color(0.52f, 0.96f, 0.68f)));
                 }
-                else
+                card.Add(headerRow);
+
+                Label desc = CreateStyledLabel(11, new Color(0.78f, 0.82f, 0.88f), text: Loc.Get(t.DescKey));
+                desc.style.whiteSpace = WhiteSpace.Normal;
+                desc.style.marginTop = 3;
+                card.Add(desc);
+
+                if (!unlocked)
                 {
+                    card.Add(CreateCardDivider());
                     Button buyBtn = CreateActionButton(Loc.Format("grimoire.talent_buy", t.SealCost), () => roomController.TryUnlockGrimoireTalent(tid));
                     buyBtn.SetEnabled(w.AlchemySeals >= t.SealCost);
-                    buyBtn.style.marginTop = 4;
                     card.Add(buyBtn);
                 }
                 _grimoireTalentsContainer.Add(card);
@@ -512,23 +518,31 @@ namespace JogoIncremental
                 {
                     ClientPhoneOrder ord = w.ActiveOrders[i];
                     int capturedIdx = i;
+                    bool canDeliver = packedCount >= ord.RequiredCount;
 
-                    var card = CreateCardContainer();
-                    card.Add(CreateStyledLabel(14, new Color(0.98f, 0.84f, 0.48f), bold: true, text: Loc.Get(ord.ClientNameKey)));
-                    Label msg = CreateStyledLabel(12, new Color(0.80f, 0.84f, 0.88f), text: Loc.Get(ord.FlavorKey));
+                    var card = CreateCardContainer(highlighted: canDeliver);
+                    var headerRow = CreateCardHeaderRow();
+                    headerRow.Add(CreateStyledLabel(13, new Color(0.96f, 0.88f, 0.68f), bold: true, text: Loc.Get(ord.ClientNameKey)));
+                    string minGradeTxt = Loc.Get(GrimoirePrestigeRules.LocalizationKeyForGrade(ord.MinGrade));
+                    headerRow.Add(CreatePillBadge(
+                        Loc.Format("phone.order.min_grade", minGradeTxt),
+                        new Color(0.16f, 0.22f, 0.30f),
+                        new Color(0.68f, 0.86f, 0.96f)));
+                    card.Add(headerRow);
+
+                    Label msg = CreateStyledLabel(12, new Color(0.78f, 0.82f, 0.87f), text: Loc.Get(ord.FlavorKey));
                     msg.style.whiteSpace = WhiteSpace.Normal;
+                    msg.style.marginTop = 4;
                     card.Add(msg);
 
-                    string minGradeTxt = Loc.Get(GrimoirePrestigeRules.LocalizationKeyForGrade(ord.MinGrade));
-                    card.Add(CreateStyledLabel(11, new Color(0.58f, 0.85f, 0.95f), text: Loc.Format("phone.order.min_grade", minGradeTxt)));
+                    card.Add(CreateCardDivider());
 
                     int estBase = Mathf.RoundToInt(ord.RequiredCount * ord.BasePricePerPack * GrimoirePrestigeRules.PriceMultiplierForGrade(ord.MinGrade));
-                    bool canDeliver = packedCount >= ord.RequiredCount;
                     string btnLabel = canDeliver
                         ? Loc.Format("phone.order.deliver_btn", ord.RequiredCount, Loc.Money(estBase) + "+")
                         : Loc.Get("phone.order.need_pack");
 
-                    var actionRow = new VisualElement { style = { flexDirection = FlexDirection.Row, flexWrap = Wrap.Wrap, marginTop = 4 } };
+                    var actionRow = new VisualElement { style = { flexDirection = FlexDirection.Row, flexWrap = Wrap.Wrap } };
                     Button btn = CreateActionButton(btnLabel, () => roomController.TryDeliverPhoneOrder(capturedIdx, out _));
                     btn.SetEnabled(canDeliver);
                     actionRow.Add(btn);
@@ -536,7 +550,7 @@ namespace JogoIncremental
                     if (canDeliver)
                     {
                         Button alleyBtn = CreateActionButton(Loc.Get("phone.order.alley_btn"), () => roomController.StartAlleyHandoffForOrder(capturedIdx));
-                        alleyBtn.style.backgroundColor = new Color(0.24f, 0.42f, 0.34f);
+                        alleyBtn.style.backgroundColor = new Color(0.20f, 0.38f, 0.30f);
                         actionRow.Add(alleyBtn);
                     }
 
@@ -554,24 +568,34 @@ namespace JogoIncremental
                     BasementItemSpec spec = specs[i];
                     BasementItemKind kind = spec.Kind;
                     var card = CreateCardContainer();
-                    card.Add(CreateStyledLabel(13, new Color(0.95f, 0.85f, 0.55f), bold: true,
-                        text: $"{Loc.Get(spec.NameKey)} — {Loc.Money(spec.CostDollars)}"));
-                    Label desc = CreateStyledLabel(11, new Color(0.78f, 0.82f, 0.88f), text: Loc.Get($"item.{spec.ItemId}.desc"));
+                    var headerRow = CreateCardHeaderRow();
+                    headerRow.Add(CreateStyledLabel(13, new Color(0.95f, 0.88f, 0.70f), bold: true, text: Loc.Get(spec.NameKey)));
+                    headerRow.Add(CreatePillBadge(
+                        Loc.Money(spec.CostDollars),
+                        new Color(0.22f, 0.20f, 0.14f),
+                        new Color(0.98f, 0.84f, 0.46f)));
+                    card.Add(headerRow);
+
+                    Label desc = CreateStyledLabel(11, new Color(0.76f, 0.80f, 0.86f), text: Loc.Get($"item.{spec.ItemId}.desc"));
                     desc.style.whiteSpace = WhiteSpace.Normal;
+                    desc.style.marginTop = 3;
                     card.Add(desc);
+
+                    card.Add(CreateCardDivider());
                     Button pickBtn = CreateActionButton(Loc.Get("ui.build_mode"), () => roomController.SetBuildMode(true, kind));
-                    pickBtn.style.marginTop = 4;
                     card.Add(pickBtn);
                     _phoneContent.Add(card);
                 }
                 return;
             }
 
-            var crewCard = CreateCardContainer();
-            crewCard.Add(CreateStyledLabel(14, new Color(0.55f, 0.95f, 0.70f), bold: true, text: Loc.Get("phone.crew.botanist_name")));
-            Label crewDesc = CreateStyledLabel(12, new Color(0.80f, 0.84f, 0.88f), text: Loc.Get("phone.crew.botanist_desc"));
+            var crewCard = CreateCardContainer(highlighted: w.HasHiredOperator);
+            crewCard.Add(CreateStyledLabel(14, new Color(0.62f, 0.94f, 0.74f), bold: true, text: Loc.Get("phone.crew.botanist_name")));
+            Label crewDesc = CreateStyledLabel(12, new Color(0.78f, 0.82f, 0.88f), text: Loc.Get("phone.crew.botanist_desc"));
             crewDesc.style.whiteSpace = WhiteSpace.Normal;
+            crewDesc.style.marginTop = 4;
             crewCard.Add(crewDesc);
+            crewCard.Add(CreateCardDivider());
 
             if (w.HasHiredOperator)
             {
@@ -602,18 +626,73 @@ namespace JogoIncremental
             el.style.borderRightColor = color;
         }
 
-        static VisualElement CreateCardContainer()
+        static void SetRadius(VisualElement el, float radius)
+        {
+            el.style.borderTopLeftRadius = radius;
+            el.style.borderTopRightRadius = radius;
+            el.style.borderBottomLeftRadius = radius;
+            el.style.borderBottomRightRadius = radius;
+        }
+
+        static VisualElement CreateCardContainer(bool highlighted = false)
         {
             var card = new VisualElement();
-            card.style.backgroundColor = new Color(0.15f, 0.16f, 0.21f, 0.95f);
-            card.style.paddingLeft = 8;
-            card.style.paddingRight = 8;
-            card.style.paddingTop = 8;
-            card.style.paddingBottom = 8;
+            card.style.backgroundColor = highlighted
+                ? new Color(0.14f, 0.18f, 0.21f, 0.97f)
+                : new Color(0.14f, 0.15f, 0.19f, 0.96f);
+            card.style.paddingLeft = 10;
+            card.style.paddingRight = 10;
+            card.style.paddingTop = 9;
+            card.style.paddingBottom = 9;
             card.style.marginBottom = 8;
-            card.style.borderLeftWidth = 3;
-            card.style.borderLeftColor = new Color(0.85f, 0.58f, 0.28f);
+            Color hairline = highlighted
+                ? new Color(0.36f, 0.78f, 0.56f, 0.38f)
+                : new Color(1f, 1f, 1f, 0.08f);
+            SetBorder(card, 1f, hairline);
+            SetRadius(card, 6f);
             return card;
+        }
+
+        static VisualElement CreateCardHeaderRow()
+        {
+            return new VisualElement
+            {
+                style =
+                {
+                    flexDirection = FlexDirection.Row,
+                    justifyContent = Justify.SpaceBetween,
+                    alignItems = Align.Center,
+                    flexWrap = Wrap.Wrap,
+                },
+            };
+        }
+
+        static VisualElement CreateCardDivider()
+        {
+            return new VisualElement
+            {
+                style =
+                {
+                    height = 1f,
+                    backgroundColor = new Color(1f, 1f, 1f, 0.06f),
+                    marginTop = 7f,
+                    marginBottom = 7f,
+                },
+            };
+        }
+
+        static Label CreatePillBadge(string text, Color bg, Color fg)
+        {
+            var pill = new Label(text);
+            pill.style.fontSize = 10;
+            pill.style.color = fg;
+            pill.style.backgroundColor = bg;
+            pill.style.paddingLeft = 6;
+            pill.style.paddingRight = 6;
+            pill.style.paddingTop = 2;
+            pill.style.paddingBottom = 2;
+            SetRadius(pill, 4f);
+            return pill;
         }
 
         static Label CreateStyledLabel(int fontSize, Color color, bool bold = false, string text = "")
@@ -629,9 +708,15 @@ namespace JogoIncremental
         static Button CreateActionButton(string text, Action onClick)
         {
             var btn = new Button(onClick) { text = text };
-            btn.style.backgroundColor = new Color(0.22f, 0.24f, 0.32f);
+            btn.style.backgroundColor = new Color(0.21f, 0.23f, 0.30f);
             btn.style.color = new Color(0.96f, 0.94f, 0.90f);
             btn.style.marginRight = 5;
+            btn.style.paddingLeft = 8;
+            btn.style.paddingRight = 8;
+            btn.style.paddingTop = 4;
+            btn.style.paddingBottom = 4;
+            SetBorder(btn, 1f, new Color(1f, 1f, 1f, 0.10f));
+            SetRadius(btn, 4f);
             btn.style.marginBottom = 4;
             btn.style.paddingLeft = 8;
             btn.style.paddingRight = 8;

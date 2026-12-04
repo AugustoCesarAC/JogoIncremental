@@ -11,5 +11,5 @@ paths:
 
 # UI Toolkit, Celular e Localização Estrita
 
-- **UI Toolkit Exclusivo (`BasementHudController`, `UXML` / `USS` ou árvore em C#):** HUD enxuta com alternância Porão/Beco (`V`), Modal 3D lateral, Gaveta do Grimório Vivo (`G`) para Prestígio e Talentos, Celular retrátil (`Tab`) com Pedidos (Entrega Rápida ou Beco +30%)/Catálogo/Equipe e Modo Construção (`B`).
+- **UI Toolkit Exclusivo — Domínio Carbon (`BasementHudController`, `UXML` / `USS` ou árvore em C#):** HUD, Celular (`Tab`), Grimório (`G`), Modal 3D e Modo Construção (`B`) são **sempre desenhados pelo Carbon**. **PROIBIDO** usar faixa lateral esquerda (`borderLeftWidth` colorido / `border-left` accent stripe típico de clichê de IA) em cards! Usar cartões de jogo limpos com cantos arredondados (`borderRadius`), contorno uniforme fino (`1px` sutil), pílulas/badges de nota no cabeçalho e separadores horizontais discretos.
 - **Zero String Hardcoded (`LocalizationCsvValidatorRules`, `Loc`, `LocalizedTree`):** `Assets/_Game/Resources/Localization/strings.csv` mantém paridade estrita RFC-4180 em 4 idiomas (`pt-BR`, `en`, `es`, `zh-Hans`), sem BOM UTF-8, auditada por `LocalizationTests` no `testes_core.py`.

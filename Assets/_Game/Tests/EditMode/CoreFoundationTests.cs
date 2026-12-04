@@ -291,20 +291,131 @@ namespace JogoIncremental.Tests
             Assert.IsTrue(modalClosed.ShowBuildToolbar);
         }
 
+        [Test]
+        public void StationMiniGameContract_SupportsDragTear_KeyboardADTilt_AndSeedSlideToCenter()
+        {
+            // 1) Rasgar topo do saco continuamente por arraste (StepDragTearBagTop)
+            var bag = new PourBagStepState
+            {
+                TotalTopSegments = 4,
+                IsCursorOverOpening = true,
+            };
+
+            Assert.AreEqual(2, StationMiniGameContract.StepDragTearBagTop(ref bag, 0.55f));
+            Assert.AreEqual(2, bag.CutSegmentsCount);
+            Assert.IsFalse(bag.IsBagOpened);
+
+            Assert.AreEqual(2, StationMiniGameContract.StepDragTearBagTop(ref bag, 0.50f));
+            Assert.AreEqual(4, bag.CutSegmentsCount);
+            Assert.IsTrue(bag.IsBagOpened);
+
+            // 2) Inclinação por teclas A (-1) e D (+1) e retorno ao soltar
+            float tilt = 0f;
+            tilt = StationMiniGameContract.StepSignedTiltInput(tilt, horizontalKeyAxis: +1f, dtSeconds: 0.5f);
+            Assert.Greater(tilt, 35f);
+
+            tilt = StationMiniGameContract.StepSignedTiltInput(tilt, horizontalKeyAxis: 0f, dtSeconds: 1.0f);
+            Assert.AreEqual(0f, tilt, 1e-5f);
+
+            tilt = StationMiniGameContract.StepSignedTiltInput(tilt, horizontalKeyAxis: -1f, dtSeconds: 0.5f);
+            Assert.Less(tilt, -35f);
+
+            // Despeja terra tanto com inclinação negativa (A) quanto positiva (D) sobre a abertura
+            bag.SignedTiltDegrees = tilt;
+            float pourLeft = StationMiniGameContract.StepTiltAndShakePour(ref bag, 0.25f);
+            Assert.Greater(pourLeft, 0f);
+
+            bag.SignedTiltDegrees = -tilt;
+            float pourRight = StationMiniGameContract.StepTiltAndShakePour(ref bag, 0.25f);
+            Assert.Greater(pourRight, 0f);
+
+            // 3) Tubinho de semente: inclina com A até liberar, escorre até o centro e cobre 3 terrinhas
+            var seed = new SeedSowStepState();
+            for (int i = 0; i < 10 && !seed.SeedReleased; i++)
+            {
+                StationMiniGameContract.StepSeedVialTiltAndSlide(
+                    ref seed,
+                    horizontalKeyAxis: -1f,
+                    isOverPotOpening: true,
+                    landingRadialDist01: 0.75f,
+                    dtSeconds: 0.25f);
+            }
+
+            Assert.IsTrue(seed.SeedReleased);
+            Assert.Greater(seed.SeedRadialOffset01, 0f);
+            Assert.IsFalse(seed.SeedDroppedInHole);
+
+            bool dropped = StationMiniGameContract.StepSeedVialTiltAndSlide(
+                ref seed,
+                horizontalKeyAxis: 0f,
+                isOverPotOpening: true,
+                landingRadialDist01: 0.75f,
+                dtSeconds: 0.4f);
+
+            Assert.IsTrue(dropped);
+            Assert.AreEqual(0f, seed.SeedRadialOffset01, 1e-5f);
+            Assert.IsTrue(seed.SeedDroppedInHole);
+
+            Assert.IsTrue(StationMiniGameContract.TryCoverSoilChunk(ref seed, 0));
+            Assert.IsTrue(StationMiniGameContract.TryCoverSoilChunk(ref seed, 1));
+            Assert.IsTrue(StationMiniGameContract.TryCoverSoilChunk(ref seed, 2));
+            Assert.IsTrue(seed.IsComplete);
+        }
+
+        [Test]
+        public void BasementHudSource_NeverUsesLeftAccentBorderStripeOnCards()
+        {
+            string hudPath = ResolveRepoAssetPath(Path.Combine("Scripts", "Runtime", "UI", "BasementHudController.cs"));
+            Assert.IsTrue(File.Exists(hudPath), $"BasementHudController.cs não encontrado em: {hudPath}");
+
+            string code = File.ReadAllText(hudPath);
+            Assert.IsFalse(
+                code.Contains("card.style.borderLeft"),
+                "Proibido usar faixa lateral esquerda (border-left accent) nos cards da HUD!");
+            Assert.IsFalse(
+                code.Contains("borderLeftWidth = 3"),
+                "Proibido usar faixa lateral esquerda (borderLeftWidth = 3) nos cards da HUD!");
+            Assert.LessOrEqual(
+                CountOccurrences(code, "borderLeftWidth ="),
+                1,
+                "borderLeftWidth = só é permitido no helper uniforme SetBorder.");
+            Assert.LessOrEqual(
+                CountOccurrences(code, "borderLeftColor ="),
+                1,
+                "borderLeftColor = só é permitido no helper uniforme SetBorder.");
+        }
+
+        static int CountOccurrences(string source, string substring)
+        {
+            int count = 0;
+            int index = 0;
+            while ((index = source.IndexOf(substring, index, System.StringComparison.Ordinal)) >= 0)
+            {
+                count++;
+                index += substring.Length;
+            }
+            return count;
+        }
+
         static string ResolveScenePath([CallerFilePath] string callerFile = "")
+        {
+            return ResolveRepoAssetPath(Path.Combine("Scenes", "PoraoMarco1.unity"), callerFile);
+        }
+
+        static string ResolveRepoAssetPath(string relativeFromAssetsGame, [CallerFilePath] string callerFile = "")
         {
             if (!string.IsNullOrEmpty(callerFile))
             {
                 DirectoryInfo dir = Directory.GetParent(callerFile);
                 while (dir != null)
                 {
-                    string candidate = Path.Combine(dir.FullName, "Assets", "_Game", "Scenes", "PoraoMarco1.unity");
+                    string candidate = Path.Combine(dir.FullName, "Assets", "_Game", relativeFromAssetsGame);
                     if (File.Exists(candidate))
                         return candidate;
                     dir = dir.Parent;
                 }
             }
-            return Path.GetFullPath("Assets/_Game/Scenes/PoraoMarco1.unity");
+            return Path.GetFullPath(Path.Combine("Assets", "_Game", relativeFromAssetsGame));
         }
     }
 }

@@ -54,18 +54,30 @@ namespace JogoIncremental
         float _infuserPulsePhase;
 
         // Referências visuais dinâmicas do palco 3D
+        static Mesh s_hollowPotOuterMesh;
+        static Mesh s_hollowPotInnerMesh;
+        static Mesh s_concaveSoilMesh;
+        static Mesh s_hollowRingMesh;
+
         Transform _potVisual;
         Transform _soilSurfaceDisk;
+        Transform _seedDimpleMarker;
         Material _soilDynamicMat;
         Transform _targetBandRing;
         Transform _soilBagRoot;
         readonly List<Transform> _bagTabs = new List<Transform>();
         Transform _vialRoot;
-        Transform _vialCap;
         Transform _seedSphere;
+        bool _seedDropVisualSpawned;
+        float _seedLandingAngleRad;
+        float _seedDropHeightOffset;
         readonly List<Transform> _soilChunks = new List<Transform>();
+        readonly Vector3[] _soilChunkClosedTargets = new Vector3[3];
         Transform _wateringCanRoot;
-        Transform _bullseyeRing;
+        Transform _waterAimDot;
+        readonly List<Transform> _waterRings = new List<Transform>();
+        readonly List<Renderer> _waterRingRenderers = new List<Renderer>();
+        Transform _waterProgressDisc;
         Transform _turntablePlantRoot;
         readonly List<Transform> _harvestBranches = new List<Transform>();
         readonly List<Transform> _cureBranches = new List<Transform>();
@@ -86,9 +98,9 @@ namespace JogoIncremental
         static readonly Vector3 StageOrigin = new Vector3(0f, -60f, 0f);
         static readonly Vector3[] BullseyeOffsets =
         {
-            new Vector3(-0.14f, 0.01f, 0.08f),
-            new Vector3(0.15f, 0.01f, -0.06f),
-            new Vector3(0.0f, 0.01f, 0.14f),
+            new Vector3(-0.112f, 0.016f, -0.058f),
+            new Vector3(0.112f, 0.016f, -0.058f),
+            new Vector3(0.0f, 0.016f, 0.124f),
         };
 
         public bool IsOpen => _activeMode != ModalMiniGameMode.None;
@@ -195,27 +207,43 @@ namespace JogoIncremental
             switch (mode)
             {
                 case ModalMiniGameMode.PotPlant:
+                    SetStageCameraPose(new Vector3(0f, 1.88f, -1.42f), pitchDeg: 49f, fovDeg: 33f);
                     SetupPotPlantScene();
                     break;
                 case ModalMiniGameMode.PotWater:
+                    SetStageCameraPose(new Vector3(0f, 2.24f, -1.00f), pitchDeg: 62f, fovDeg: 31f);
                     SetupPotWaterScene();
                     break;
                 case ModalMiniGameMode.PotHarvest:
+                    SetStageCameraPose(new Vector3(0f, 1.62f, -1.78f), pitchDeg: 36f, fovDeg: 34f);
                     SetupPotHarvestScene();
                     break;
                 case ModalMiniGameMode.CuringRack:
+                    SetStageCameraPose(new Vector3(0f, 1.55f, -1.85f), pitchDeg: 34f, fovDeg: 34f);
                     SetupCuringRackScene();
                     break;
                 case ModalMiniGameMode.TerpeneInfuser:
+                    SetStageCameraPose(new Vector3(0f, 1.92f, -1.35f), pitchDeg: 52f, fovDeg: 33f);
                     SetupTerpeneInfuserScene();
                     break;
                 case ModalMiniGameMode.PackingBench:
+                    SetStageCameraPose(new Vector3(0f, 1.55f, -1.85f), pitchDeg: 34f, fovDeg: 34f);
                     SetupPackingBenchScene();
                     break;
                 case ModalMiniGameMode.AlleyHandoff:
+                    SetStageCameraPose(new Vector3(0f, 1.60f, -1.75f), pitchDeg: 36f, fovDeg: 34f);
                     SetupAlleyHandoffScene();
                     break;
             }
+        }
+
+        void SetStageCameraPose(Vector3 localPos, float pitchDeg, float fovDeg)
+        {
+            if (_stageCamera == null)
+                return;
+            _stageCamera.transform.localPosition = localPos;
+            _stageCamera.transform.localRotation = Quaternion.Euler(pitchDeg, 0f, 0f);
+            _stageCamera.fieldOfView = fovDeg;
         }
 
         public void CloseModal()
@@ -305,10 +333,10 @@ namespace JogoIncremental
             switch (_activeMode)
             {
                 case ModalMiniGameMode.PotPlant:
-                    TickPotPlant(ray, leftDown, leftHeld, leftUp, rightHeld, scrollY, verticalSpeed01, dt);
+                    TickPotPlant(ray, pointerUv, horizDelta, leftDown, leftHeld, leftUp, verticalSpeed01, kb, dt);
                     break;
                 case ModalMiniGameMode.PotWater:
-                    TickPotWater(ray, leftHeld, dt);
+                    TickPotWater(ray, leftHeld, kb, dt);
                     break;
                 case ModalMiniGameMode.PotHarvest:
                     TickPotHarvest(ray, leftDown, rightHeld, horizDelta, scrollY, kb, dt);
@@ -329,29 +357,36 @@ namespace JogoIncremental
         }
 
         // =====================================================================
-        // 1. VASO: CORTAR SACO -> DESPEJAR TERRA C/ SHAKE -> SEMEAR & COBRIR
+        // 1. VASO OCO: ARRASTAR LACRE -> VIRAR C/ A/D -> VIRAR SEMENTE C/ A/D -> 3 TERRINHAS
         // =====================================================================
         void SetupPotPlantScene()
         {
             _plantSubPhase = PlantSubPhase.SnipBag;
             _pourBagState = new PourBagStepState { TotalTopSegments = 4 };
             _seedState = new SeedSowStepState();
+            _seedDropVisualSpawned = false;
             CurrentTitleKey = "modal.pot.title_plant";
             CurrentHintKey = "modal.pot.hint_snip";
 
-            BuildClayPotOnWorkbench(initialSoilFill01: 0.05f, showTargetBand: true);
+            BuildClayPotOnWorkbench(initialSoilFill01: 0.02f, showTargetBand: true);
 
-            // Saco de substrato com 4 abas articuladas no topo
+            // Saco de substrato com lacre superior contínuo para rasgar arrastando!
             _soilBagRoot = new GameObject("SoilBag").transform;
             _soilBagRoot.SetParent(_propsRoot, false);
-            _soilBagRoot.localPosition = new Vector3(-0.58f, 0.42f, -0.05f);
+            _soilBagRoot.localPosition = new Vector3(-0.56f, 0.44f, -0.04f);
 
             Material bagMat = LoFiMaterialPalette.GetLit("KraftBag", new Color(0.58f, 0.44f, 0.28f), 0.25f);
+            Material innerBagMat = LoFiMaterialPalette.GetLit("KraftBagInner", new Color(0.22f, 0.15f, 0.10f), 0.10f);
             Material tabMat = LoFiMaterialPalette.GetLit("SnipTab", new Color(0.95f, 0.72f, 0.28f), 0.35f, 0.05f, new Color(0.32f, 0.20f, 0.04f));
 
             LoFiMaterialPalette.CreateStyledPrimitive(
                 PrimitiveType.Cube, "BagBody", _soilBagRoot,
-                Vector3.zero, new Vector3(0.36f, 0.48f, 0.20f), bagMat);
+                Vector3.zero, new Vector3(0.36f, 0.46f, 0.20f), bagMat, keepCollider: true);
+
+            // Interior escuro da boca do saco (aparece quando o lacre é rasgado!)
+            LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Cube, "BagOpenMouth", _soilBagRoot,
+                new Vector3(0f, 0.225f, 0f), new Vector3(0.32f, 0.025f, 0.16f), innerBagMat);
 
             _bagTabs.Clear();
             for (int i = 0; i < 4; i++)
@@ -359,33 +394,72 @@ namespace JogoIncremental
                 float x = -0.12f + i * 0.08f;
                 GameObject tab = LoFiMaterialPalette.CreateStyledPrimitive(
                     PrimitiveType.Cube, "BagTab_" + i, _soilBagRoot,
-                    new Vector3(x, 0.28f, 0f), new Vector3(0.072f, 0.08f, 0.21f), tabMat, keepCollider: true);
+                    new Vector3(x, 0.265f, 0f), new Vector3(0.082f, 0.075f, 0.21f), tabMat, keepCollider: true);
                 _bagTabs.Add(tab.transform);
             }
         }
 
-        void TickPotPlant(Ray ray, bool leftDown, bool leftHeld, bool leftUp, bool rightHeld, float scrollY, float verticalShake01, float dt)
+        static float ReadKeyboardHorizontalTiltAxis(Keyboard kb)
+        {
+            if (kb == null)
+                return 0f;
+            float axis = 0f;
+            if (kb.aKey.isPressed || kb.leftArrowKey.isPressed)
+                axis -= 1f;
+            if (kb.dKey.isPressed || kb.rightArrowKey.isPressed)
+                axis += 1f;
+            return axis;
+        }
+
+        void TickPotPlant(
+            Ray ray,
+            Vector2 pointerUv,
+            float horizDelta,
+            bool leftDown,
+            bool leftHeld,
+            bool leftUp,
+            float verticalShake01,
+            Keyboard kb,
+            float dt)
         {
             if (_plantSubPhase == PlantSubPhase.SnipBag)
             {
-                if ((leftDown || leftHeld) && Physics.Raycast(ray, out RaycastHit hit, 8f))
+                if (leftHeld)
                 {
-                    for (int i = 0; i < _bagTabs.Count; i++)
+                    // Arrastar o mouse segurando o clique sobre/perto do topo do saquinho rasga o lacre de ponta a ponta!
+                    bool hitSeal = false;
+                    if (Physics.Raycast(ray, out RaycastHit hit, 8f))
                     {
-                        Transform tab = _bagTabs[i];
-                        if (tab != null && tab.gameObject.activeSelf && hit.transform == tab)
+                        for (int i = 0; i < _bagTabs.Count; i++)
                         {
-                            tab.gameObject.SetActive(false);
-                            StationMiniGameContract.TrySnipNextBagSegment(ref _pourBagState);
+                            Transform tab = _bagTabs[i];
+                            if (tab != null && tab.gameObject.activeSelf && hit.transform == tab)
+                            {
+                                tab.gameObject.SetActive(false);
+                                StationMiniGameContract.TrySnipNextBagSegment(ref _pourBagState);
+                                _onMicroActionPulse?.Invoke();
+                                SpawnBurstParticle(tab.position, new Color(0.85f, 0.65f, 0.30f));
+                                hitSeal = true;
+                                break;
+                            }
+                        }
+                    }
+
+                    // Também permite simplesmente arrastar horizontalmente pela metade esquerda/superior onde está o saco
+                    if (!hitSeal && pointerUv.x <= 0.62f && pointerUv.y >= 0.30f && Mathf.Abs(horizDelta) > 0.0005f)
+                    {
+                        int newlyTorn = StationMiniGameContract.StepDragTearBagTop(ref _pourBagState, Mathf.Abs(horizDelta) * 3.4f);
+                        if (newlyTorn > 0)
+                        {
+                            SyncBagTabsToCutCount(_pourBagState.CutSegmentsCount);
                             _onMicroActionPulse?.Invoke();
-                            SpawnBurstParticle(tab.position, new Color(0.85f, 0.65f, 0.30f));
-                            break;
                         }
                     }
                 }
 
                 if (_pourBagState.IsBagOpened)
                 {
+                    SyncBagTabsToCutCount(_pourBagState.TotalTopSegments);
                     _plantSubPhase = PlantSubPhase.PourSoil;
                     CurrentHintKey = "modal.pot.hint_pour";
                 }
@@ -394,37 +468,45 @@ namespace JogoIncremental
 
             if (_plantSubPhase == PlantSubPhase.PourSoil)
             {
-                Plane dragPlane = new Plane(Vector3.back, _stageRoot.position + new Vector3(0f, 0.65f, -0.02f));
+                // O mouse APENAS move/posiciona o saquinho sobre o vaso oco (nunca gira sozinho!)
+                Plane dragPlane = new Plane(Vector3.back, _stageRoot.position + new Vector3(0f, 0.68f, 0f));
                 if (dragPlane.Raycast(ray, out float enter))
                 {
                     Vector3 worldPt = ray.GetPoint(enter);
                     Vector3 localPt = _stageRoot.InverseTransformPoint(worldPt);
-                    localPt.x = Mathf.Clamp(localPt.x, -0.85f, 0.85f);
-                    localPt.y = Mathf.Clamp(localPt.y, 0.48f, 1.05f);
-                    _soilBagRoot.localPosition = Vector3.Lerp(_soilBagRoot.localPosition, new Vector3(localPt.x, localPt.y, 0f), dt * 14f);
+                    localPt.x = Mathf.Clamp(localPt.x, -0.78f, 0.78f);
+                    localPt.y = Mathf.Clamp(localPt.y, 0.60f, 0.98f);
+                    _soilBagRoot.localPosition = Vector3.Lerp(_soilBagRoot.localPosition, new Vector3(localPt.x, localPt.y, 0f), dt * 15f);
                 }
 
-                bool overPot = Mathf.Abs(_soilBagRoot.localPosition.x) <= 0.34f;
+                // A e D inclinam o saquinho: A inclina p/ esquerda (+Z), D inclina p/ direita (-Z)!
+                float keyAxis = ReadKeyboardHorizontalTiltAxis(kb);
+                _pourBagState.SignedTiltDegrees = StationMiniGameContract.StepSignedTiltInput(
+                    _pourBagState.SignedTiltDegrees,
+                    keyAxis,
+                    dt,
+                    maxAbsTiltDeg: 108f);
+                _pourBagState.TiltAngleDegrees = Mathf.Abs(_pourBagState.SignedTiltDegrees);
+                _pourBagState.ShakeVelocity01 = Mathf.Abs(keyAxis) > 0.01f ? verticalShake01 : 0f;
+
+                // Rotação visual: keyAxis > 0 (D) -> gira para a direita (-Z); keyAxis < 0 (A) -> gira para a esquerda (+Z)
+                _soilBagRoot.localRotation = Quaternion.Euler(0f, 0f, -_pourBagState.SignedTiltDegrees);
+
+                // Calcula a quina superior para onde a terra está escorrendo
+                float cornerLocalX = _pourBagState.SignedTiltDegrees >= 0f ? 0.16f : -0.16f;
+                Vector3 spoutWorld = _soilBagRoot.TransformPoint(new Vector3(cornerLocalX, 0.23f, 0f));
+                Vector3 spoutStageLocal = _stageRoot.InverseTransformPoint(spoutWorld);
+                bool overPot = Mathf.Abs(spoutStageLocal.x) <= 0.245f;
                 _pourBagState.IsCursorOverOpening = overPot;
-
-                if (Mathf.Abs(scrollY) > 0.01f)
-                    _pourBagState.TiltAngleDegrees = Mathf.Clamp(_pourBagState.TiltAngleDegrees + Mathf.Sign(scrollY) * 14f, 0f, 110f);
-                else if (leftHeld || rightHeld)
-                    _pourBagState.TiltAngleDegrees = Mathf.MoveTowards(_pourBagState.TiltAngleDegrees, rightHeld ? 105f : 82f, dt * 150f);
-                else
-                    _pourBagState.TiltAngleDegrees = Mathf.MoveTowards(_pourBagState.TiltAngleDegrees, 15f, dt * 130f);
-
-                _pourBagState.ShakeVelocity01 = (leftHeld || rightHeld) ? verticalShake01 : 0f;
-                _soilBagRoot.localRotation = Quaternion.Euler(0f, 0f, -_pourBagState.TiltAngleDegrees);
 
                 float poured = StationMiniGameContract.StepTiltAndShakePour(ref _pourBagState, dt);
                 if (poured > 0f || (_pourBagState.TiltAngleDegrees >= StationMiniGameContract.MinPourTiltDegrees && !overPot))
                 {
                     _dropletSpawnTimer += dt;
-                    if (_dropletSpawnTimer >= 0.045f)
+                    if (_dropletSpawnTimer >= 0.038f)
                     {
                         _dropletSpawnTimer = 0f;
-                        SpawnBurstParticle(_soilBagRoot.position + new Vector3(0.14f, -0.15f, 0f), new Color(0.24f, 0.16f, 0.11f));
+                        SpawnBurstParticle(spoutWorld, new Color(0.26f, 0.17f, 0.11f));
                         _onMicroActionPulse?.Invoke();
                     }
                 }
@@ -432,8 +514,9 @@ namespace JogoIncremental
                 UpdateSoilHeightVisual(_pourBagState.ContainerFill01);
                 CurrentLiveAccuracy01 = StationMiniGameContract.EvaluatePourStepScore01(in _pourBagState);
 
-                // Assim que encheu na faixa alvo (>= 0.76) e soltou o botão (ou chegou a 0.86), avança p/ Semear!
-                if ((_pourBagState.ContainerFill01 >= 0.76f && leftUp) || _pourBagState.ContainerFill01 >= 0.88f)
+                // Quando a terra alcança a faixa verde interna (>= 0.75) e o jogador solta A/D (ou enche até 0.90), avança p/ a Semente!
+                bool stoppedTilting = Mathf.Abs(keyAxis) < 0.01f && Mathf.Abs(_pourBagState.SignedTiltDegrees) <= 28f;
+                if ((_pourBagState.ContainerFill01 >= 0.75f && stoppedTilting) || _pourBagState.ContainerFill01 >= 0.90f)
                 {
                     _pourSavedScore01 = CurrentLiveAccuracy01;
                     _soilBagRoot.gameObject.SetActive(false);
@@ -444,50 +527,137 @@ namespace JogoIncremental
                 return;
             }
 
-            // Subfase 3: Rolha do Tubinho -> Semente na Cova -> 3 Montinhos de Terra
-            if (leftDown && Physics.Raycast(ray, out RaycastHit seedHit, 8f))
+            // Subfase 3: Pote de Semente (vira com A ou D -> semente cai na terra e escorre pro meio -> fecha as 3 terrinhas!)
+            TickSeedSowAndCover(ray, leftDown, leftHeld, kb, dt);
+        }
+
+        void SyncBagTabsToCutCount(int cutCount)
+        {
+            for (int i = 0; i < _bagTabs.Count; i++)
             {
-                if (!_seedState.CapPopped && _vialCap != null && seedHit.transform == _vialCap)
+                Transform tab = _bagTabs[i];
+                if (tab != null && i < cutCount && tab.gameObject.activeSelf)
                 {
-                    _seedState.CapPopped = true;
-                    _vialCap.gameObject.SetActive(false);
-                    _onMicroActionPulse?.Invoke();
-                    return;
+                    SpawnBurstParticle(tab.position, new Color(0.85f, 0.65f, 0.30f));
+                    tab.gameObject.SetActive(false);
+                }
+            }
+        }
+
+        void TickSeedSowAndCover(Ray ray, bool leftDown, bool leftHeld, Keyboard kb, float dt)
+        {
+            float soilTopY = ComputeSoilSurfaceLocalY(_pourBagState.ContainerFill01);
+
+            if (!_seedState.SeedDroppedInHole)
+            {
+                // Posiciona o pote de semente com o mouse acima da boca do vaso (sem girar pelo mouse!)
+                if (!_seedState.SeedReleased && _vialRoot != null)
+                {
+                    Plane vialPlane = new Plane(Vector3.back, _stageRoot.position + new Vector3(0f, 0.68f, 0f));
+                    if (vialPlane.Raycast(ray, out float enter))
+                    {
+                        Vector3 localPt = _stageRoot.InverseTransformPoint(ray.GetPoint(enter));
+                        localPt.x = Mathf.Clamp(localPt.x, -0.55f, 0.55f);
+                        localPt.y = Mathf.Clamp(localPt.y, 0.62f, 0.88f);
+                        _vialRoot.localPosition = Vector3.Lerp(_vialRoot.localPosition, new Vector3(localPt.x, localPt.y, 0f), dt * 15f);
+                    }
                 }
 
-                if (_seedState.CapPopped && !_seedState.SeedDroppedInHole && _vialRoot != null && seedHit.transform.IsChildOf(_vialRoot))
+                float keyAxis = ReadKeyboardHorizontalTiltAxis(kb);
+                Vector3 mouthStageLocal = _vialRoot != null
+                    ? _stageRoot.InverseTransformPoint(_vialRoot.TransformPoint(new Vector3(0f, 0.16f, 0f)))
+                    : Vector3.zero;
+                float radialDist = Mathf.Sqrt(mouthStageLocal.x * mouthStageLocal.x + mouthStageLocal.z * mouthStageLocal.z);
+                bool overPot = radialDist <= 0.22f;
+                float landingRadial01 = Mathf.Clamp01(radialDist / 0.19f);
+
+                if (!_seedState.SeedReleased && overPot && Mathf.Abs(mouthStageLocal.x) > 0.005f)
+                    _seedLandingAngleRad = Mathf.Atan2(mouthStageLocal.z, mouthStageLocal.x);
+
+                StationMiniGameContract.StepSeedVialTiltAndSlide(
+                    ref _seedState,
+                    keyAxis,
+                    overPot,
+                    landingRadial01,
+                    dt);
+
+                if (_vialRoot != null)
                 {
-                    _seedState.SeedDroppedInHole = true;
-                    _vialRoot.localRotation = Quaternion.Euler(0f, 0f, -125f);
-                    if (_seedSphere != null)
+                    if (!_seedState.SeedReleased)
+                        _vialRoot.localRotation = Quaternion.Euler(0f, 0f, -_seedState.VialSignedTiltDegrees);
+                    else
+                        _vialRoot.localPosition = Vector3.Lerp(_vialRoot.localPosition, new Vector3(-0.72f, 0.75f, 0f), dt * 6f);
+                }
+
+                // Anima a semente caindo na superfície da terra e escorrendo suavemente até o centro da covinha!
+                if (_seedState.SeedReleased && _seedSphere != null)
+                {
+                    if (!_seedDropVisualSpawned)
                     {
+                        _seedDropVisualSpawned = true;
                         _seedSphere.SetParent(_propsRoot, true);
-                        _seedSphere.localPosition = new Vector3(0f, 0.42f, 0f);
+                        _seedDropHeightOffset = Mathf.Max(0.02f, mouthStageLocal.y - soilTopY);
+                        _onMicroActionPulse?.Invoke();
                     }
-                    _onMicroActionPulse?.Invoke();
-                    return;
+
+                    _seedDropHeightOffset = Mathf.MoveTowards(_seedDropHeightOffset, 0f, dt * 1.9f);
+                    float r = _seedState.SeedRadialOffset01 * 0.165f;
+                    float slopeY = soilTopY - 0.022f * (1f - _seedState.SeedRadialOffset01) + _seedDropHeightOffset;
+                    _seedSphere.localPosition = new Vector3(
+                        Mathf.Cos(_seedLandingAngleRad) * r,
+                        slopeY + 0.018f,
+                        Mathf.Sin(_seedLandingAngleRad) * r);
                 }
 
                 if (_seedState.SeedDroppedInHole)
                 {
+                    if (_seedSphere != null)
+                        _seedSphere.localPosition = new Vector3(0f, soilTopY - 0.012f, 0f);
+                    if (_vialRoot != null)
+                        _vialRoot.gameObject.SetActive(false);
                     for (int i = 0; i < _soilChunks.Count; i++)
+                        _soilChunks[i].gameObject.SetActive(true);
+                    CurrentHintKey = "modal.pot.hint_cover_soil";
+                }
+                return;
+            }
+
+            // Semente já escorreu para o centro: arrastar ou clicar nas 3 terrinhas desliza elas p/ fechar a cova!
+            if ((leftDown || leftHeld) && Physics.Raycast(ray, out RaycastHit chunkHit, 8f))
+            {
+                for (int i = 0; i < _soilChunks.Count; i++)
+                {
+                    Transform chunk = _soilChunks[i];
+                    if (chunk != null && hitMatches(chunkHit.transform, chunk))
                     {
-                        Transform chunk = _soilChunks[i];
-                        if (chunk != null && hitMatches(seedHit.transform, chunk))
+                        if (StationMiniGameContract.TryCoverSoilChunk(ref _seedState, i))
                         {
-                            if (StationMiniGameContract.TryCoverSoilChunk(ref _seedState, i))
-                            {
-                                chunk.localPosition = new Vector3(0f, 0.43f, 0f) + UnityEngine.Random.insideUnitSphere * 0.02f;
-                                chunk.localScale = new Vector3(0.16f, 0.05f, 0.16f);
-                                _onMicroActionPulse?.Invoke();
-                            }
-                            break;
+                            SpawnBurstParticle(chunk.position, new Color(0.28f, 0.19f, 0.13f));
+                            _onMicroActionPulse?.Invoke();
                         }
+                        break;
                     }
                 }
             }
 
-            if (_seedState.IsComplete)
+            // Anima o deslize físico das terrinhas fechando sobre a semente no centro!
+            bool allVisuallyClosed = true;
+            for (int i = 0; i < _soilChunks.Count; i++)
+            {
+                bool covered = (_seedState.CoveredChunksMask & (1 << i)) != 0;
+                if (!covered)
+                {
+                    allVisuallyClosed = false;
+                    continue;
+                }
+                Transform chunk = _soilChunks[i];
+                chunk.localPosition = Vector3.Lerp(chunk.localPosition, _soilChunkClosedTargets[i], dt * 14f);
+                chunk.localScale = Vector3.Lerp(chunk.localScale, new Vector3(0.15f, 0.045f, 0.15f), dt * 14f);
+                if (Vector3.Distance(chunk.localPosition, _soilChunkClosedTargets[i]) > 0.025f)
+                    allVisuallyClosed = false;
+            }
+
+            if (_seedState.IsComplete && allVisuallyClosed)
             {
                 float seedScore = StationMiniGameContract.EvaluateSeedSowScore01(in _seedState);
                 CompleteCurrentMiniGame((_pourSavedScore01 * 0.65f) + (seedScore * 0.35f));
@@ -498,42 +668,47 @@ namespace JogoIncremental
         {
             _plantSubPhase = PlantSubPhase.SowAndCover;
             CurrentHintKey = "modal.pot.hint_seed";
+            float soilTopY = ComputeSoilSurfaceLocalY(_pourBagState.ContainerFill01);
 
-            _vialRoot = new GameObject("SeedVial").transform;
+            // Marca a covinha escura no centro da terra para a semente escorrer até lá
+            Material dimpleMat = LoFiMaterialPalette.GetLit("CenterDimple", new Color(0.14f, 0.09f, 0.06f), 0.08f);
+            _seedDimpleMarker = LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Cylinder, "SeedDimple", _propsRoot,
+                new Vector3(0f, soilTopY - 0.016f, 0f), new Vector3(0.085f, 0.006f, 0.085f), dimpleMat).transform;
+
+            _vialRoot = new GameObject("SeedPotJar").transform;
             _vialRoot.SetParent(_propsRoot, false);
-            _vialRoot.localPosition = new Vector3(-0.34f, 0.72f, 0f);
+            _vialRoot.localPosition = new Vector3(-0.28f, 0.74f, 0f);
 
-            Material glassMat = LoFiMaterialPalette.GetLit("VialGlass", new Color(0.75f, 0.88f, 0.92f), 0.85f);
-            Material corkMat = LoFiMaterialPalette.GetLit("VialCork", new Color(0.76f, 0.54f, 0.32f), 0.20f, 0.02f, new Color(0.25f, 0.16f, 0.05f));
-            Material seedMat = LoFiMaterialPalette.GetLit("SeedGold", new Color(0.55f, 0.72f, 0.32f), 0.45f);
-            Material soilChunkMat = LoFiMaterialPalette.GetLit("SoilChunkMat", new Color(0.26f, 0.18f, 0.13f), 0.15f, 0.02f, new Color(0.14f, 0.10f, 0.04f));
+            Material jarOuterMat = LoFiMaterialPalette.GetLit("SeedJarAmber", new Color(0.76f, 0.56f, 0.32f), 0.55f);
+            Material jarInnerMat = LoFiMaterialPalette.GetLit("SeedJarDark", new Color(0.24f, 0.17f, 0.11f), 0.20f);
+            Material seedMat = LoFiMaterialPalette.GetLit("SeedGold", new Color(0.68f, 0.86f, 0.34f), 0.48f, 0.05f, new Color(0.18f, 0.26f, 0.06f));
+            Material soilChunkMat = LoFiMaterialPalette.GetLit("SoilChunkMat", new Color(0.32f, 0.22f, 0.15f), 0.16f, 0.02f, new Color(0.12f, 0.08f, 0.04f));
 
-            LoFiMaterialPalette.CreateStyledPrimitive(
-                PrimitiveType.Cylinder, "VialBody", _vialRoot,
-                Vector3.zero, new Vector3(0.11f, 0.16f, 0.11f), glassMat, keepCollider: true);
-
-            _vialCap = LoFiMaterialPalette.CreateStyledPrimitive(
-                PrimitiveType.Cylinder, "CorkCap", _vialRoot,
-                new Vector3(0f, 0.19f, 0f), new Vector3(0.125f, 0.055f, 0.125f), corkMat, keepCollider: true).transform;
+            // Pote de semente oco em miniatura!
+            CreateMeshChild("SeedJarOuter", _vialRoot, GetOrCreateHollowPotOuterMesh(), jarOuterMat, Vector3.zero, Vector3.one * 0.38f);
+            CreateMeshChild("SeedJarInner", _vialRoot, GetOrCreateHollowPotInnerMesh(), jarInnerMat, Vector3.zero, Vector3.one * 0.38f);
 
             _seedSphere = LoFiMaterialPalette.CreateStyledPrimitive(
                 PrimitiveType.Sphere, "Seed", _vialRoot,
-                new Vector3(0f, -0.04f, 0f), Vector3.one * 0.075f, seedMat).transform;
+                new Vector3(0f, 0.08f, 0f), Vector3.one * 0.062f, seedMat).transform;
 
             _soilChunks.Clear();
             for (int i = 0; i < 3; i++)
             {
-                float ang = i * 120f * Mathf.Deg2Rad;
-                Vector3 pos = new Vector3(Mathf.Cos(ang) * 0.17f, 0.44f, Mathf.Sin(ang) * 0.17f);
+                float ang = (30f + i * 120f) * Mathf.Deg2Rad;
+                Vector3 openPos = new Vector3(Mathf.Cos(ang) * 0.145f, soilTopY + 0.018f, Mathf.Sin(ang) * 0.145f);
+                _soilChunkClosedTargets[i] = new Vector3(Mathf.Cos(ang) * 0.032f, soilTopY + 0.006f, Mathf.Sin(ang) * 0.032f);
                 GameObject chunk = LoFiMaterialPalette.CreateStyledPrimitive(
                     PrimitiveType.Sphere, "SoilChunk_" + i, _propsRoot,
-                    pos, new Vector3(0.13f, 0.08f, 0.13f), soilChunkMat, keepCollider: true);
+                    openPos, new Vector3(0.115f, 0.068f, 0.115f), soilChunkMat, keepCollider: true);
+                chunk.SetActive(false); // Aparecem assim que a semente assenta no meio!
                 _soilChunks.Add(chunk.transform);
             }
         }
 
         // =====================================================================
-        // 2. REGAR NOS 3 ANÉIS MÓVEIS DA TERRA (MOVING BULLSEYE POUR)
+        // 2. REGAR NOS 3 ANÉIS VISÍVEIS DE CIMA (CÂMERA ALTA + ANÉIS OCOS 3D!)
         // =====================================================================
         void SetupPotWaterScene()
         {
@@ -541,86 +716,154 @@ namespace JogoIncremental
             CurrentTitleKey = "modal.pot.title_water";
             CurrentHintKey = "modal.pot.hint_water";
 
-            BuildClayPotOnWorkbench(initialSoilFill01: 0.84f, showTargetBand: false);
+            const float waterSoilFill01 = 0.80f;
+            BuildClayPotOnWorkbench(initialSoilFill01: waterSoilFill01, showTargetBand: false);
+            float soilTopY = ComputeSoilSurfaceLocalY(waterSoilFill01);
 
             // Broto jovem já nascido no centro
-            Material sproutMat = LoFiMaterialPalette.GetLit("SproutGreen", new Color(0.32f, 0.72f, 0.36f), 0.35f);
+            Material sproutMat = LoFiMaterialPalette.GetLit("SproutGreen", new Color(0.32f, 0.76f, 0.38f), 0.35f);
             LoFiMaterialPalette.CreateStyledPrimitive(
                 PrimitiveType.Cylinder, "YoungStem", _propsRoot,
-                new Vector3(0f, 0.50f, 0f), new Vector3(0.04f, 0.10f, 0.04f), sproutMat);
+                new Vector3(0f, soilTopY + 0.055f, 0f), new Vector3(0.034f, 0.065f, 0.034f), sproutMat);
 
-            Material ringMat = LoFiMaterialPalette.GetLit("WaterRing", new Color(0.32f, 0.82f, 0.98f), 0.6f, 0.1f, new Color(0.12f, 0.42f, 0.58f));
-            _bullseyeRing = LoFiMaterialPalette.CreateStyledPrimitive(
-                PrimitiveType.Cylinder, "BullseyeTarget", _propsRoot,
-                new Vector3(0f, 0.42f, 0f) + BullseyeOffsets[0], new Vector3(0.17f, 0.008f, 0.17f), ringMat).transform;
+            // Cria os 3 ANÉIS OCOS 3D bem visíveis por cima da terra dentro do vaso oco!
+            _waterRings.Clear();
+            _waterRingRenderers.Clear();
+            Mesh ringMesh = GetOrCreateHollowAnnulusMesh();
+            for (int i = 0; i < 3; i++)
+            {
+                Material ringMat = LoFiMaterialPalette.CreateUniqueLit("WaterRing_" + i, new Color(0.26f, 0.86f, 1.0f), 0.65f);
+                Vector3 ringPos = new Vector3(BullseyeOffsets[i].x, soilTopY + BullseyeOffsets[i].y, BullseyeOffsets[i].z);
+                GameObject ringGo = CreateMeshChild("WaterRing3D_" + i, _propsRoot, ringMesh, ringMat, ringPos, new Vector3(0.056f, 0.012f, 0.056f));
+                _waterRings.Add(ringGo.transform);
+                _waterRingRenderers.Add(ringGo.GetComponent<Renderer>());
+            }
+
+            Material fillDiscMat = LoFiMaterialPalette.GetLit("WaterFillDisc", new Color(0.22f, 0.72f, 0.98f), 0.75f, 0.05f, new Color(0.08f, 0.34f, 0.52f));
+            _waterProgressDisc = LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Cylinder, "WaterProgressDisc", _propsRoot,
+                new Vector3(BullseyeOffsets[0].x, soilTopY + 0.012f, BullseyeOffsets[0].z),
+                new Vector3(0.01f, 0.005f, 0.01f), fillDiscMat).transform;
+
+            Material aimMat = LoFiMaterialPalette.GetLit("WaterAimDot", new Color(0.55f, 0.90f, 1.0f), 0.5f, 0.05f, new Color(0.18f, 0.45f, 0.65f));
+            _waterAimDot = LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Cylinder, "WaterSpoutAim", _propsRoot,
+                new Vector3(0f, soilTopY + 0.018f, 0f), new Vector3(0.038f, 0.004f, 0.038f), aimMat).transform;
 
             _wateringCanRoot = new GameObject("CopperWateringCan").transform;
             _wateringCanRoot.SetParent(_propsRoot, false);
-            _wateringCanRoot.localPosition = new Vector3(0.45f, 0.78f, 0f);
+            _wateringCanRoot.localPosition = new Vector3(0.52f, 0.68f, -0.06f);
             Material copperMat = LoFiMaterialPalette.GetLit("CopperCan", new Color(0.78f, 0.48f, 0.30f), 0.62f, 0.55f);
             LoFiMaterialPalette.CreateStyledPrimitive(
                 PrimitiveType.Cylinder, "CanBody", _wateringCanRoot,
-                Vector3.zero, new Vector3(0.24f, 0.16f, 0.24f), copperMat);
+                Vector3.zero, new Vector3(0.18f, 0.13f, 0.18f), copperMat);
             LoFiMaterialPalette.CreateStyledPrimitive(
                 PrimitiveType.Cylinder, "CanSpout", _wateringCanRoot,
-                new Vector3(-0.18f, 0.04f, 0f), new Vector3(0.04f, 0.16f, 0.04f), copperMat)
-                .transform.localRotation = Quaternion.Euler(0f, 0f, 52f);
+                new Vector3(-0.17f, 0.02f, 0f), new Vector3(0.030f, 0.16f, 0.030f), copperMat)
+                .transform.localRotation = Quaternion.Euler(0f, 0f, 56f);
+
+            RefreshWaterRingsVisual(soilTopY);
         }
 
-        void TickPotWater(Ray ray, bool leftHeld, float dt)
+        void TickPotWater(Ray ray, bool leftHeld, Keyboard kb, float dt)
         {
-            Plane waterPlane = new Plane(Vector3.up, _stageRoot.position + new Vector3(0f, 0.43f, 0f));
-            Vector3 spoutLandingLocal = Vector3.zero;
+            const float waterSoilFill01 = 0.80f;
+            float soilTopY = ComputeSoilSurfaceLocalY(waterSoilFill01);
+
+            Plane waterPlane = new Plane(Vector3.up, _stageRoot.position + new Vector3(0f, soilTopY + 0.016f, 0f));
+            Vector3 spoutLandingLocal = new Vector3(0.18f, 0f, -0.06f);
             if (waterPlane.Raycast(ray, out float enter))
             {
                 Vector3 hitWorld = ray.GetPoint(enter);
                 spoutLandingLocal = _stageRoot.InverseTransformPoint(hitWorld);
-                spoutLandingLocal.x = Mathf.Clamp(spoutLandingLocal.x, -0.45f, 0.45f);
-                spoutLandingLocal.z = Mathf.Clamp(spoutLandingLocal.z, -0.35f, 0.35f);
+                spoutLandingLocal.x = Mathf.Clamp(spoutLandingLocal.x, -0.32f, 0.32f);
+                spoutLandingLocal.z = Mathf.Clamp(spoutLandingLocal.z, -0.28f, 0.28f);
                 _wateringCanRoot.localPosition = Vector3.Lerp(
                     _wateringCanRoot.localPosition,
-                    new Vector3(spoutLandingLocal.x + 0.24f, 0.76f, spoutLandingLocal.z),
-                    dt * 14f);
+                    new Vector3(spoutLandingLocal.x + 0.31f, 0.68f, spoutLandingLocal.z - 0.04f),
+                    dt * 15f);
+                if (_waterAimDot != null)
+                    _waterAimDot.localPosition = new Vector3(spoutLandingLocal.x, soilTopY + 0.019f, spoutLandingLocal.z);
             }
 
-            _wateringCanRoot.localRotation = Quaternion.Euler(0f, 0f, leftHeld ? 32f : 0f);
-            _waterState.IsPouring = leftHeld;
+            bool pouringByKey = Mathf.Abs(ReadKeyboardHorizontalTiltAxis(kb)) > 0.01f;
+            bool isPouring = leftHeld || pouringByKey;
+            _wateringCanRoot.localRotation = Quaternion.Euler(0f, 0f, isPouring ? 34f : 0f);
+            _waterState.IsPouring = isPouring;
 
             int idx = Mathf.Clamp(_waterState.CompletedTargets, 0, BullseyeOffsets.Length - 1);
-            Vector3 targetPos = new Vector3(0f, 0.42f, 0f) + BullseyeOffsets[idx];
-            _bullseyeRing.localPosition = targetPos;
+            Vector3 targetPos = new Vector3(BullseyeOffsets[idx].x, soilTopY + BullseyeOffsets[idx].y, BullseyeOffsets[idx].z);
 
             float planarDist = Vector2.Distance(
                 new Vector2(spoutLandingLocal.x, spoutLandingLocal.z),
                 new Vector2(targetPos.x, targetPos.z));
-            _waterState.IsHittingActiveBullseye = planarDist <= 0.16f;
+            _waterState.IsHittingActiveBullseye = planarDist <= 0.115f;
 
-            if (leftHeld)
+            if (isPouring)
             {
                 _dropletSpawnTimer += dt;
-                if (_dropletSpawnTimer >= 0.05f)
+                if (_dropletSpawnTimer >= 0.042f)
                 {
                     _dropletSpawnTimer = 0f;
-                    SpawnBurstParticle(_stageRoot.TransformPoint(new Vector3(spoutLandingLocal.x, 0.64f, spoutLandingLocal.z)), new Color(0.42f, 0.78f, 0.98f));
+                    SpawnBurstParticle(_stageRoot.TransformPoint(new Vector3(spoutLandingLocal.x, 0.62f, spoutLandingLocal.z)), new Color(0.38f, 0.82f, 1.0f));
                 }
             }
 
             if (StationMiniGameContract.StepWaterBullseye(ref _waterState, dt))
             {
                 _onMicroActionPulse?.Invoke();
-                // Escurece a terra conforme a umidade sobe!
                 if (_soilDynamicMat != null)
                 {
                     float moisture01 = (float)_waterState.CompletedTargets / _waterState.TotalTargets;
                     Color dry = new Color(0.28f, 0.20f, 0.14f);
                     Color wet = new Color(0.13f, 0.09f, 0.07f);
-                    _soilDynamicMat.SetColor("_BaseColor", Color.Lerp(dry, wet, moisture01));
+                    _soilDynamicMat.color = Color.Lerp(dry, wet, moisture01);
                 }
             }
 
+            RefreshWaterRingsVisual(soilTopY);
             CurrentLiveAccuracy01 = StationMiniGameContract.EvaluateWaterStepScore01(in _waterState);
             if (_waterState.IsComplete)
                 CompleteCurrentMiniGame(CurrentLiveAccuracy01);
+        }
+
+        void RefreshWaterRingsVisual(float soilTopY)
+        {
+            int activeIdx = _waterState.CompletedTargets;
+            float pulse = 1.0f + Mathf.Sin(Time.unscaledTime * 7f) * 0.08f;
+            for (int i = 0; i < _waterRings.Count; i++)
+            {
+                Transform ring = _waterRings[i];
+                Renderer rend = _waterRingRenderers[i];
+                if (ring == null || rend == null)
+                    continue;
+
+                if (i < activeIdx)
+                {
+                    rend.material.color = new Color(0.24f, 0.90f, 0.62f);
+                    ring.localScale = new Vector3(0.054f, 0.010f, 0.054f);
+                }
+                else if (i == activeIdx)
+                {
+                    rend.material.color = _waterState.IsHittingActiveBullseye
+                        ? new Color(0.45f, 1.0f, 0.88f)
+                        : new Color(0.24f, 0.85f, 1.0f);
+                    ring.localScale = new Vector3(0.060f * pulse, 0.014f, 0.060f * pulse);
+                }
+                else
+                {
+                    rend.material.color = new Color(0.38f, 0.62f, 0.82f);
+                    ring.localScale = new Vector3(0.053f, 0.010f, 0.053f);
+                }
+            }
+
+            if (_waterProgressDisc != null && activeIdx < BullseyeOffsets.Length)
+            {
+                float hold01 = Mathf.Clamp01(_waterState.CurrentTargetHoldSeconds / StationMiniGameContract.BullseyeHoldSecondsRequired);
+                float d = Mathf.Lerp(0.008f, 0.092f, hold01);
+                _waterProgressDisc.localPosition = new Vector3(BullseyeOffsets[activeIdx].x, soilTopY + 0.013f, BullseyeOffsets[activeIdx].z);
+                _waterProgressDisc.localScale = new Vector3(d, 0.005f, d);
+            }
         }
 
         // =====================================================================
@@ -987,44 +1230,267 @@ namespace JogoIncremental
         }
 
         // =====================================================================
-        // UTILITÁRIOS DO PALCO 3D
+        // UTILITÁRIOS DO PALCO 3D & MALHAS PROCEDURAIS (VASO OCO REAL + ANÉIS 3D)
         // =====================================================================
         void BuildClayPotOnWorkbench(float initialSoilFill01, bool showTargetBand)
         {
-            Material clayMat = LoFiMaterialPalette.GetLit("TerracottaPot", new Color(0.72f, 0.38f, 0.25f), 0.24f);
+            Material clayOuterMat = LoFiMaterialPalette.GetLit("TerracottaPotOuter", new Color(0.74f, 0.40f, 0.26f), 0.26f);
+            Material clayInnerMat = LoFiMaterialPalette.GetLit("TerracottaPotCavity", new Color(0.36f, 0.19f, 0.13f), 0.16f);
             _soilDynamicMat = LoFiMaterialPalette.CreateUniqueLit("ModalSoil", new Color(0.26f, 0.18f, 0.13f), 0.12f);
 
-            _potVisual = new GameObject("WorkbenchPot").transform;
+            _potVisual = new GameObject("WorkbenchHollowPot").transform;
             _potVisual.SetParent(_propsRoot, false);
             _potVisual.localPosition = Vector3.zero;
 
-            LoFiMaterialPalette.CreateStyledPrimitive(
-                PrimitiveType.Cylinder, "PotBody", _potVisual,
-                new Vector3(0f, 0.22f, 0f), new Vector3(0.48f, 0.22f, 0.48f), clayMat);
-            LoFiMaterialPalette.CreateStyledPrimitive(
-                PrimitiveType.Cylinder, "PotRim", _potVisual,
-                new Vector3(0f, 0.41f, 0f), new Vector3(0.54f, 0.035f, 0.54f), clayMat);
+            // Malha oca real: parede externa + borda de terracota clara, cavidade interna e fundo baixo sombreados!
+            CreateMeshChild("PotOuterAndRim", _potVisual, GetOrCreateHollowPotOuterMesh(), clayOuterMat, Vector3.zero, Vector3.one);
+            CreateMeshChild("PotInnerCavity", _potVisual, GetOrCreateHollowPotInnerMesh(), clayInnerMat, Vector3.zero, Vector3.one);
 
-            _soilSurfaceDisk = LoFiMaterialPalette.CreateStyledPrimitive(
-                PrimitiveType.Cylinder, "SoilDisk", _potVisual,
-                new Vector3(0f, 0.10f, 0f), new Vector3(0.45f, 0.02f, 0.45f), _soilDynamicMat).transform;
+            GameObject soilGo = CreateMeshChild(
+                "SoilConcaveSurface",
+                _potVisual,
+                GetOrCreateConcaveSoilMesh(),
+                _soilDynamicMat,
+                Vector3.zero,
+                Vector3.one);
+            _soilSurfaceDisk = soilGo.transform;
             UpdateSoilHeightVisual(initialSoilFill01);
 
             if (showTargetBand)
             {
-                Material bandMat = LoFiMaterialPalette.GetLit("GreenBand", new Color(0.28f, 0.88f, 0.48f), 0.5f, 0.05f, new Color(0.10f, 0.36f, 0.16f));
-                _targetBandRing = LoFiMaterialPalette.CreateStyledPrimitive(
-                    PrimitiveType.Cylinder, "TargetFillRing", _potVisual,
-                    new Vector3(0f, 0.36f, 0f), new Vector3(0.47f, 0.008f, 0.47f), bandMat).transform;
+                Material bandMat = LoFiMaterialPalette.GetLit("GreenBand", new Color(0.28f, 0.92f, 0.52f), 0.55f, 0.05f, new Color(0.10f, 0.40f, 0.18f));
+                GameObject bandGo = CreateMeshChild(
+                    "TargetInnerFillRing",
+                    _potVisual,
+                    GetOrCreateHollowAnnulusMesh(),
+                    bandMat,
+                    new Vector3(0f, ComputeSoilSurfaceLocalY(0.82f), 0f),
+                    new Vector3(0.222f, 0.008f, 0.222f));
+                _targetBandRing = bandGo.transform;
             }
         }
+
+        static float ComputeSoilSurfaceLocalY(float fill01) =>
+            Mathf.Lerp(0.062f, 0.405f, Mathf.Clamp01(fill01));
+
+        static float ComputeSoilSurfaceRadius(float fill01) =>
+            Mathf.Lerp(0.164f, 0.231f, Mathf.Clamp01(fill01));
 
         void UpdateSoilHeightVisual(float fill01)
         {
             if (_soilSurfaceDisk == null)
                 return;
-            float y = Mathf.Lerp(0.08f, 0.42f, Mathf.Clamp01(fill01));
+            float clamped = Mathf.Clamp01(fill01);
+            float y = ComputeSoilSurfaceLocalY(clamped);
+            float r = ComputeSoilSurfaceRadius(clamped);
             _soilSurfaceDisk.localPosition = new Vector3(0f, y, 0f);
+            _soilSurfaceDisk.localScale = new Vector3(r, 1f, r);
+        }
+
+        static GameObject CreateMeshChild(string name, Transform parent, Mesh mesh, Material mat, Vector3 localPos, Vector3 localScale)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localScale = localScale;
+            var mf = go.AddComponent<MeshFilter>();
+            mf.sharedMesh = mesh;
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = mat;
+            return go;
+        }
+
+        static Mesh GetOrCreateHollowPotOuterMesh()
+        {
+            if (s_hollowPotOuterMesh != null)
+                return s_hollowPotOuterMesh;
+
+            const int segs = 28;
+            var verts = new List<Vector3>();
+            var tris = new List<int>();
+
+            // Anéis externos: base (0.19, y=0) -> corpo (0.268, y=0.38) -> colarinho (0.292, y=0.39..0.44) -> borda interna topo (0.234, y=0.44)
+            AddLatheStrip(verts, tris, segs, 0.190f, 0.00f, 0.268f, 0.385f, outwardNormals: true);
+            AddLatheStrip(verts, tris, segs, 0.268f, 0.385f, 0.292f, 0.395f, outwardNormals: true);
+            AddLatheStrip(verts, tris, segs, 0.292f, 0.395f, 0.292f, 0.440f, outwardNormals: true);
+            // Topo plano do aro (de r=0.292 até a boca oca r=0.234 em y=0.440)
+            AddFlatAnnulusCap(verts, tris, segs, innerR: 0.234f, outerR: 0.292f, y: 0.440f, faceUp: true);
+
+            var mesh = new Mesh { name = "ProceduralHollowPotOuter" };
+            mesh.SetVertices(verts);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            s_hollowPotOuterMesh = mesh;
+            return mesh;
+        }
+
+        static Mesh GetOrCreateHollowPotInnerMesh()
+        {
+            if (s_hollowPotInnerMesh != null)
+                return s_hollowPotInnerMesh;
+
+            const int segs = 28;
+            var verts = new List<Vector3>();
+            var tris = new List<int>();
+
+            // Parede interna oca descendo da boca (r=0.234, y=0.440) até o fundo (r=0.164, y=0.055)
+            AddLatheStrip(verts, tris, segs, 0.164f, 0.055f, 0.234f, 0.440f, outwardNormals: false);
+            // Fundo interno do vaso oco em y=0.055
+            int centerIdx = verts.Count;
+            verts.Add(new Vector3(0f, 0.055f, 0f));
+            for (int i = 0; i <= segs; i++)
+            {
+                float a = (float)i / segs * Mathf.PI * 2f;
+                verts.Add(new Vector3(Mathf.Cos(a) * 0.164f, 0.055f, Mathf.Sin(a) * 0.164f));
+            }
+            for (int i = 0; i < segs; i++)
+            {
+                tris.Add(centerIdx);
+                tris.Add(centerIdx + 1 + i + 1);
+                tris.Add(centerIdx + 1 + i);
+            }
+
+            var mesh = new Mesh { name = "ProceduralHollowPotInner" };
+            mesh.SetVertices(verts);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            s_hollowPotInnerMesh = mesh;
+            return mesh;
+        }
+
+        static Mesh GetOrCreateConcaveSoilMesh()
+        {
+            if (s_concaveSoilMesh != null)
+                return s_concaveSoilMesh;
+
+            const int segs = 28;
+            var verts = new List<Vector3>();
+            var tris = new List<int>();
+
+            // Disco unitário (r=0 -> r=0.45 -> r=1.0) com covinha central suave (-0.024) para a semente escorrer pro meio!
+            verts.Add(new Vector3(0f, -0.024f, 0f));
+            for (int i = 0; i <= segs; i++)
+            {
+                float a = (float)i / segs * Mathf.PI * 2f;
+                verts.Add(new Vector3(Mathf.Cos(a) * 0.45f, -0.008f, Mathf.Sin(a) * 0.45f));
+            }
+            for (int i = 0; i <= segs; i++)
+            {
+                float a = (float)i / segs * Mathf.PI * 2f;
+                verts.Add(new Vector3(Mathf.Cos(a) * 1.0f, 0.0f, Mathf.Sin(a) * 1.0f));
+            }
+
+            int ring1 = 1;
+            int ring2 = 1 + segs + 1;
+            for (int i = 0; i < segs; i++)
+            {
+                tris.Add(0);
+                tris.Add(ring1 + i + 1);
+                tris.Add(ring1 + i);
+
+                int a0 = ring1 + i;
+                int a1 = ring1 + i + 1;
+                int b0 = ring2 + i;
+                int b1 = ring2 + i + 1;
+                tris.Add(a0); tris.Add(b1); tris.Add(b0);
+                tris.Add(a0); tris.Add(a1); tris.Add(b1);
+            }
+
+            var mesh = new Mesh { name = "ProceduralConcaveSoil" };
+            mesh.SetVertices(verts);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            s_concaveSoilMesh = mesh;
+            return mesh;
+        }
+
+        static Mesh GetOrCreateHollowAnnulusMesh()
+        {
+            if (s_hollowRingMesh != null)
+                return s_hollowRingMesh;
+
+            const int segs = 28;
+            const float inR = 0.72f;
+            const float outR = 1.00f;
+            var verts = new List<Vector3>();
+            var tris = new List<int>();
+
+            AddFlatAnnulusCap(verts, tris, segs, inR, outR, y: 0.5f, faceUp: true);
+            AddLatheStrip(verts, tris, segs, outR, -0.5f, outR, 0.5f, outwardNormals: true);
+            AddLatheStrip(verts, tris, segs, inR, -0.5f, inR, 0.5f, outwardNormals: false);
+
+            var mesh = new Mesh { name = "ProceduralHollowAnnulus" };
+            mesh.SetVertices(verts);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            s_hollowRingMesh = mesh;
+            return mesh;
+        }
+
+        static void AddLatheStrip(List<Vector3> verts, List<int> tris, int segs, float r0, float y0, float r1, float y1, bool outwardNormals)
+        {
+            int start = verts.Count;
+            for (int i = 0; i <= segs; i++)
+            {
+                float a = (float)i / segs * Mathf.PI * 2f;
+                float c = Mathf.Cos(a);
+                float s = Mathf.Sin(a);
+                verts.Add(new Vector3(c * r0, y0, s * r0));
+                verts.Add(new Vector3(c * r1, y1, s * r1));
+            }
+
+            for (int i = 0; i < segs; i++)
+            {
+                int i0 = start + i * 2;
+                int i1 = i0 + 1;
+                int i2 = i0 + 2;
+                int i3 = i0 + 3;
+                if (outwardNormals)
+                {
+                    tris.Add(i0); tris.Add(i1); tris.Add(i2);
+                    tris.Add(i2); tris.Add(i1); tris.Add(i3);
+                }
+                else
+                {
+                    tris.Add(i0); tris.Add(i2); tris.Add(i1);
+                    tris.Add(i2); tris.Add(i3); tris.Add(i1);
+                }
+            }
+        }
+
+        static void AddFlatAnnulusCap(List<Vector3> verts, List<int> tris, int segs, float innerR, float outerR, float y, bool faceUp)
+        {
+            int start = verts.Count;
+            for (int i = 0; i <= segs; i++)
+            {
+                float a = (float)i / segs * Mathf.PI * 2f;
+                float c = Mathf.Cos(a);
+                float s = Mathf.Sin(a);
+                verts.Add(new Vector3(c * innerR, y, s * innerR));
+                verts.Add(new Vector3(c * outerR, y, s * outerR));
+            }
+
+            for (int i = 0; i < segs; i++)
+            {
+                int i0 = start + i * 2;
+                int i1 = i0 + 1;
+                int i2 = i0 + 2;
+                int i3 = i0 + 3;
+                if (faceUp)
+                {
+                    tris.Add(i0); tris.Add(i3); tris.Add(i1);
+                    tris.Add(i0); tris.Add(i2); tris.Add(i3);
+                }
+                else
+                {
+                    tris.Add(i0); tris.Add(i1); tris.Add(i3);
+                    tris.Add(i0); tris.Add(i3); tris.Add(i2);
+                }
+            }
         }
 
         void SpawnBurstParticle(Vector3 worldPos, Color color)
@@ -1064,6 +1530,8 @@ namespace JogoIncremental
         {
             _bagTabs.Clear();
             _soilChunks.Clear();
+            _waterRings.Clear();
+            _waterRingRenderers.Clear();
             _harvestBranches.Clear();
             _cureBranches.Clear();
             _packBuds.Clear();
