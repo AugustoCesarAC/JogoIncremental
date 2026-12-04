@@ -3,8 +3,19 @@
 > **Engine & Stack:** Unity `6000.4.0f1` + URP `17.4.0` + Input System + AI Navigation + Cinemachine `3.1.7` + Animation Rigging `1.4.1` + glTFast `6.20.0` + Splines `2.8.3` + UI Toolkit.
 > **Modo & Controles:** 100% Singleplayer. Jogável 100% no mouse nos cômodos/matriz *The Sims*; mini-cenas aceitam teclas opcionais e o Celular/HUD tem atalhos rápidos (`Tab`, `B`, `Q/E`, `Espaço`).
 > **Namespaces:** `JogoIncremental.Core` (C# 100% puro, `noEngineReferences: true`) e `JogoIncremental` / `JogoIncremental.Editor` / `JogoIncremental.Tests`.
-> **Marco Atual:** **Marco 0 (Fundação `_BaseEstudio`) -> Marco 1 ("O Brinquedo de 30 Segundos" no Porão Lo-Fi `6×6`)**. Fonte da verdade de design: `Docs/2_ANDAMENTO_GDD_ALQUIMISTA_LOFI.md`.
+> **Marco Atual:** **Marco 0 (Fundação `_BaseEstudio`) -> Marco 1 ("O Brinquedo de 30 Segundos" no Porão Lo-Fi `6×6`)**. Fontes da verdade: `Docs/2_ANDAMENTO_GDD_ALQUIMISTA_LOFI.md` e `Docs/2_ANDAMENTO_MINICENAS_ESTACOES_ARQUITETURA.md`.
 > **Acervo Base:** Sincronizado com `C:\ProjetoGame\_BaseEstudio` via `Docs/BASE_ESTUDIO_SYNC.json`.
+
+---
+
+## 0. Governança de Modelos — Carbon × Neon (Regra do Criador)
+
+- **Carbon (Dono Obrigatório de Arquitetura, Arte e Mini-Games):**
+  - **Arquitetura:** contratos `Game.Core` / `Game.Runtime`, desenho de sistemas, máquinas de estado e revisão arquitetural final.
+  - **Questão Artística & UI Visual:** direção estética *Alquimista Urbano Lo-Fi*, modelagem/validação Blender 4.5, blocagem graybox espacial, shaders URP (`IsometricCutawayLit`) e layout visual de HUD/Celular em UI Toolkit.
+  - **Mini-Games Especiais das Estações:** desenho tátil, etapas físicas, curvas de resposta/sacudida (*Shake Boost*), câmera do Modal 3D, partículas/foley e pontuação `C..S` (`Docs/2_ANDAMENTO_MINICENAS_ESTACOES_ARQUITETURA.md`).
+- **Neon (Implementação de Código):**
+  - Escrita e evolução do código C# (`Core`, `Runtime`, `Editor`, `Testes EditMode`), localização (`strings.csv`), compilação (`checar.py`) e baterias de testes (`testes_core.py`) seguindo **estritamente** os contratos e especificações já fechados pelo Carbon.
 
 ---
 
@@ -45,7 +56,7 @@ Assets/_Game/
       Foundation/                        # LocalizationCsvValidatorRules, SaveFlushRules, SaveWriteQueue, SaveDataRules
       Camera/                            # IsometricCameraAndCutawayRules, PlanarPrimitives
       Grid/                              # RoomGridRules (matriz The Sims, rotação 90°, paredes, adjacência)
-      MiniScenes/                        # MiniSceneScoreRules (pontuação tátil de despejar/regar/podar)
+      MiniScenes/                        # MiniSceneScoreRules, StationMiniGameContract (7 gestos táteis Carbon)
       Progression/                       # CozyRiskRules (Cheiro/Watts/Suspeita) + GrimoirePrestigeRules (Selos & 4 Ramos)
     Runtime/                             # Game.Runtime.asmdef (JogoIncremental)
       Boot/                              # Bootstrap, Loc, LocalizedTree

@@ -150,5 +150,44 @@ namespace JogoIncremental.Tests
 
             Assert.AreEqual(0.35f, h, 1e-4f);
         }
+
+        [Test]
+        public void StationMiniGameContract_RequiresSnippingBagAndBoostsPourWithShake()
+        {
+            var bag = new PourBagStepState
+            {
+                TotalTopSegments = 3,
+                TiltAngleDegrees = 85f,
+                ShakeVelocity01 = 0f,
+                IsCursorOverOpening = true,
+            };
+
+            // Saco ainda fechado não despeja nada mesmo inclinado!
+            Assert.AreEqual(0f, StationMiniGameContract.StepTiltAndShakePour(ref bag, 0.5f), 1e-5f);
+
+            // Rasgar os 3 segmentos do topo abre o saco!
+            Assert.IsTrue(StationMiniGameContract.TrySnipNextBagSegment(ref bag));
+            Assert.IsTrue(StationMiniGameContract.TrySnipNextBagSegment(ref bag));
+            Assert.IsTrue(StationMiniGameContract.TrySnipNextBagSegment(ref bag));
+            Assert.IsTrue(bag.IsBagOpened);
+
+            float flowNoShake = StationMiniGameContract.StepTiltAndShakePour(ref bag, 0.25f);
+            Assert.Greater(flowNoShake, 0f);
+
+            var shakenBag = new PourBagStepState
+            {
+                TotalTopSegments = 3,
+                CutSegmentsCount = 3,
+                TiltAngleDegrees = 85f,
+                ShakeVelocity01 = 1.0f,
+                IsCursorOverOpening = true,
+            };
+            float flowWithShake = StationMiniGameContract.StepTiltAndShakePour(ref shakenBag, 0.25f);
+            Assert.Greater(flowWithShake, flowNoShake);
+
+            shakenBag.ContainerFill01 = 0.82f;
+            float cleanScore = StationMiniGameContract.EvaluatePourStepScore01(in shakenBag);
+            Assert.GreaterOrEqual(cleanScore, 0.95f);
+        }
     }
 }
