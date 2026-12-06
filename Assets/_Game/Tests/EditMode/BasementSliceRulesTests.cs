@@ -20,8 +20,8 @@ namespace JogoIncremental.Tests
             Assert.AreEqual(0, pot.WateringsCompletedCount);
             Assert.AreEqual(0f, pot.GrowthProgress01, 1e-5f);
 
-            // Antes da 1ª rega, o crescimento NÃO avança mesmo com luz UV
-            pot.TickGrowth(6f, hasNearbyUvLamp: true);
+            // Antes da 1ª rega, o crescimento NÃO avança mesmo com luz UV em cima
+            pot.TickGrowth(6f, hasOverheadUvLamp: true);
             Assert.AreEqual(0f, pot.GrowthProgress01, 1e-5f);
             Assert.AreEqual(PotPhase.NeedsInitialWater, pot.Phase);
             Assert.IsTrue(pot.IsWaitingForWater);
@@ -32,14 +32,20 @@ namespace JogoIncremental.Tests
             Assert.AreEqual(1, pot.WateringsCompletedCount);
             Assert.IsFalse(pot.IsWaitingForWater);
 
-            // Sem luz UV: em 6 segundos chega exatamente na metade (0.50) e pausa esperando a 2ª rega
-            pot.TickGrowth(6f, hasNearbyUvLamp: false);
+            // Sem Luminária UV diretamente em cima (hasOverheadUvLamp: false): crescimento TRAVA em 0f!
+            pot.TickGrowth(6f, hasOverheadUvLamp: false);
+            Assert.AreEqual(0f, pot.GrowthProgress01, 1e-5f);
+            Assert.AreEqual(PotPhase.GrowingNeedWater, pot.Phase);
+            Assert.IsFalse(pot.IsWaitingForWater);
+
+            // Com Luminária UV em cima (hasOverheadUvLamp: true): cresce até a metade (0.50) e pausa esperando a 2ª rega
+            pot.TickGrowth(5.5f, hasOverheadUvLamp: true);
             Assert.AreEqual(0.50f, pot.GrowthProgress01, 1e-4f);
             Assert.AreEqual(PotPhase.GrowingNeedWater, pot.Phase);
             Assert.IsTrue(pot.IsWaitingForWater);
 
             // Continuar passando tempo sem regar NÃO avança além de 0.50
-            pot.TickGrowth(10f, hasNearbyUvLamp: true);
+            pot.TickGrowth(10f, hasOverheadUvLamp: true, hasExtraUvBoost: true);
             Assert.AreEqual(0.50f, pot.GrowthProgress01, 1e-4f);
             Assert.AreEqual(PotPhase.GrowingNeedWater, pot.Phase);
 
@@ -49,17 +55,29 @@ namespace JogoIncremental.Tests
             Assert.AreEqual(2, pot.WateringsCompletedCount);
             Assert.IsFalse(pot.IsWaitingForWater);
 
-            // Comparação com outro vaso recebendo Luz UV próxima: precisa completar antes dos 6s padrão
-            var uvPot = new PotStationState { InstanceId = 2 };
-            uvPot.ApplyPlanting(1.0f);
-            uvPot.ApplyWatering(1.0f);
-            // Com 1.65x de velocidade, 0.50 de progresso leva ~3.636s (menor que 6s)
-            uvPot.TickGrowth(3.7f, hasNearbyUvLamp: true);
-            Assert.IsTrue(uvPot.IsWaitingForWater);
-            Assert.AreEqual(0.50f, uvPot.GrowthProgress01, 1e-4f);
+            // Sem Luminária UV na segunda metade também não avança
+            pot.TickGrowth(4.0f, hasOverheadUvLamp: false);
+            Assert.AreEqual(0.50f, pot.GrowthProgress01, 1e-4f);
+            Assert.AreEqual(PotPhase.WateredGrowing, pot.Phase);
 
-            // Conclui o crescimento do primeiro vaso com Luz UV
-            pot.TickGrowth(4.0f, hasNearbyUvLamp: true);
+            // Comparação com hasExtraUvBoost: true (1.65x) vs hasExtraUvBoost: false (1.15x) em 3.7s
+            var uvBasePot = new PotStationState { InstanceId = 2 };
+            uvBasePot.ApplyPlanting(1.0f);
+            uvBasePot.ApplyWatering(1.0f);
+            uvBasePot.TickGrowth(3.7f, hasOverheadUvLamp: true, hasExtraUvBoost: false);
+            Assert.Less(uvBasePot.GrowthProgress01, 0.50f);
+            Assert.IsFalse(uvBasePot.IsWaitingForWater);
+
+            var uvBoostPot = new PotStationState { InstanceId = 3 };
+            uvBoostPot.ApplyPlanting(1.0f);
+            uvBoostPot.ApplyWatering(1.0f);
+            // Com 1.65x de velocidade, 0.50 de progresso leva ~3.636s
+            uvBoostPot.TickGrowth(3.7f, hasOverheadUvLamp: true, hasExtraUvBoost: true);
+            Assert.IsTrue(uvBoostPot.IsWaitingForWater);
+            Assert.AreEqual(0.50f, uvBoostPot.GrowthProgress01, 1e-4f);
+
+            // Conclui o crescimento do primeiro vaso com Luminária UV em cima
+            pot.TickGrowth(5.5f, hasOverheadUvLamp: true);
             Assert.AreEqual(PotPhase.ReadyToHarvest, pot.Phase);
             Assert.AreEqual(1.0f, pot.GrowthProgress01, 1e-4f);
 
@@ -81,9 +99,9 @@ namespace JogoIncremental.Tests
             var pot = new PotStationState { InstanceId = 10 };
             pot.ApplyPlanting(1.0f);
             pot.ApplyWatering(1.0f); // 1ª rega inicial
-            pot.TickGrowth(6f, false);
+            pot.TickGrowth(6f, hasOverheadUvLamp: true);
             pot.ApplyWatering(1.0f); // 2ª rega na metade
-            pot.TickGrowth(6f, false);
+            pot.TickGrowth(6f, hasOverheadUvLamp: true);
 
             ProductBatch raw = pot.Harvest(1.0f);
             Assert.AreEqual(CraftGrade.B, raw.Grade);
@@ -236,9 +254,57 @@ namespace JogoIncremental.Tests
         }
 
         [Test]
+        public void UvGrowLamp_PlacesDirectlyOverClayPotOnCeilingLayer_AndEnablesGrowth()
+        {
+            var door = new GridCoord(0, 0);
+            BasementItemSpec potSpec = BasementCatalog.GetSpec(BasementItemKind.ClayPot);
+            BasementItemSpec lampSpec = BasementCatalog.GetSpec(BasementItemKind.UvGrowLamp);
+
+            Assert.AreEqual(GridLayer.Floor, potSpec.Layer);
+            Assert.AreEqual(GridLayer.Ceiling, lampSpec.Layer);
+
+            PlacedFurnitureItem potAt22 = potSpec.ToPlacedItem(instanceId: 1, origin: new GridCoord(2, 2));
+            PlacedFurnitureItem lampAt22 = lampSpec.ToPlacedItem(instanceId: 2, origin: new GridCoord(2, 2));
+            PlacedFurnitureItem potAt42 = potSpec.ToPlacedItem(instanceId: 3, origin: new GridCoord(4, 2));
+
+            // Ordem 1: Vaso (Floor) primeiro -> Luminária UV (Ceiling) depois na mesma célula (2, 2)
+            var itemsOrderA = new List<PlacedFurnitureItem>();
+            Assert.IsTrue(RoomGridRules.CanPlaceItem(6, 6, door, in potAt22, itemsOrderA, out string reasonA1), reasonA1);
+            itemsOrderA.Add(potAt22);
+            Assert.IsTrue(RoomGridRules.CanPlaceItem(6, 6, door, in lampAt22, itemsOrderA, out string reasonA2), reasonA2);
+            itemsOrderA.Add(lampAt22);
+            Assert.IsTrue(RoomGridRules.CanPlaceItem(6, 6, door, in potAt42, itemsOrderA, out string reasonA3), reasonA3);
+            itemsOrderA.Add(potAt42);
+
+            // Ordem 2 (inversa): Luminária UV (Ceiling) primeiro -> Vaso (Floor) depois na mesma célula (2, 2)
+            var itemsOrderB = new List<PlacedFurnitureItem>();
+            Assert.IsTrue(RoomGridRules.CanPlaceItem(6, 6, door, in lampAt22, itemsOrderB, out string reasonB1), reasonB1);
+            itemsOrderB.Add(lampAt22);
+            Assert.IsTrue(RoomGridRules.CanPlaceItem(6, 6, door, in potAt22, itemsOrderB, out string reasonB2), reasonB2);
+            itemsOrderB.Add(potAt22);
+
+            Assert.IsTrue(BasementSliceRules.HasDirectOverheadUvLamp(new GridCoord(2, 2), itemsOrderA));
+            Assert.IsTrue(BasementSliceRules.HasDirectOverheadUvLamp(new GridCoord(2, 2), itemsOrderB));
+            Assert.IsFalse(BasementSliceRules.HasDirectOverheadUvLamp(new GridCoord(4, 2), itemsOrderA));
+
+            // Valida que apenas o vaso com Luminária UV diretamente em cima cresce
+            var litPot = new PotStationState { InstanceId = 1 };
+            litPot.ApplyPlanting(1.0f);
+            litPot.ApplyWatering(1.0f);
+            litPot.TickGrowth(3.0f, BasementSliceRules.HasDirectOverheadUvLamp(new GridCoord(2, 2), itemsOrderA));
+            Assert.Greater(litPot.GrowthProgress01, 0f);
+
+            var unlitPot = new PotStationState { InstanceId = 3 };
+            unlitPot.ApplyPlanting(1.0f);
+            unlitPot.ApplyWatering(1.0f);
+            unlitPot.TickGrowth(3.0f, BasementSliceRules.HasDirectOverheadUvLamp(new GridCoord(4, 2), itemsOrderA));
+            Assert.AreEqual(0f, unlitPot.GrowthProgress01, 1e-5f);
+        }
+
+        [Test]
         public void CatalogAndSpatialSynergies_ValidateAllSevenItemsLampDistanceAndRadio()
         {
-            Assert.AreEqual(7, BasementCatalog.AllSpecs.Count);
+            Assert.AreEqual(11, BasementCatalog.AllSpecs.Count);
             Assert.AreEqual(180, BasementSliceRules.HireCostDollars);
 
             BasementItemSpec lamp = BasementCatalog.GetSpec(BasementItemKind.UvGrowLamp);
@@ -295,9 +361,9 @@ namespace JogoIncremental.Tests
             var pot = new PotStationState { InstanceId = 7 };
             Assert.IsTrue(pot.ApplyPlanting(1.0f));
             Assert.IsTrue(pot.ApplyWatering(1.0f));
-            pot.TickGrowth(6f, hasNearbyUvLamp: false);
+            pot.TickGrowth(6f, hasOverheadUvLamp: true);
             Assert.IsTrue(pot.ApplyWatering(1.0f));
-            pot.TickGrowth(6f, hasNearbyUvLamp: false);
+            pot.TickGrowth(6f, hasOverheadUvLamp: true);
             Assert.AreEqual(PotPhase.ReadyToHarvest, pot.Phase);
 
             int nextId = 300;

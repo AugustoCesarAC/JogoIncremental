@@ -6,17 +6,24 @@ using UnityEngine.InputSystem;
 
 namespace JogoIncremental
 {
+    public enum RoomCameraViewMode : byte
+    {
+        Basement = 0,
+        RainyAlley = 1,
+        ConvenienceStore = 2,
+    }
+
     /// <summary>
-    /// Controlador espacial e sistêmico do Porão Inicial 6x6 ("O Brinquedo de 30 Segundos"):
-    /// une a câmera isométrica FOV 25° + paredes Cutaway URP, a Matriz estilo The Sims jogável no mouse,
-    /// o Boneco do Alquimista + Operador Téo caminhando até os móveis e o Palco 3D dos Mini-Games Especiais!
-    /// Expõe APIs limpas para que tanto o mouse humano quanto a IA Playtester operem exatamente as mesmas regras.
+    /// Controlador espacial e sistêmico do Porão 8x6 ("Alquimista Urbano Lo-Fi"):
+    /// une câmera isométrica FOV 25° + paredes Cutaway URP, Matriz estilo The Sims com ghost fiel do móvel,
+    /// Luminária UV de 4 hastes sobre o vaso, Necessidades (Energia/Fome/Diversão), Loja de Conveniência 24h,
+    /// Vida Ociosa do boneco do jogador, Operador Téo e Palco 3D dos Mini-Games Especiais!
     /// </summary>
     public sealed class BasementRoomController : MonoBehaviour
     {
-        public const int RoomWidth = 6;
+        public const int RoomWidth = 8;
         public const int RoomDepth = 6;
-        public const float BaseBreakerMaxWatts = 520f;
+        public const float BaseBreakerMaxWatts = 640f;
         public static readonly GridCoord DoorCell = new GridCoord(0, 0);
 
         sealed class PlacedStationVisual
@@ -26,6 +33,8 @@ namespace JogoIncremental
             public GameObject Root;
             public Transform PlantDynamicVisual;
             public Renderer StatusBadgeRenderer;
+            public Renderer TvScreenRenderer;
+            public Light TvGlowLight;
         }
 
         [SerializeField] Camera roomCamera;
@@ -39,10 +48,13 @@ namespace JogoIncremental
 
         Transform _roomGeometryRoot;
         Transform _alleyGeometryRoot;
+        Transform _convenienceGeometryRoot;
         Transform _cassetteShelfRoot;
         Transform _itemsRoot;
         Transform _buildGhostRoot;
-        Renderer _buildGhostRenderer;
+        Material _buildGhostMat;
+        readonly List<Renderer> _buildGhostRenderers = new List<Renderer>();
+        BasementItemKind _buildGhostBuiltKind = (BasementItemKind)255;
         Light _mainWarmLight;
 
         Bootstrap _bootstrap;
@@ -56,13 +68,14 @@ namespace JogoIncremental
 
         float _cameraYawDeg = IsometricCameraAndCutawayRules.DefaultBaseYawDegrees;
         float _targetCameraYawDeg = IsometricCameraAndCutawayRules.DefaultBaseYawDegrees;
-        float _cameraBoomMeters = 12.2f;
-        Vec2 _currentCameraFocusXZ = new Vec2(3f, 3f);
-        bool _isInAlleyScreen;
+        float _cameraBoomMeters = 13.6f;
+        Vec2 _currentCameraFocusXZ = new Vec2(4f, 3f);
+        RoomCameraViewMode _activeViewMode = RoomCameraViewMode.Basement;
 
         bool _isBuildMode;
         BasementItemKind _selectedBuildKind = BasementItemKind.ClayPot;
         int _selectedBuildRotation;
+        string _lastBuildGhostRefusalKey = string.Empty;
 
         bool _breakerTripped;
         int _playerModalStationId;
@@ -71,15 +84,30 @@ namespace JogoIncremental
         CraftGrade _bestManualGradeAchieved = CraftGrade.C;
         RoomRiskSnapshot _latestRiskSnapshot;
 
+        // Vida ociosa & atividades cozy do boneco do jogador (nunca trabalha sozinho!)
+        float _secondsSincePlayerInput;
+        float _lifeActivityRemainingSeconds;
+        IdleLifeActionKind _activeLifeActivity = IdleLifeActionKind.None;
+        bool _activeLifeFridgeConsumed;
+        uint _idleLifeRng = 4207u;
+        float _hudNeedsRefreshTimer;
+        string _toastFeedbackKey = string.Empty;
+        float _toastFeedbackRemainingSeconds;
+
         public BasementWorldState World => _world;
         public MiniSceneModalStage ModalStage => modalStage;
         public RoomRiskSnapshot LatestRisk => _latestRiskSnapshot;
         public bool IsBuildMode => _isBuildMode;
-        public bool IsInAlleyScreen => _isInAlleyScreen;
+        public RoomCameraViewMode ActiveViewMode => _activeViewMode;
+        public bool IsInAlleyScreen => _activeViewMode == RoomCameraViewMode.RainyAlley;
+        public bool IsInConvenienceScreen => _activeViewMode == RoomCameraViewMode.ConvenienceStore;
         public BasementItemKind SelectedBuildKind => _selectedBuildKind;
         public int SelectedBuildRotation => _selectedBuildRotation;
+        public string LastBuildGhostRefusalKey => _lastBuildGhostRefusalKey;
+        public string ActiveToastKey => _toastFeedbackRemainingSeconds > 0f ? _toastFeedbackKey : string.Empty;
         public bool IsBreakerTripped => _breakerTripped;
         public CraftGrade BestManualGradeAchieved => _bestManualGradeAchieved;
+        public IdleLifeActionKind ActiveLifeActivity => _activeLifeActivity;
         public bool IsMouseOverHudUi { get; set; }
 
         public event Action StateChanged;
@@ -128,10 +156,11 @@ namespace JogoIncremental
 
             BuildRoomDioramaGeometry();
             BuildAlleyDioramaGeometry();
+            BuildConvenienceStoreDioramaGeometry();
 
             var playerGo = new GameObject("AlchemistPlayerAvatar");
             playerGo.transform.SetParent(transform, false);
-            playerGo.transform.position = CellToWorldCenter(new GridCoord(1, 1));
+            playerGo.transform.position = CellToWorldCenter(new GridCoord(2, 1));
             _playerAvatar = playerGo.AddComponent<AlchemistAvatarView>();
             _playerAvatar.BuildVisuals(isOperatorHelper: false);
 
@@ -141,8 +170,7 @@ namespace JogoIncremental
             int startCash = GrimoirePrestigeRules.StartingCashForRun(_world.UnlockedTalents);
             _world.MoneyDollars = startCash;
             _world.RunNetWorthEarnedDollars = startCash;
-            PlaceItemInternal(BasementItemKind.ClayPot, new GridCoord(2, 2), quarterTurns: 0, freeStarter: true);
-            PlaceItemInternal(BasementItemKind.PackingBench, new GridCoord(4, 4), quarterTurns: 2, freeStarter: true);
+            SpawnStarterBasementLayout();
             RebuildCassetteTrophies();
 
             EnsureActivePhoneOrders();
@@ -151,14 +179,36 @@ namespace JogoIncremental
             StateChanged?.Invoke();
         }
 
+        void SpawnStarterBasementLayout()
+        {
+            // Cantinho de morar (esquerda do porão 8x6): Cama, Geladeira, Sofá e TV Retrô!
+            PlaceItemInternal(BasementItemKind.Bed, new GridCoord(0, 5), quarterTurns: 2, freeStarter: true);
+            PlaceItemInternal(BasementItemKind.Fridge, new GridCoord(0, 2), quarterTurns: 1, freeStarter: true);
+            PlaceItemInternal(BasementItemKind.Sofa, new GridCoord(2, 5), quarterTurns: 2, freeStarter: true);
+            PlaceItemInternal(BasementItemKind.TvStand, new GridCoord(3, 2), quarterTurns: 0, freeStarter: true);
+
+            // Cantinho de alquimia (direita do porão 8x6): Vaso + Luminária UV de 4 hastes EM CIMA + Bancada!
+            PlaceItemInternal(BasementItemKind.ClayPot, new GridCoord(5, 2), quarterTurns: 0, freeStarter: true);
+            PlaceItemInternal(BasementItemKind.UvGrowLamp, new GridCoord(5, 2), quarterTurns: 0, freeStarter: true);
+            PlaceItemInternal(BasementItemKind.PackingBench, new GridCoord(6, 5), quarterTurns: 2, freeStarter: true);
+        }
+
         void Update()
         {
             if (_roomGeometryRoot == null)
                 return;
 
             float dt = Time.deltaTime;
+            if (_toastFeedbackRemainingSeconds > 0f)
+            {
+                _toastFeedbackRemainingSeconds = Mathf.Max(0f, _toastFeedbackRemainingSeconds - dt);
+                if (_toastFeedbackRemainingSeconds <= 0f)
+                    StateChanged?.Invoke();
+            }
+
             HandleHotkeysAndRoomMouse(dt);
             TickPotsAndOperator(dt);
+            TickPlayerNeedsAndIdleLife(dt);
             RefreshRisksAndSynergies();
             UpdateIsometricCamera(dt, snapImmediate: false);
         }
@@ -175,7 +225,13 @@ namespace JogoIncremental
         {
             if (selectKind.HasValue)
                 _selectedBuildKind = selectKind.Value;
+            if (active && _activeViewMode != RoomCameraViewMode.Basement)
+                _activeViewMode = RoomCameraViewMode.Basement;
+
             _isBuildMode = active;
+            _lastBuildGhostRefusalKey = string.Empty;
+            if (active)
+                RebuildBuildGhostForSelectedKind();
             if (_buildGhostRoot != null)
                 _buildGhostRoot.gameObject.SetActive(active);
             StateChanged?.Invoke();
@@ -184,6 +240,57 @@ namespace JogoIncremental
         public void RotateSelectedBuildItem()
         {
             _selectedBuildRotation = RoomGridRules.NormalizeQuarterTurns(_selectedBuildRotation + 1);
+            if (_buildGhostRoot != null)
+                _buildGhostRoot.rotation = Quaternion.Euler(0f, _selectedBuildRotation * 90f, 0f);
+        }
+
+        public void SetAlleyScreen(bool showAlley)
+        {
+            if (showAlley && _isBuildMode)
+                SetBuildMode(false);
+            _activeViewMode = showAlley ? RoomCameraViewMode.RainyAlley : RoomCameraViewMode.Basement;
+            StateChanged?.Invoke();
+        }
+
+        public void SetConvenienceScreen(bool showConvenience)
+        {
+            if (showConvenience && _isBuildMode)
+                SetBuildMode(false);
+            _activeViewMode = showConvenience ? RoomCameraViewMode.ConvenienceStore : RoomCameraViewMode.Basement;
+            StateChanged?.Invoke();
+        }
+
+        public bool TryBuyConvenienceSnack(ConvenienceSnackKind kind, out string refusalKey)
+        {
+            int money = _world.MoneyDollars;
+            if (!PlayerNeedsAndLifeRules.TryBuySnackToFridge(ref money, _world.PlayerNeeds, kind, out refusalKey))
+            {
+                ShowToast(refusalKey, 2.2f);
+                return false;
+            }
+
+            _world.MoneyDollars = money;
+            StateChanged?.Invoke();
+            return true;
+        }
+
+        void ShowToast(string locKey, float seconds = 2.6f)
+        {
+            _toastFeedbackKey = locKey;
+            _toastFeedbackRemainingSeconds = seconds;
+            StateChanged?.Invoke();
+        }
+
+        void InterruptIdleLifeForPlayerAction()
+        {
+            _secondsSincePlayerInput = 0f;
+            if (_activeLifeActivity != IdleLifeActionKind.None)
+            {
+                _activeLifeActivity = IdleLifeActionKind.None;
+                _lifeActivityRemainingSeconds = 0f;
+                _activeLifeFridgeConsumed = false;
+                SetRoomTvActiveVisual(false);
+            }
         }
 
         public bool TryBuyAndPlaceItem(BasementItemKind kind, GridCoord origin, int quarterTurns, out string refusalKey)
@@ -211,15 +318,15 @@ namespace JogoIncremental
             if (!_breakerTripped)
                 return false;
 
-            // Se ainda estiver com excesso crônico de Watts, desliga 1 lâmpada excedente ou concede folga de fusível reforçado (+260W)
+            InterruptIdleLifeForPlayerAction();
             _extraFuseCapacityWatts += 280f;
             _breakerTripped = false;
             if (_mainWarmLight != null)
                 _mainWarmLight.intensity = 2.8f;
 
             _playerAvatar.CommandWalkAndWork(
-                CellToWorldCenter(new GridCoord(0, 2)),
-                new Vector3(-0.4f, 1.2f, 2.5f),
+                CellToWorldCenter(new GridCoord(0, 3)),
+                new Vector3(-0.4f, 1.2f, 3.0f),
                 AvatarWorkPose.StandingBench);
             RefreshRisksAndSynergies();
             StateChanged?.Invoke();
@@ -229,14 +336,6 @@ namespace JogoIncremental
         float _extraFuseCapacityWatts;
         public float CurrentBreakerCapacityWatts =>
             BaseBreakerMaxWatts + _extraFuseCapacityWatts + GrimoirePrestigeRules.ExtraBreakerWattsFromTalents(_world.UnlockedTalents);
-
-        public void SetAlleyScreen(bool showAlley)
-        {
-            if (showAlley && _isBuildMode)
-                SetBuildMode(false);
-            _isInAlleyScreen = showAlley;
-            StateChanged?.Invoke();
-        }
 
         public bool StartAlleyHandoffForOrder(int orderIndex)
         {
@@ -298,14 +397,16 @@ namespace JogoIncremental
 
             _world.AlchemySeals += earnedSeals;
             _world.PrestigeCount++;
-            _isInAlleyScreen = false;
+            _activeViewMode = RoomCameraViewMode.Basement;
             _isBuildMode = false;
             _breakerTripped = false;
             _extraFuseCapacityWatts = 0f;
             _playerModalStationId = 0;
             _activeOperatorTask = default;
+            _activeLifeActivity = IdleLifeActionKind.None;
             _world.HasHiredOperator = false;
             _world.StreetHeat01 = 0f;
+            _world.PlayerNeeds = new PlayerNeedsState();
 
             if (_operatorAvatar != null)
             {
@@ -330,8 +431,7 @@ namespace JogoIncremental
             if (_mainWarmLight != null)
                 _mainWarmLight.intensity = 2.8f;
 
-            PlaceItemInternal(BasementItemKind.ClayPot, new GridCoord(2, 2), quarterTurns: 0, freeStarter: true);
-            PlaceItemInternal(BasementItemKind.PackingBench, new GridCoord(4, 4), quarterTurns: 2, freeStarter: true);
+            SpawnStarterBasementLayout();
             EnsureActivePhoneOrders();
             RebuildCassetteTrophies();
             RefreshRisksAndSynergies();
@@ -446,13 +546,55 @@ namespace JogoIncremental
             Vector3 frontWorld = CellToWorldCenter(frontCell);
             Vector3 stationWorld = station.Root.transform.position;
 
+            InterruptIdleLifeForPlayerAction();
+
             switch (station.Kind)
             {
+                case BasementItemKind.Fridge:
+                    if (_world.PlayerNeeds.FridgeStockCount <= 0)
+                    {
+                        ShowToast("convenience.fridge_empty", 3.0f);
+                        return false;
+                    }
+                    StartCozyLivingActivity(IdleLifeActionKind.EatAtFridge, instanceId, frontCell, 3.2f);
+                    return true;
+
+                case BasementItemKind.Bed:
+                    StartCozyLivingActivity(IdleLifeActionKind.NapOnBed, instanceId, frontCell, 5.2f);
+                    return true;
+
+                case BasementItemKind.Sofa:
+                    StartCozyLivingActivity(IdleLifeActionKind.WatchTvOnSofa, instanceId, frontCell, 5.2f);
+                    return true;
+
+                case BasementItemKind.TvStand:
+                {
+                    int sofaId = FindFirstVisualIdOfKind(BasementItemKind.Sofa);
+                    if (sofaId > 0 && _visualsById.TryGetValue(sofaId, out PlacedStationVisual sofaVis))
+                    {
+                        GridCoord sofaFront = RoomGridRules.ComputeInteractionCell(in sofaVis.Data);
+                        StartCozyLivingActivity(IdleLifeActionKind.WatchTvOnSofa, sofaId, sofaFront, 5.2f);
+                        return true;
+                    }
+                    return false;
+                }
+
+                case BasementItemKind.LoFiRadio:
+                    StartCozyLivingActivity(IdleLifeActionKind.VibeByRadio, instanceId, frontCell, 4.2f);
+                    return true;
+
                 case BasementItemKind.ClayPot:
                 {
                     PotStationState pot = FindPotState(instanceId);
                     if (pot == null)
                         return false;
+
+                    if (pot.Phase != PotPhase.Empty && pot.Phase != PotPhase.ReadyToHarvest && !pot.IsWaitingForWater
+                        && !_world.HasDirectOverheadUvLamp(station.Data.Origin))
+                    {
+                        ShowToast("station.pot.needs_uv", 3.0f);
+                        return false;
+                    }
 
                     if (pot.Phase == PotPhase.Empty)
                     {
@@ -684,7 +826,9 @@ namespace JogoIncremental
                 if (kb.qKey.wasPressedThisFrame) RotateCameraQuarterTurn(-1);
                 if (kb.eKey.wasPressedThisFrame) RotateCameraQuarterTurn(1);
                 if (kb.vKey.wasPressedThisFrame && (modalStage == null || !modalStage.IsOpen))
-                    SetAlleyScreen(!_isInAlleyScreen);
+                    SetAlleyScreen(!IsInAlleyScreen);
+                if (kb.cKey.wasPressedThisFrame && (modalStage == null || !modalStage.IsOpen))
+                    SetConvenienceScreen(!IsInConvenienceScreen);
                 if (kb.bKey.wasPressedThisFrame && (modalStage == null || !modalStage.IsOpen))
                     SetBuildMode(!_isBuildMode);
                 if (kb.rKey.wasPressedThisFrame && _isBuildMode)
@@ -692,11 +836,17 @@ namespace JogoIncremental
             }
 
             if (modalStage != null && modalStage.IsOpen)
+            {
+                _secondsSincePlayerInput = 0f;
                 return;
+            }
 
             Mouse mouse = Mouse.current;
             if (mouse == null || roomCamera == null || IsMouseOverHudUi)
                 return;
+
+            if (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame)
+                _secondsSincePlayerInput = 0f;
 
             Ray ray = roomCamera.ScreenPointToRay(mouse.position.ReadValue());
 
@@ -755,13 +905,15 @@ namespace JogoIncremental
             _world.StreetHeat01 = Mathf.MoveTowards(_world.StreetHeat01, 0f, dt * 0.008f);
 
             bool radioBoost = _world.HasLoFiRadioBoost();
-            _playerAvatar.SetSpeedBoost(radioBoost);
+            float needsMult = PlayerNeedsAndLifeRules.ComputeMovementSpeedMultiplier(_world.PlayerNeeds);
+            _playerAvatar.SetSpeedBoost(radioBoost, needsMult);
             if (_operatorAvatar != null)
-                _operatorAvatar.SetSpeedBoost(radioBoost);
+                _operatorAvatar.SetSpeedBoost(radioBoost, 1.0f);
 
             if (_breakerTripped)
                 return;
 
+            bool extraUvTalent = _world.UnlockedTalents.Contains(GrimoirePrestigeRules.TalentHiddenWiring);
             for (int i = 0; i < _world.Pots.Count; i++)
             {
                 PotStationState pot = _world.Pots[i];
@@ -769,8 +921,8 @@ namespace JogoIncremental
                 {
                     PotPhase before = pot.Phase;
                     bool waitingBefore = pot.IsWaitingForWater;
-                    bool lampNear = _world.HasNearbyLamp(vis.Data.Origin);
-                    pot.TickGrowth(dt, lampNear);
+                    bool hasOverheadUv = _world.HasDirectOverheadUvLamp(vis.Data.Origin);
+                    pot.TickGrowth(dt, hasOverheadUv, extraUvTalent);
 
                     UpdatePotPlantScaleAndBadge(vis, pot);
                     if (before != pot.Phase || waitingBefore != pot.IsWaitingForWater)
@@ -780,6 +932,148 @@ namespace JogoIncremental
 
             if (_world.HasHiredOperator && _operatorAvatar != null)
                 TickBotanistOperator(dt, radioBoost);
+        }
+
+        void TickPlayerNeedsAndIdleLife(float dt)
+        {
+            bool modalOpen = modalStage != null && modalStage.IsOpen;
+            bool radioActive = _world.HasLoFiRadioBoost();
+
+            // Decaimento suave das 3 necessidades cozy (Energia, Fome, Diversão)
+            PlayerNeedsAndLifeRules.TickNeedsDecay(_world.PlayerNeeds, dt, modalOpen, radioActive);
+
+            // Executa rotina de descanso / vida própria ociosa do boneco do jogador (nunca trabalhando!)
+            if (_activeLifeActivity != IdleLifeActionKind.None && !modalOpen && !_isBuildMode)
+            {
+                if (!_playerAvatar.IsMoving)
+                {
+                    _lifeActivityRemainingSeconds -= dt;
+                    switch (_activeLifeActivity)
+                    {
+                        case IdleLifeActionKind.EatAtFridge:
+                            if (!_activeLifeFridgeConsumed)
+                            {
+                                _activeLifeFridgeConsumed = true;
+                                PlayerNeedsAndLifeRules.TryConsumeBestSnackFromFridge(_world.PlayerNeeds, out _);
+                                StateChanged?.Invoke();
+                            }
+                            break;
+                        case IdleLifeActionKind.NapOnBed:
+                            PlayerNeedsAndLifeRules.TickBedRest(_world.PlayerNeeds, dt);
+                            if (_world.PlayerNeeds.Energy01 >= 0.98f)
+                                _lifeActivityRemainingSeconds = 0f;
+                            break;
+                        case IdleLifeActionKind.WatchTvOnSofa:
+                            SetRoomTvActiveVisual(true);
+                            PlayerNeedsAndLifeRules.TickSofaRelax(_world.PlayerNeeds, _world.HasTvInRoom(), dt);
+                            if (_world.PlayerNeeds.Fun01 >= 0.98f)
+                                _lifeActivityRemainingSeconds = 0f;
+                            break;
+                        case IdleLifeActionKind.VibeByRadio:
+                            PlayerNeedsAndLifeRules.TickRadioVibe(_world.PlayerNeeds, dt);
+                            break;
+                    }
+
+                    if (_lifeActivityRemainingSeconds <= 0f)
+                    {
+                        _activeLifeActivity = IdleLifeActionKind.None;
+                        _activeLifeFridgeConsumed = false;
+                        _playerAvatar.ClearWorkPose();
+                        SetRoomTvActiveVisual(false);
+                        _secondsSincePlayerInput = 1.5f; // pequena pausa antes da próxima atividade ociosa
+                        StateChanged?.Invoke();
+                    }
+                }
+            }
+            else if (!modalOpen && !_isBuildMode && _activeViewMode == RoomCameraViewMode.Basement && !_playerAvatar.IsMoving)
+            {
+                _secondsSincePlayerInput += dt;
+                if (_secondsSincePlayerInput >= 4.5f)
+                {
+                    IdleLifeDecision decision = PlayerNeedsAndLifeRules.DecideIdleLifeAction(
+                        _world.PlayerNeeds,
+                        _world.PlacedItems,
+                        RoomWidth,
+                        RoomDepth,
+                        ref _idleLifeRng);
+                    if (decision.Action != IdleLifeActionKind.None)
+                    {
+                        StartCozyLivingActivity(
+                            decision.Action,
+                            decision.TargetFurnitureInstanceId,
+                            decision.TargetWalkCell,
+                            decision.SuggestedDurationSeconds);
+                    }
+                }
+            }
+
+            _hudNeedsRefreshTimer += dt;
+            if (_hudNeedsRefreshTimer >= 0.65f)
+            {
+                _hudNeedsRefreshTimer = 0f;
+                StateChanged?.Invoke();
+            }
+        }
+
+        void StartCozyLivingActivity(IdleLifeActionKind action, int targetFurnitureId, GridCoord walkCell, float durationSeconds)
+        {
+            _activeLifeActivity = action;
+            _lifeActivityRemainingSeconds = durationSeconds;
+            _activeLifeFridgeConsumed = false;
+            SetRoomTvActiveVisual(false);
+
+            Vector3 walkWorld = CellToWorldCenter(new GridCoord(
+                Mathf.Clamp(walkCell.X, 0, RoomWidth - 1),
+                Mathf.Clamp(walkCell.Z, 0, RoomDepth - 1)));
+            Vector3 lookWorld = new Vector3(RoomWidth * 0.5f, 0f, RoomDepth);
+
+            if (targetFurnitureId > 0 && _visualsById.TryGetValue(targetFurnitureId, out PlacedStationVisual vis))
+                lookWorld = vis.Root.transform.position;
+
+            if (action == IdleLifeActionKind.WatchTvOnSofa)
+            {
+                int tvId = FindFirstVisualIdOfKind(BasementItemKind.TvStand);
+                if (tvId > 0 && _visualsById.TryGetValue(tvId, out PlacedStationVisual tvVis))
+                    lookWorld = tvVis.Root.transform.position;
+            }
+
+            AvatarWorkPose pose = action switch
+            {
+                IdleLifeActionKind.EatAtFridge => AvatarWorkPose.EatingFridge,
+                IdleLifeActionKind.NapOnBed => AvatarWorkPose.SleepingBed,
+                IdleLifeActionKind.WatchTvOnSofa => AvatarWorkPose.SittingSofa,
+                IdleLifeActionKind.VibeByRadio => AvatarWorkPose.VibingRadio,
+                _ => AvatarWorkPose.IdleLookAround,
+            };
+
+            _playerAvatar.CommandWalkAndWork(walkWorld, lookWorld, pose);
+        }
+
+        void SetRoomTvActiveVisual(bool isOn)
+        {
+            foreach (KeyValuePair<int, PlacedStationVisual> kv in _visualsById)
+            {
+                if (kv.Value.Kind != BasementItemKind.TvStand)
+                    continue;
+                if (kv.Value.TvScreenRenderer != null)
+                {
+                    kv.Value.TvScreenRenderer.material.color = isOn
+                        ? new Color(0.42f, 0.72f, 1.0f)
+                        : new Color(0.10f, 0.12f, 0.18f);
+                }
+                if (kv.Value.TvGlowLight != null)
+                    kv.Value.TvGlowLight.intensity = isOn ? 2.1f : 0f;
+            }
+        }
+
+        int FindFirstVisualIdOfKind(BasementItemKind kind)
+        {
+            foreach (KeyValuePair<int, PlacedStationVisual> kv in _visualsById)
+            {
+                if (kv.Value.Kind == kind)
+                    return kv.Key;
+            }
+            return 0;
         }
 
         void TickBotanistOperator(float dt, bool radioBoost)
@@ -943,46 +1237,48 @@ namespace JogoIncremental
                 }
             }
 
-            // 4 paredes com shader IsometricCutawayLit (abaixam automaticamente quando voltadas p/ câmera!)
+            // 4 paredes com shader IsometricCutawayLit dimensionadas dinamicamente para RoomWidth x RoomDepth (8x6)!
+            float halfW = RoomWidth * 0.5f;
+            float halfD = RoomDepth * 0.5f;
             Color brickDark = new Color(0.19f, 0.20f, 0.25f, 1f);
-            AddCutawayWall("Wall_South", new Vector3(3f, 1.4f, -0.08f), new Vector3(6.2f, 2.8f, 0.16f),
-                new Vec2(0f, 0f), new Vec2(6f, 0f), new Vec2(0f, -1f), brickDark);
-            AddCutawayWall("Wall_North", new Vector3(3f, 1.4f, 6.08f), new Vector3(6.2f, 2.8f, 0.16f),
-                new Vec2(0f, 6f), new Vec2(6f, 6f), new Vec2(0f, 1f), brickDark);
-            AddCutawayWall("Wall_West", new Vector3(-0.08f, 1.4f, 3f), new Vector3(0.16f, 2.8f, 6.2f),
-                new Vec2(0f, 0f), new Vec2(0f, 6f), new Vec2(-1f, 0f), brickDark);
-            AddCutawayWall("Wall_East", new Vector3(6.08f, 1.4f, 3f), new Vector3(0.16f, 2.8f, 6.2f),
-                new Vec2(6f, 0f), new Vec2(6f, 6f), new Vec2(1f, 0f), brickDark);
+            AddCutawayWall("Wall_South", new Vector3(halfW, 1.4f, -0.08f), new Vector3(RoomWidth + 0.2f, 2.8f, 0.16f),
+                new Vec2(0f, 0f), new Vec2(RoomWidth, 0f), new Vec2(0f, -1f), brickDark);
+            AddCutawayWall("Wall_North", new Vector3(halfW, 1.4f, RoomDepth + 0.08f), new Vector3(RoomWidth + 0.2f, 2.8f, 0.16f),
+                new Vec2(0f, RoomDepth), new Vec2(RoomWidth, RoomDepth), new Vec2(0f, 1f), brickDark);
+            AddCutawayWall("Wall_West", new Vector3(-0.08f, 1.4f, halfD), new Vector3(0.16f, 2.8f, RoomDepth + 0.2f),
+                new Vec2(0f, 0f), new Vec2(0f, RoomDepth), new Vec2(-1f, 0f), brickDark);
+            AddCutawayWall("Wall_East", new Vector3(RoomWidth + 0.08f, 1.4f, halfD), new Vector3(0.16f, 2.8f, RoomDepth + 0.2f),
+                new Vec2(RoomWidth, 0f), new Vec2(RoomWidth, RoomDepth), new Vec2(1f, 0f), brickDark);
 
             // Janelinha alta de chuva azulada + Quadro de Disjuntores clicável na parede oeste
             Material rainGlass = LoFiMaterialPalette.GetLit("RainWindow", new Color(0.35f, 0.58f, 0.85f), 0.8f, 0.1f, new Color(0.15f, 0.30f, 0.52f));
             LoFiMaterialPalette.CreateStyledPrimitive(
                 PrimitiveType.Cube, "RainBasementWindow", _roomGeometryRoot,
-                new Vector3(3.0f, 2.15f, 6.01f), new Vector3(1.6f, 0.55f, 0.08f), rainGlass);
+                new Vector3(halfW, 2.15f, RoomDepth + 0.01f), new Vector3(1.8f, 0.55f, 0.08f), rainGlass);
 
             Material breakerMat = LoFiMaterialPalette.GetLit("BreakerSteel", new Color(0.38f, 0.42f, 0.46f), 0.5f, 0.5f);
             LoFiMaterialPalette.CreateStyledPrimitive(
                 PrimitiveType.Cube, "BreakerBoxInteractive", _roomGeometryRoot,
-                new Vector3(0.06f, 1.35f, 2.5f), new Vector3(0.14f, 0.48f, 0.36f), breakerMat, keepCollider: true);
+                new Vector3(0.06f, 1.35f, 3.0f), new Vector3(0.14f, 0.48f, 0.36f), breakerMat, keepCollider: true);
 
             // Luz pendente âmbar aconchegante + contraluz chuvosa azulada
             var warmGo = new GameObject("BasementWarmPendantLight");
             warmGo.transform.SetParent(_roomGeometryRoot, false);
-            warmGo.transform.localPosition = new Vector3(3.0f, 2.65f, 3.0f);
+            warmGo.transform.localPosition = new Vector3(halfW, 2.68f, halfD);
             _mainWarmLight = warmGo.AddComponent<Light>();
             _mainWarmLight.type = LightType.Point;
             _mainWarmLight.color = new Color(1.0f, 0.76f, 0.48f);
-            _mainWarmLight.intensity = 2.8f;
-            _mainWarmLight.range = 11f;
+            _mainWarmLight.intensity = 3.1f;
+            _mainWarmLight.range = 13f;
 
             var rainLightGo = new GameObject("RainWindowMoonLight");
             rainLightGo.transform.SetParent(_roomGeometryRoot, false);
-            rainLightGo.transform.localPosition = new Vector3(3.0f, 2.3f, 5.6f);
+            rainLightGo.transform.localPosition = new Vector3(halfW, 2.3f, RoomDepth - 0.4f);
             var rainLight = rainLightGo.AddComponent<Light>();
             rainLight.type = LightType.Point;
             rainLight.color = new Color(0.38f, 0.62f, 0.95f);
-            rainLight.intensity = 1.45f;
-            rainLight.range = 8f;
+            rainLight.intensity = 1.55f;
+            rainLight.range = 9f;
         }
 
         void AddCutawayWall(string name, Vector3 pos, Vector3 scale, Vec2 a, Vec2 b, Vec2 outwardNormal, Color color)
@@ -1031,97 +1327,52 @@ namespace JogoIncremental
 
         void BuildFurnitureMesh(PlacedStationVisual v)
         {
-            Transform r = v.Root.transform;
-            switch (v.Kind)
-            {
-                case BasementItemKind.ClayPot:
-                {
-                    Material clay = LoFiMaterialPalette.GetLit("RoomClayPot", new Color(0.72f, 0.38f, 0.25f), 0.25f);
-                    Material soil = LoFiMaterialPalette.GetLit("RoomPotSoil", new Color(0.22f, 0.15f, 0.11f), 0.12f);
-                    Material green = LoFiMaterialPalette.GetLit("RoomPlantFoliage", new Color(0.34f, 0.74f, 0.38f), 0.32f);
+            DetailedFurnitureBuildResult built = RoomFurnitureGrayboxBuilder.BuildDetailedGraybox(
+                v.Root.transform,
+                v.Kind,
+                v.Data.InstanceId,
+                isGhostPreview: false);
 
-                    LoFiMaterialPalette.CreateStyledPrimitive(PrimitiveType.Cylinder, "PotColliderBody", r, new Vector3(0f, 0.24f, 0f), new Vector3(0.62f, 0.24f, 0.62f), clay, keepCollider: true);
-                    LoFiMaterialPalette.CreateStyledPrimitive(PrimitiveType.Cylinder, "SoilTop", r, new Vector3(0f, 0.45f, 0f), new Vector3(0.56f, 0.03f, 0.56f), soil);
-
-                    GameObject plant = LoFiMaterialPalette.CreateStyledPrimitive(PrimitiveType.Sphere, "PlantFoliage", r, new Vector3(0f, 0.62f, 0f), Vector3.one * 0.01f, green);
-                    plant.SetActive(false);
-                    v.PlantDynamicVisual = plant.transform;
-
-                    GameObject badge = LoFiMaterialPalette.CreateStyledPrimitive(
-                        PrimitiveType.Sphere, "StatusOrb", r, new Vector3(0f, 1.05f, 0f), Vector3.one * 0.16f,
-                        LoFiMaterialPalette.CreateUniqueLit("PotBadge_" + v.Data.InstanceId, new Color(0.95f, 0.75f, 0.25f), 0.5f));
-                    v.StatusBadgeRenderer = badge.GetComponent<Renderer>();
-                    break;
-                }
-
-                case BasementItemKind.UvGrowLamp:
-                {
-                    Material stand = LoFiMaterialPalette.GetLit("LampStand", new Color(0.22f, 0.22f, 0.26f), 0.5f, 0.6f);
-                    Material uvGlow = LoFiMaterialPalette.GetLit("UvHood", new Color(0.78f, 0.45f, 0.98f), 0.6f, 0.1f, new Color(0.55f, 0.22f, 0.85f));
-                    LoFiMaterialPalette.CreateStyledPrimitive(PrimitiveType.Cylinder, "TripodPole", r, new Vector3(0f, 0.75f, 0f), new Vector3(0.10f, 0.75f, 0.10f), stand, keepCollider: true);
-                    LoFiMaterialPalette.CreateStyledPrimitive(PrimitiveType.Cube, "UvPanel", r, new Vector3(0f, 1.48f, 0f), new Vector3(0.68f, 0.08f, 0.68f), uvGlow);
-
-                    var uvLightGo = new GameObject("UvSpotHalo");
-                    uvLightGo.transform.SetParent(r, false);
-                    uvLightGo.transform.localPosition = new Vector3(0f, 1.40f, 0f);
-                    var l = uvLightGo.AddComponent<Light>();
-                    l.type = LightType.Point;
-                    l.color = new Color(0.78f, 0.42f, 1.0f);
-                    l.intensity = 1.6f;
-                    l.range = 3.2f;
-                    break;
-                }
-
-                case BasementItemKind.CuringRack:
-                {
-                    Material wood = LoFiMaterialPalette.GetLit("CureFrame", new Color(0.46f, 0.32f, 0.20f), 0.28f);
-                    LoFiMaterialPalette.CreateStyledPrimitive(PrimitiveType.Cube, "CureRackCollider", r, new Vector3(0f, 0.65f, 0f), new Vector3(1.75f, 1.30f, 0.65f), wood, keepCollider: true);
-                    break;
-                }
-
-                case BasementItemKind.TerpeneInfuser:
-                {
-                    Material labMat = LoFiMaterialPalette.GetLit("InfuserTable", new Color(0.24f, 0.30f, 0.36f), 0.65f, 0.4f);
-                    Material amber = LoFiMaterialPalette.GetLit("InfuserGlass", new Color(0.96f, 0.72f, 0.22f), 0.8f, 0.1f, new Color(0.35f, 0.22f, 0.04f));
-                    LoFiMaterialPalette.CreateStyledPrimitive(PrimitiveType.Cube, "InfuserBench", r, new Vector3(0f, 0.44f, 0f), new Vector3(1.75f, 0.88f, 0.75f), labMat, keepCollider: true);
-                    LoFiMaterialPalette.CreateStyledPrimitive(PrimitiveType.Sphere, "AlembicVessel", r, new Vector3(0f, 1.05f, 0f), new Vector3(0.38f, 0.42f, 0.38f), amber);
-                    break;
-                }
-
-                case BasementItemKind.PackingBench:
-                {
-                    Material benchWood = LoFiMaterialPalette.GetLit("PackTableWood", new Color(0.38f, 0.27f, 0.19f), 0.30f);
-                    Material scaleCyan = LoFiMaterialPalette.GetLit("PackScale", new Color(0.24f, 0.78f, 0.88f), 0.6f);
-                    LoFiMaterialPalette.CreateStyledPrimitive(PrimitiveType.Cube, "BenchTable", r, new Vector3(0f, 0.42f, 0f), new Vector3(1.80f, 0.84f, 0.80f), benchWood, keepCollider: true);
-                    LoFiMaterialPalette.CreateStyledPrimitive(PrimitiveType.Cube, "DigitalScale", r, new Vector3(-0.35f, 0.88f, 0f), new Vector3(0.32f, 0.06f, 0.28f), scaleCyan);
-                    break;
-                }
-
-                case BasementItemKind.CarbonFilter:
-                {
-                    Material steel = LoFiMaterialPalette.GetLit("FilterSteel", new Color(0.52f, 0.56f, 0.60f), 0.6f, 0.65f);
-                    LoFiMaterialPalette.CreateStyledPrimitive(PrimitiveType.Cylinder, "CarbonCylinder", r, new Vector3(0f, 0.65f, 0f), new Vector3(0.55f, 0.65f, 0.55f), steel, keepCollider: true);
-                    break;
-                }
-
-                case BasementItemKind.LoFiRadio:
-                {
-                    Material retro = LoFiMaterialPalette.GetLit("LoFiBoombox", new Color(0.68f, 0.28f, 0.26f), 0.42f, 0.1f, new Color(0.18f, 0.06f, 0.06f));
-                    LoFiMaterialPalette.CreateStyledPrimitive(PrimitiveType.Cube, "RadioStand", r, new Vector3(0f, 0.45f, 0f), new Vector3(0.62f, 0.50f, 0.42f), retro, keepCollider: true);
-                    break;
-                }
-            }
+            v.PlantDynamicVisual = built.PlantDynamicVisual;
+            v.StatusBadgeRenderer = built.StatusBadgeRenderer;
+            v.TvScreenRenderer = built.TvScreenRenderer;
+            v.TvGlowLight = built.TvGlowLight;
         }
 
         void BuildPlacementGhost()
         {
             _buildGhostRoot = new GameObject("BuildModeGhost").transform;
             _buildGhostRoot.SetParent(transform, false);
-            Material ghostMat = LoFiMaterialPalette.CreateUniqueLit("GhostMat", new Color(0.28f, 0.90f, 0.52f, 1f), 0.5f);
-            GameObject box = LoFiMaterialPalette.CreateStyledPrimitive(
-                PrimitiveType.Cube, "GhostFootprint", _buildGhostRoot, new Vector3(0f, 0.08f, 0f), new Vector3(0.92f, 0.14f, 0.92f), ghostMat);
-            _buildGhostRenderer = box.GetComponent<Renderer>();
+            _buildGhostMat = LoFiMaterialPalette.CreateUniqueLit("GhostPreviewMat", new Color(0.28f, 0.92f, 0.54f, 1f), 0.55f);
+            _buildGhostBuiltKind = (BasementItemKind)255;
+            RebuildBuildGhostForSelectedKind();
             _buildGhostRoot.gameObject.SetActive(false);
+        }
+
+        void RebuildBuildGhostForSelectedKind()
+        {
+            if (_buildGhostRoot == null || _buildGhostBuiltKind == _selectedBuildKind)
+                return;
+
+            for (int i = _buildGhostRoot.childCount - 1; i >= 0; i--)
+            {
+                if (Application.isPlaying)
+                    Destroy(_buildGhostRoot.GetChild(i).gameObject);
+                else
+                    DestroyImmediate(_buildGhostRoot.GetChild(i).gameObject);
+            }
+
+            _buildGhostRenderers.Clear();
+            DetailedFurnitureBuildResult ghost = RoomFurnitureGrayboxBuilder.BuildDetailedGraybox(
+                _buildGhostRoot,
+                _selectedBuildKind,
+                instanceId: 0,
+                isGhostPreview: true,
+                ghostOverrideMaterial: _buildGhostMat);
+
+            _buildGhostRenderers.AddRange(ghost.AllRenderers);
+            _buildGhostBuiltKind = _selectedBuildKind;
+            _buildGhostRoot.rotation = Quaternion.Euler(0f, RoomGridRules.NormalizeQuarterTurns(_selectedBuildRotation) * 90f, 0f);
         }
 
         void UpdateBuildGhostVisual(GridCoord cell)
@@ -1129,31 +1380,45 @@ namespace JogoIncremental
             if (_buildGhostRoot == null)
                 return;
 
+            RebuildBuildGhostForSelectedKind();
+
             BasementItemSpec spec = BasementCatalog.GetSpec(_selectedBuildKind);
             PlacedFurnitureItem cand = spec.ToPlacedItem(_nextInstanceId, cell, _selectedBuildRotation);
             RoomGridRules.ComputeRotatedFootprint(cand.BaseWidth, cand.BaseDepth, cand.QuarterTurnsClockwise, out int w, out int d);
 
-            bool canPlace = _world.MoneyDollars >= spec.CostDollars
-                            && RoomGridRules.CanPlaceItem(RoomWidth, RoomDepth, DoorCell, in cand, _world.PlacedItems, out _);
+            string refusal = string.Empty;
+            bool hasCash = _world.MoneyDollars >= spec.CostDollars;
+            bool gridOk = RoomGridRules.CanPlaceItem(RoomWidth, RoomDepth, DoorCell, in cand, _world.PlacedItems, out refusal);
+            if (!hasCash)
+                refusal = "ui.not_enough_money";
 
-            _buildGhostRoot.position = new Vector3(cell.X + w * 0.5f, 0f, cell.Z + d * 0.5f);
-            _buildGhostRenderer.transform.localScale = new Vector3(w - 0.08f, 0.14f, d - 0.08f);
-            _buildGhostRenderer.material.color = canPlace
-                ? new Color(0.25f, 0.92f, 0.52f)
+            bool canPlace = hasCash && gridOk;
+            if (!string.Equals(_lastBuildGhostRefusalKey, refusal, StringComparison.Ordinal))
+            {
+                _lastBuildGhostRefusalKey = refusal;
+                StateChanged?.Invoke();
+            }
+
+            _buildGhostRoot.position = new Vector3(cell.X + w * 0.5f, 0.02f, cell.Z + d * 0.5f);
+            _buildGhostRoot.rotation = Quaternion.Euler(0f, RoomGridRules.NormalizeQuarterTurns(_selectedBuildRotation) * 90f, 0f);
+
+            Color tint = canPlace
+                ? new Color(0.24f, 0.92f, 0.54f)
                 : new Color(0.95f, 0.30f, 0.28f);
+            if (_buildGhostMat != null)
+                _buildGhostMat.color = tint;
         }
 
         void UpdatePotPlantScaleAndBadge(PlacedStationVisual vis, PotStationState pot)
         {
             if (vis.PlantDynamicVisual != null)
             {
-                bool showPlant = pot.Phase != PotPhase.Empty;
+                bool showPlant = pot.Phase != PotPhase.Empty && pot.Phase != PotPhase.NeedsInitialWater;
                 vis.PlantDynamicVisual.gameObject.SetActive(showPlant);
                 if (showPlant)
                 {
-                    float s = Mathf.Lerp(0.14f, 0.54f, pot.GrowthProgress01);
-                    vis.PlantDynamicVisual.localScale = new Vector3(s, s * 1.25f, s);
-                    vis.PlantDynamicVisual.localPosition = new Vector3(0f, 0.46f + s * 0.45f, 0f);
+                    float s = Mathf.Lerp(0.32f, 1.0f, pot.GrowthProgress01);
+                    vis.PlantDynamicVisual.localScale = new Vector3(s, s, s);
                 }
             }
             RefreshStationBadge(vis);
@@ -1168,17 +1433,24 @@ namespace JogoIncremental
             if (pot == null)
                 return;
 
-            bool needsAction = pot.Phase == PotPhase.Empty || pot.IsWaitingForWater || pot.Phase == PotPhase.ReadyToHarvest;
+            bool missingUv = pot.Phase != PotPhase.Empty
+                             && pot.Phase != PotPhase.ReadyToHarvest
+                             && !pot.IsWaitingForWater
+                             && !_world.HasDirectOverheadUvLamp(vis.Data.Origin);
+
+            bool needsAction = pot.Phase == PotPhase.Empty || pot.IsWaitingForWater || pot.Phase == PotPhase.ReadyToHarvest || missingUv;
             vis.StatusBadgeRenderer.gameObject.SetActive(needsAction);
             if (!needsAction)
                 return;
 
-            Color c = pot.Phase switch
-            {
-                PotPhase.Empty => new Color(0.95f, 0.74f, 0.28f),        // Âmbar = plantar
-                PotPhase.ReadyToHarvest => new Color(0.32f, 0.95f, 0.48f), // Verde brilhante = colher!
-                _ => new Color(0.32f, 0.80f, 0.98f),                     // Azul = precisa de água!
-            };
+            Color c = missingUv
+                ? new Color(0.84f, 0.40f, 1.0f) // Roxo UV = monte Luminária UV em cima p/ crescer!
+                : pot.Phase switch
+                {
+                    PotPhase.Empty => new Color(0.95f, 0.74f, 0.28f),        // Âmbar = plantar
+                    PotPhase.ReadyToHarvest => new Color(0.32f, 0.95f, 0.48f), // Verde brilhante = colher!
+                    _ => new Color(0.32f, 0.80f, 0.98f),                     // Azul = precisa de água!
+                };
             vis.StatusBadgeRenderer.material.color = c;
         }
 
@@ -1191,9 +1463,12 @@ namespace JogoIncremental
                 ? _targetCameraYawDeg
                 : IsometricCameraAndCutawayRules.DampAngleDeg(_cameraYawDeg, _targetCameraYawDeg, 10f, dt);
 
-            Vec2 desiredFocus = _isInAlleyScreen
-                ? new Vec2(40f, 3f)
-                : new Vec2(RoomWidth * 0.5f, RoomDepth * 0.5f);
+            Vec2 desiredFocus = _activeViewMode switch
+            {
+                RoomCameraViewMode.RainyAlley => new Vec2(40f, 3f),
+                RoomCameraViewMode.ConvenienceStore => new Vec2(80f, 3f),
+                _ => new Vec2(RoomWidth * 0.5f, RoomDepth * 0.5f),
+            };
 
             _currentCameraFocusXZ = snapImmediate
                 ? desiredFocus
@@ -1201,7 +1476,7 @@ namespace JogoIncremental
 
             IsometricCameraPose pose = IsometricCameraAndCutawayRules.ComputeCameraPose(
                 focusPointXZ: _currentCameraFocusXZ,
-                focusBounds: new RectXZ(0f, 0f, 46f, RoomDepth),
+                focusBounds: new RectXZ(0f, 0f, 88f, RoomDepth),
                 yawDegrees: _cameraYawDeg,
                 pitchDegrees: IsometricCameraAndCutawayRules.DefaultPitchDegrees,
                 fovDegrees: IsometricCameraAndCutawayRules.DefaultFovDegrees,
@@ -1217,19 +1492,74 @@ namespace JogoIncremental
             Span<Vec2> actorPoints = stackalloc Vec2[1];
             actorPoints[0] = _playerAvatar != null
                 ? new Vec2(_playerAvatar.transform.position.x, _playerAvatar.transform.position.z)
-                : new Vec2(3f, 3f);
+                : new Vec2(RoomWidth * 0.5f, RoomDepth * 0.5f);
 
             for (int i = 0; i < _wallDescriptors.Count; i++)
             {
                 CutawayWallDescriptor desc = _wallDescriptors[i];
                 float targetH = IsometricCameraAndCutawayRules.ComputeTargetWallHeight(
-                    in desc, _cameraYawDeg, new Vec2(3f, 3f), actorPoints);
+                    in desc, _cameraYawDeg, new Vec2(RoomWidth * 0.5f, RoomDepth * 0.5f), actorPoints);
                 _wallCurrentHeights[i] = snapImmediate
                     ? targetH
                     : IsometricCameraAndCutawayRules.StepCutawayHeight(_wallCurrentHeights[i], targetH, dt);
                 if (_wallMaterials[i] != null && _wallMaterials[i].HasProperty("_CutawayHeight"))
                     _wallMaterials[i].SetFloat("_CutawayHeight", _wallCurrentHeights[i]);
             }
+        }
+
+        void BuildConvenienceStoreDioramaGeometry()
+        {
+            _convenienceGeometryRoot = new GameObject("ConvenienceStoreScreen3D").transform;
+            _convenienceGeometryRoot.SetParent(transform, false);
+            _convenienceGeometryRoot.position = new Vector3(77f, 0f, 0f);
+
+            Material tileFloor = LoFiMaterialPalette.GetLit("MartFloor", new Color(0.24f, 0.25f, 0.28f), 0.45f);
+            Material martWall = LoFiMaterialPalette.GetLit("MartWall", new Color(0.18f, 0.22f, 0.24f), 0.25f);
+            Material neonGreen = LoFiMaterialPalette.GetLit("MartNeon24h", new Color(0.26f, 0.94f, 0.58f), 0.75f, 0.1f, new Color(0.10f, 0.55f, 0.28f));
+            Material coolerGlass = LoFiMaterialPalette.GetLit("MartCoolerGlow", new Color(0.45f, 0.85f, 1.0f), 0.85f, 0.1f, new Color(0.15f, 0.38f, 0.55f));
+            Material shelfWood = LoFiMaterialPalette.GetLit("MartShelf", new Color(0.40f, 0.28f, 0.18f), 0.30f);
+            Material counterMat = LoFiMaterialPalette.GetLit("MartCounter", new Color(0.32f, 0.34f, 0.38f), 0.40f);
+
+            LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Cube, "MartFloorSlab", _convenienceGeometryRoot,
+                new Vector3(3f, -0.05f, 3f), new Vector3(6.8f, 0.10f, 6.2f), tileFloor);
+            LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Cube, "MartBackWall", _convenienceGeometryRoot,
+                new Vector3(3f, 1.50f, 5.95f), new Vector3(6.8f, 3.0f, 0.20f), martWall);
+            LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Cube, "MartNeonSign24h", _convenienceGeometryRoot,
+                new Vector3(3.0f, 2.38f, 5.80f), new Vector3(2.2f, 0.26f, 0.08f), neonGreen);
+
+            // Geladeiras iluminadas de bebidas + prateleira de lámens/sanduíches + balcão
+            LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Cube, "DrinkCoolerA", _convenienceGeometryRoot,
+                new Vector3(1.2f, 0.95f, 5.45f), new Vector3(1.1f, 1.90f, 0.65f), coolerGlass);
+            LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Cube, "DrinkCoolerB", _convenienceGeometryRoot,
+                new Vector3(2.45f, 0.95f, 5.45f), new Vector3(1.1f, 1.90f, 0.65f), coolerGlass);
+            LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Cube, "SnackShelf", _convenienceGeometryRoot,
+                new Vector3(4.5f, 0.72f, 4.9f), new Vector3(1.8f, 1.44f, 0.55f), shelfWood);
+            LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Cube, "CheckoutCounter", _convenienceGeometryRoot,
+                new Vector3(2.0f, 0.52f, 2.8f), new Vector3(2.2f, 1.04f, 0.75f), counterMat);
+
+            // Atendente da Conveniência 24h atrás do balcão
+            var clerkGo = new GameObject("ConvenienceClerkAvatar");
+            clerkGo.transform.SetParent(_convenienceGeometryRoot, false);
+            clerkGo.transform.localPosition = new Vector3(2.0f, 0f, 3.55f);
+            clerkGo.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            var clerk = clerkGo.AddComponent<AlchemistAvatarView>();
+            clerk.BuildVisuals(isOperatorHelper: true);
+
+            var martLightGo = new GameObject("MartWarmNeonLight");
+            martLightGo.transform.SetParent(_convenienceGeometryRoot, false);
+            martLightGo.transform.localPosition = new Vector3(3.0f, 2.65f, 3.4f);
+            var ml = martLightGo.AddComponent<Light>();
+            ml.type = LightType.Point;
+            ml.color = new Color(0.88f, 0.96f, 0.92f);
+            ml.intensity = 3.2f;
+            ml.range = 11f;
         }
 
         void BuildAlleyDioramaGeometry()

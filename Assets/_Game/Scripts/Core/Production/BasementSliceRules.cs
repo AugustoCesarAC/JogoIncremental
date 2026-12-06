@@ -12,6 +12,10 @@ namespace JogoIncremental.Core
         PackingBench = 4,
         CarbonFilter = 5,
         LoFiRadio = 6,
+        Fridge = 7,
+        Bed = 8,
+        Sofa = 9,
+        TvStand = 10,
     }
 
     public readonly struct BasementItemSpec
@@ -89,7 +93,7 @@ namespace JogoIncremental.Core
                 costDollars: 65,
                 baseWidth: 1,
                 baseDepth: 1,
-                layer: GridLayer.Floor,
+                layer: GridLayer.Ceiling,
                 requiresFrontInteractionCell: false,
                 wattsDelta: 220f,
                 smellDelta: 0f),
@@ -142,6 +146,46 @@ namespace JogoIncremental.Core
                 layer: GridLayer.Floor,
                 requiresFrontInteractionCell: false,
                 wattsDelta: 15f,
+                smellDelta: 0f),
+            new BasementItemSpec(
+                BasementItemKind.Fridge,
+                "fridge",
+                costDollars: 85,
+                baseWidth: 1,
+                baseDepth: 1,
+                layer: GridLayer.Floor,
+                requiresFrontInteractionCell: true,
+                wattsDelta: 55f,
+                smellDelta: 0f),
+            new BasementItemSpec(
+                BasementItemKind.Bed,
+                "bed",
+                costDollars: 110,
+                baseWidth: 2,
+                baseDepth: 1,
+                layer: GridLayer.Floor,
+                requiresFrontInteractionCell: true,
+                wattsDelta: 0f,
+                smellDelta: 0f),
+            new BasementItemSpec(
+                BasementItemKind.Sofa,
+                "sofa",
+                costDollars: 95,
+                baseWidth: 2,
+                baseDepth: 1,
+                layer: GridLayer.Floor,
+                requiresFrontInteractionCell: true,
+                wattsDelta: 0f,
+                smellDelta: 0f),
+            new BasementItemSpec(
+                BasementItemKind.TvStand,
+                "tv_stand",
+                costDollars: 105,
+                baseWidth: 1,
+                baseDepth: 1,
+                layer: GridLayer.Floor,
+                requiresFrontInteractionCell: false,
+                wattsDelta: 40f,
                 smellDelta: 0f),
         };
 
@@ -235,7 +279,7 @@ namespace JogoIncremental.Core
             return true;
         }
 
-        public void TickGrowth(float dtSeconds, bool hasNearbyUvLamp)
+        public void TickGrowth(float dtSeconds, bool hasOverheadUvLamp, bool hasExtraUvBoost = false)
         {
             if (dtSeconds <= 0f)
                 return;
@@ -243,7 +287,11 @@ namespace JogoIncremental.Core
             if (Phase == PotPhase.Empty || Phase == PotPhase.NeedsInitialWater || Phase == PotPhase.ReadyToHarvest)
                 return;
 
-            float speedMultiplier = hasNearbyUvLamp ? UvLampSpeedMultiplier : 1f;
+            // Sem Luminária UV posicionada diretamente em cima do vaso, a planta NÃO cresce!
+            if (!hasOverheadUvLamp)
+                return;
+
+            float speedMultiplier = hasExtraUvBoost ? UvLampSpeedMultiplier : 1.15f;
             float deltaProgress = (dtSeconds / BaseTotalGrowthSeconds) * speedMultiplier;
 
             if (Phase == PotPhase.GrowingNeedWater)
@@ -403,11 +451,15 @@ namespace JogoIncremental.Core
         public HashSet<string> UnlockedTalents { get; set; } = new HashSet<string>(StringComparer.Ordinal);
         public bool HasHiredOperator { get; set; }
         public float StreetHeat01 { get; set; }
+        public PlayerNeedsState PlayerNeeds { get; set; } = new PlayerNeedsState();
         public List<PlacedFurnitureItem> PlacedItems { get; set; } = new List<PlacedFurnitureItem>();
         public List<PotStationState> Pots { get; set; } = new List<PotStationState>();
         public List<RefinementSlotState> RefinementSlots { get; set; } = new List<RefinementSlotState>();
         public List<ProductBatch> Batches { get; set; } = new List<ProductBatch>();
         public List<ClientPhoneOrder> ActiveOrders { get; set; } = new List<ClientPhoneOrder>();
+
+        public bool HasDirectOverheadUvLamp(GridCoord potOrigin) =>
+            BasementSliceRules.HasDirectOverheadUvLamp(potOrigin, PlacedItems);
 
         public bool HasNearbyLamp(GridCoord potOrigin) =>
             BasementSliceRules.HasNearbyLamp(
@@ -417,6 +469,9 @@ namespace JogoIncremental.Core
 
         public bool HasLoFiRadioBoost() =>
             BasementSliceRules.HasLoFiRadioBoost(PlacedItems);
+
+        public bool HasTvInRoom() =>
+            BasementSliceRules.HasPlacedItemKind(PlacedItems, "tv_stand");
 
         public OperatorTaskDecision DecideNextOperatorTask(int playerOccupiedStationInstanceId = 0) =>
             BasementSliceRules.DecideNextOperatorTask(PlacedItems, Pots, Batches, playerOccupiedStationInstanceId);
@@ -532,6 +587,38 @@ namespace JogoIncremental.Core
                 Grade = GrimoirePrestigeRules.ScoreToGrade(score, inputBatch.AllowedCeiling),
                 Stage = BatchStage.Packaged,
             };
+        }
+
+        /// <summary>
+        /// Verifica se existe uma Luminária UV montada EXATAMENTE sobre a célula (X, Z) deste vaso (camada Ceiling).
+        /// </summary>
+        public static bool HasDirectOverheadUvLamp(GridCoord potOrigin, IReadOnlyList<PlacedFurnitureItem> items)
+        {
+            if (items == null)
+                return false;
+
+            for (int i = 0; i < items.Count; i++)
+            {
+                if (string.Equals(items[i].ItemId, "grow_lamp_uv", StringComparison.Ordinal)
+                    && items[i].Origin.Equals(potOrigin))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public static bool HasPlacedItemKind(IReadOnlyList<PlacedFurnitureItem> items, string itemId)
+        {
+            if (items == null || string.IsNullOrEmpty(itemId))
+                return false;
+            for (int i = 0; i < items.Count; i++)
+            {
+                if (string.Equals(items[i].ItemId, itemId, StringComparison.Ordinal))
+                    return true;
+            }
+            return false;
         }
 
         public static bool HasNearbyLamp(

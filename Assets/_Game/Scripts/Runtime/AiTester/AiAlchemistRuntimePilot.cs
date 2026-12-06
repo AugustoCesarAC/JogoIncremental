@@ -810,13 +810,12 @@ namespace JogoIncremental
             for (int i = 0; i < 4; i++)
                 yield return null;
 
-            // 1. Prepara o diorama completo do Porão Isométrico Cutaway
+            // 1. Prepara o diorama 8x6 detalhado com móveis cozy, Luminária UV de 4 hastes sobre o vaso e equipamentos
             _room.World.MoneyDollars = 2500;
             _room.World.RunNetWorthEarnedDollars = 3200;
-            PlaceTourItemWithFallback(BasementItemKind.UvGrowLamp, new GridCoord(2, 3), 0);
-            PlaceTourItemWithFallback(BasementItemKind.CuringRack, new GridCoord(0, 4), 0);
-            PlaceTourItemWithFallback(BasementItemKind.TerpeneInfuser, new GridCoord(1, 4), 0);
-            PlaceTourItemWithFallback(BasementItemKind.LoFiRadio, new GridCoord(5, 1), 3);
+            PlaceTourItemWithFallback(BasementItemKind.CuringRack, new GridCoord(4, 5), 2);
+            PlaceTourItemWithFallback(BasementItemKind.TerpeneInfuser, new GridCoord(5, 0), 0);
+            PlaceTourItemWithFallback(BasementItemKind.LoFiRadio, new GridCoord(7, 1), 3);
             _room.TryHireOperator();
 
             // 2a. Captura o Vaso Oco 3D Vazio + Saquinho de Terra (PotPlant)
@@ -833,7 +832,7 @@ namespace JogoIncremental
                 _room.World.Pots[0].TickGrowth(7f, true);
             }
 
-            // Adiciona 3 brotos curados soltos para fotografar a Mesa de Embalagem (estilo Schedule I) + 3 pacotes prontos
+            // Adiciona 3 brotos curados soltos para fotografar Infusor de Terpenos + Mesa de Embalagem + 3 pacotes prontos
             for (int b = 0; b < 3; b++)
             {
                 _room.World.Batches.Add(new ProductBatch
@@ -883,7 +882,17 @@ namespace JogoIncremental
             if (_room.ModalStage != null && _room.ModalStage.IsOpen)
                 _room.ModalStage.CloseModal();
 
-            // 2b. Mesa de Embalagem Estilo Schedule I (brotos soltos + saquinho aberto + bandeja direita)
+            // 2b. Infusor de Terpenos redesenhado (anel alvo verde + pulso dourado + 3 luzes de gota)
+            int infuserId = FindFirstStationId(_room.World.PlacedItems, "terpene_infuser");
+            if (infuserId > 0 && _room.InteractWithStationInstance(infuserId))
+            {
+                yield return new WaitForSecondsRealtime(0.45f);
+                yield return CaptureTourScreenshotCoroutine("02c_modal_3d_infusor_terpenos.png");
+                if (_room.ModalStage != null && _room.ModalStage.IsOpen)
+                    _room.ModalStage.CloseModal();
+            }
+
+            // 2c. Mesa de Embalagem Estilo Schedule I
             int benchId = FindFirstStationId(_room.World.PlacedItems, "packing_bench");
             if (benchId > 0 && _room.InteractWithStationInstance(benchId))
             {
@@ -893,7 +902,13 @@ namespace JogoIncremental
                     _room.ModalStage.CloseModal();
             }
 
-            // 3. Beco Chuvoso 3D + Modal de Entrega Discreta
+            // 3a. 3ª Tela 3D: Loja de Conveniência 24h Lo-Fi
+            _room.SetConvenienceScreen(true);
+            yield return new WaitForSecondsRealtime(0.95f);
+            yield return CaptureTourScreenshotCoroutine("03b_conveniencia_24h.png");
+            _room.SetConvenienceScreen(false);
+
+            // 3b. Beco Chuvoso 3D + Modal de Entrega Discreta
             _room.StartAlleyHandoffForOrder(0);
             yield return new WaitForSecondsRealtime(0.95f);
             yield return CaptureTourScreenshotCoroutine("03_beco_chuvoso_entrega.png");

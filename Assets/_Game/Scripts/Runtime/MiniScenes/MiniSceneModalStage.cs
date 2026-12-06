@@ -87,11 +87,20 @@ namespace JogoIncremental
         readonly List<Transform> _cureBranches = new List<Transform>();
         Transform _airflowNeedle;
         Transform _pipetteRoot;
+        Transform _pipetteBulb;
         Transform _harmonicRing;
+        Renderer _harmonicRingRenderer;
+        Renderer _infuserBudRenderer;
+        readonly List<Renderer> _infuserDropLamps = new List<Renderer>();
+        float _pipetteSqueeze01;
         readonly List<Transform> _packBuds = new List<Transform>();
         readonly List<Vector3> _packBudHomePositions = new List<Vector3>();
         readonly List<bool> _packBudUsed = new List<bool>();
         int _draggedBudIdx = -1;
+        int _fallingBudIdx = -1;
+        float _fallingBudVelY;
+        bool _fallingBudIntoPouch;
+        float _pouchBounce01;
         bool _isDraggingSealedPouch;
         float _packAccumulatedScore;
         Transform _zipSliderKnob;
@@ -119,6 +128,7 @@ namespace JogoIncremental
         public RenderTexture StageTexture => _renderTexture;
         public string CurrentTitleKey { get; private set; } = string.Empty;
         public string CurrentHintKey { get; private set; } = string.Empty;
+        public int CurrentInfuserHits => _infuserHits;
         public float CurrentLiveAccuracy01 { get; private set; } = 1.0f;
         public CraftGrade PreviewCeilingGrade => _previewCeilingGrade;
 
@@ -240,7 +250,7 @@ namespace JogoIncremental
                     SetupCuringRackScene();
                     break;
                 case ModalMiniGameMode.TerpeneInfuser:
-                    SetStageCameraPose(new Vector3(0f, 1.92f, -1.35f), pitchDeg: 52f, fovDeg: 33f);
+                    SetStageCameraPose(new Vector3(0f, 2.08f, -1.16f), pitchDeg: 58f, fovDeg: 32f);
                     SetupTerpeneInfuserScene();
                     break;
                 case ModalMiniGameMode.PackingBench:
@@ -269,6 +279,7 @@ namespace JogoIncremental
             _onCompletedWithAccuracy01 = null;
             _onSinglePackCompleted = null;
             _draggedBudIdx = -1;
+            _fallingBudIdx = -1;
             _isDraggingSealedPouch = false;
             if (_stageCamera != null)
                 _stageCamera.enabled = false;
@@ -1078,59 +1089,120 @@ namespace JogoIncremental
         }
 
         // =====================================================================
-        // 5. INFUSOR DE TERPENOS (ELEVA TETO A -> S E S+!)
+        // 5. INFUSOR DE TERPENOS (CLARO E RITMADO: ANEL DOURADO ALINHA NO VERDE x3!)
         // =====================================================================
         void SetupTerpeneInfuserScene()
         {
             _infuserHits = 0;
             _infuserMisses = 0;
             _infuserPulsePhase = 0f;
+            _pipetteSqueeze01 = 0f;
             CurrentTitleKey = "modal.infuse.title";
-            CurrentHintKey = "modal.infuse.hint";
+            CurrentHintKey = "modal.infuse.hint_step";
 
-            Material dishMat = LoFiMaterialPalette.GetLit("InfuserDish", new Color(0.18f, 0.22f, 0.28f), 0.75f, 0.3f);
-            Material goldMat = LoFiMaterialPalette.GetLit("HarmonicGold", new Color(0.98f, 0.78f, 0.26f), 0.6f, 0.2f, new Color(0.45f, 0.30f, 0.05f));
+            Material dishMat = LoFiMaterialPalette.GetLit("InfuserDish", new Color(0.14f, 0.17f, 0.22f), 0.78f, 0.35f);
+            Material rimMat = LoFiMaterialPalette.GetLit("InfuserDishRim", new Color(0.68f, 0.50f, 0.24f), 0.65f, 0.55f);
+            Material targetGreenMat = LoFiMaterialPalette.GetLit("InfuserTargetEmerald", new Color(0.22f, 0.94f, 0.56f), 0.6f, 0.1f, new Color(0.08f, 0.44f, 0.22f));
+            Material pulseGoldMat = LoFiMaterialPalette.CreateUniqueLit("InfuserPulseGold", new Color(0.98f, 0.78f, 0.22f), 0.72f);
+            Material budMat = LoFiMaterialPalette.CreateUniqueLit("InfuserBudMat", new Color(0.36f, 0.74f, 0.38f), 0.34f);
+            Material glassMat = LoFiMaterialPalette.GetLit("InfuserPipetteGlass", new Color(0.86f, 0.66f, 0.26f), 0.85f);
+            Material rubberMat = LoFiMaterialPalette.GetLit("InfuserBulbRubber", new Color(0.22f, 0.22f, 0.28f), 0.25f);
 
+            // Prato de vidro escuro + aro de latão + broto curado no centro
             LoFiMaterialPalette.CreateStyledPrimitive(
                 PrimitiveType.Cylinder, "CrystalDish", _propsRoot,
-                new Vector3(0f, 0.14f, 0f), new Vector3(0.68f, 0.06f, 0.68f), dishMat);
+                new Vector3(0f, 0.10f, 0f), new Vector3(0.76f, 0.05f, 0.76f), dishMat);
+            CreateMeshChild("DishBrassRim", _propsRoot, GetOrCreateHollowAnnulusMesh(), rimMat,
+                new Vector3(0f, 0.155f, 0f), new Vector3(0.39f, 0.024f, 0.39f));
 
-            // Anel alvo fixo + anel harmônico pulsante
+            GameObject budGo = LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Sphere, "InfuserCenterBud", _propsRoot,
+                new Vector3(0f, 0.19f, 0f), new Vector3(0.16f, 0.13f, 0.16f), budMat);
+            _infuserBudRenderer = budGo.GetComponent<Renderer>();
+
+            // 2 ANÉIS OCOS 3D nítidos: Alvo Fixo Verde (r=0.22) + Pulso Dourado (r=0.09..0.34)
+            CreateMeshChild("TargetEmeraldRing", _propsRoot, GetOrCreateHollowAnnulusMesh(), targetGreenMat,
+                new Vector3(0f, 0.168f, 0f), new Vector3(0.225f, 0.014f, 0.225f));
+
+            GameObject pulseGo = CreateMeshChild("PulsingGoldenRing", _propsRoot, GetOrCreateHollowAnnulusMesh(), pulseGoldMat,
+                new Vector3(0f, 0.184f, 0f), new Vector3(0.32f, 0.018f, 0.32f));
+            _harmonicRing = pulseGo.transform;
+            _harmonicRingRenderer = pulseGo.GetComponent<Renderer>();
+
+            // Pipeta conta-gotas acima do broto (com bulbo de borracha que aperta ao clicar!)
+            _pipetteRoot = new GameObject("AmberDropperPipette").transform;
+            _pipetteRoot.SetParent(_propsRoot, false);
+            _pipetteRoot.localPosition = new Vector3(0f, 0.66f, 0f);
             LoFiMaterialPalette.CreateStyledPrimitive(
-                PrimitiveType.Cylinder, "TargetGoldRing", _propsRoot,
-                new Vector3(0f, 0.21f, 0f), new Vector3(0.36f, 0.01f, 0.36f),
-                LoFiMaterialPalette.GetLit("TargetTeal", new Color(0.28f, 0.85f, 0.72f), 0.5f));
+                PrimitiveType.Cylinder, "PipetteTube", _pipetteRoot,
+                new Vector3(0f, -0.06f, 0f), new Vector3(0.052f, 0.15f, 0.052f), glassMat);
+            _pipetteBulb = LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Sphere, "PipetteRubberBulb", _pipetteRoot,
+                new Vector3(0f, 0.13f, 0f), new Vector3(0.105f, 0.13f, 0.105f), rubberMat).transform;
 
-            _harmonicRing = LoFiMaterialPalette.CreateStyledPrimitive(
-                PrimitiveType.Cylinder, "PulsingHarmonicRing", _propsRoot,
-                new Vector3(0f, 0.22f, 0f), new Vector3(0.60f, 0.012f, 0.60f), goldMat).transform;
-
-            _pipetteRoot = LoFiMaterialPalette.CreateStyledPrimitive(
-                PrimitiveType.Cylinder, "AmberPipette", _propsRoot,
-                new Vector3(0f, 0.74f, 0f), new Vector3(0.06f, 0.18f, 0.06f), goldMat).transform;
+            // Barra traseira com 3 lâmpadas indicadoras das 3 gotas (0/3 -> 3/3)!
+            LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Cube, "DropCounterBar", _propsRoot,
+                new Vector3(0f, 0.20f, 0.46f), new Vector3(0.56f, 0.07f, 0.10f), dishMat);
+            _infuserDropLamps.Clear();
+            for (int i = 0; i < 3; i++)
+            {
+                Material lampMat = LoFiMaterialPalette.CreateUniqueLit("DropLamp_" + i, new Color(0.22f, 0.24f, 0.30f), 0.55f);
+                GameObject lamp = LoFiMaterialPalette.CreateStyledPrimitive(
+                    PrimitiveType.Sphere, "DropLampOrb_" + i, _propsRoot,
+                    new Vector3(-0.18f + i * 0.18f, 0.26f, 0.46f), Vector3.one * 0.095f, lampMat);
+                _infuserDropLamps.Add(lamp.GetComponent<Renderer>());
+            }
         }
 
         void TickTerpeneInfuser(bool leftDown, Keyboard kb, float dt)
         {
-            _infuserPulsePhase += dt * 2.3f;
+            _infuserPulsePhase += dt * 2.15f;
             float wave01 = (Mathf.Sin(_infuserPulsePhase) + 1f) * 0.5f; // 0..1
-            float scale = Mathf.Lerp(0.16f, 0.62f, wave01);
-            _harmonicRing.localScale = new Vector3(scale, 0.012f, scale);
+            float radius = Mathf.Lerp(0.10f, 0.34f, wave01);
+            _harmonicRing.localScale = new Vector3(radius, 0.018f, radius);
+
+            // Alvo verde tem raio 0.225; acende brilhante quando alinhado dentro da janela (±0.062)!
+            float err = Mathf.Abs(radius - 0.225f);
+            bool isAligned = err <= 0.062f;
+            if (_harmonicRingRenderer != null)
+            {
+                _harmonicRingRenderer.material.color = isAligned
+                    ? new Color(1.0f, 0.94f, 0.38f)
+                    : new Color(0.86f, 0.58f, 0.18f);
+            }
+
+            _pipetteSqueeze01 = Mathf.MoveTowards(_pipetteSqueeze01, 0f, dt * 4.5f);
+            if (_pipetteBulb != null)
+            {
+                float sq = 1f - _pipetteSqueeze01 * 0.28f;
+                _pipetteBulb.localScale = new Vector3(0.105f * sq, 0.13f, 0.105f * sq);
+            }
 
             bool dropPressed = leftDown || (kb != null && kb.spaceKey.wasPressedThisFrame);
             if (dropPressed)
             {
-                SpawnBurstParticle(_pipetteRoot.position + Vector3.down * 0.18f, new Color(0.98f, 0.75f, 0.20f));
+                _pipetteSqueeze01 = 1f;
+                SpawnBurstParticle(_pipetteRoot.position + Vector3.down * 0.20f, isAligned ? new Color(1.0f, 0.85f, 0.22f) : new Color(0.65f, 0.42f, 0.32f));
                 _onMicroActionPulse?.Invoke();
 
-                // Alvo fixo tem diâmetro 0.36
-                float err = Mathf.Abs(scale - 0.36f);
-                if (err <= 0.11f)
+                if (isAligned)
+                {
+                    if (_infuserHits < _infuserDropLamps.Count && _infuserDropLamps[_infuserHits] != null)
+                        _infuserDropLamps[_infuserHits].material.color = new Color(1.0f, 0.86f, 0.24f);
                     _infuserHits++;
+                    if (_infuserBudRenderer != null)
+                    {
+                        float goldT = Mathf.Clamp01(_infuserHits / 3f);
+                        _infuserBudRenderer.material.color = Color.Lerp(new Color(0.36f, 0.74f, 0.38f), new Color(0.86f, 0.82f, 0.34f), goldT);
+                    }
+                }
                 else
+                {
                     _infuserMisses++;
+                }
 
-                CurrentLiveAccuracy01 = Mathf.Clamp(1.0f - _infuserMisses * 0.16f, 0.40f, 1.0f);
+                CurrentLiveAccuracy01 = Mathf.Clamp(1.0f - _infuserMisses * 0.14f, 0.40f, 1.0f);
                 if (_infuserHits >= 3)
                     CompleteCurrentMiniGame(CurrentLiveAccuracy01);
             }
@@ -1222,8 +1294,65 @@ namespace JogoIncremental
         void TickPackingBench(Ray ray, Vector2 pointerUv, bool leftDown, bool leftHeld, bool leftUp, float dt)
         {
             Plane tableDragPlane = new Plane(Vector3.up, _stageRoot.position + new Vector3(0f, 0.34f, 0f));
+            Plane verticalBudPlane = new Plane(Vector3.back, _stageRoot.position + new Vector3(0f, 0.24f, -0.02f));
 
-            // 1º PASSO: Segurar 1 broto da mesa, arrastar até a boca da embalagem e SOLTAR lá dentro!
+            // Bounce elástico sutil quando o broto cai dentro do saquinho!
+            if (_pouchBounce01 > 0f && _pouchBody != null)
+            {
+                _pouchBounce01 = Mathf.MoveTowards(_pouchBounce01, 0f, dt * 5.2f);
+                float squash = Mathf.Sin(_pouchBounce01 * Mathf.PI) * 0.12f;
+                _pouchBody.localScale = new Vector3(1f + squash, 1f - squash, 1f + squash * 0.5f);
+            }
+
+            // Física de queda natural do broto após o jogador soltar lá de cima!
+            if (_fallingBudIdx >= 0 && _fallingBudIdx < _packBuds.Count)
+            {
+                Transform fallingBud = _packBuds[_fallingBudIdx];
+                _fallingBudVelY -= 7.2f * dt;
+                Vector3 pos = fallingBud.localPosition;
+                pos.y += _fallingBudVelY * dt;
+
+                if (_fallingBudIntoPouch && _pouchBody != null)
+                {
+                    Vector3 pouchPos = _pouchBody.localPosition;
+                    pos.x = Mathf.Lerp(pos.x, pouchPos.x, dt * 9f);
+                    pos.z = Mathf.Lerp(pos.z, pouchPos.z - 0.02f, dt * 9f);
+                    fallingBud.localPosition = pos;
+
+                    if (pos.y <= pouchPos.y - 0.02f)
+                    {
+                        if (StationMiniGameContract.TryDropSingleBudIntoPouch(ref _zipState))
+                        {
+                            _packBudUsed[_fallingBudIdx] = true;
+                            if (fallingBud.TryGetComponent(out Collider bc))
+                                bc.enabled = false;
+                            fallingBud.SetParent(_pouchBody, worldPositionStays: false);
+                            fallingBud.localPosition = new Vector3(0f, -0.05f, -0.045f);
+                            fallingBud.localScale = new Vector3(0.145f, 0.125f, 0.09f);
+                            _pouchBounce01 = 1f;
+                            SpawnBurstParticle(_pouchBody.position, new Color(0.42f, 0.88f, 0.48f));
+                            _onMicroActionPulse?.Invoke();
+                            CurrentHintKey = "modal.pack.hint_zip";
+                        }
+                        _fallingBudIdx = -1;
+                    }
+                }
+                else
+                {
+                    Vector3 home = _packBudHomePositions[_fallingBudIdx];
+                    pos.x = Mathf.Lerp(pos.x, home.x, dt * 6f);
+                    pos.z = Mathf.Lerp(pos.z, home.z, dt * 6f);
+                    fallingBud.localPosition = pos;
+                    if (pos.y <= home.y)
+                    {
+                        fallingBud.localPosition = home;
+                        _fallingBudIdx = -1;
+                    }
+                }
+                return;
+            }
+
+            // 1º PASSO: Segurar 1 broto da mesa, levantar/arrastar acima da boca da embalagem e SOLTAR para cair naturalmente!
             if (!_zipState.AllBudsLoaded)
             {
                 CurrentHintKey = "modal.pack.hint";
@@ -1247,40 +1376,24 @@ namespace JogoIncremental
                 if (_draggedBudIdx >= 0 && _draggedBudIdx < _packBuds.Count)
                 {
                     Transform draggedBud = _packBuds[_draggedBudIdx];
-                    if (leftHeld && tableDragPlane.Raycast(ray, out float enter))
+                    if (leftHeld && verticalBudPlane.Raycast(ray, out float enter))
                     {
                         Vector3 pt = _stageRoot.InverseTransformPoint(ray.GetPoint(enter));
                         pt.x = Mathf.Clamp(pt.x, -0.82f, 0.45f);
-                        pt.z = Mathf.Clamp(pt.z, -0.35f, 0.35f);
-                        draggedBud.localPosition = Vector3.Lerp(draggedBud.localPosition, new Vector3(pt.x, 0.42f, pt.z), dt * 20f);
+                        pt.y = Mathf.Clamp(pt.y, 0.14f, 0.96f);
+                        draggedBud.localPosition = Vector3.Lerp(draggedBud.localPosition, new Vector3(pt.x, pt.y, -0.02f), dt * 20f);
                     }
 
                     if (leftUp || !leftHeld)
                     {
-                        Vector2 budXZ = new Vector2(draggedBud.localPosition.x, draggedBud.localPosition.z);
-                        Vector2 pouchXZ = _pouchBody != null
-                            ? new Vector2(_pouchBody.localPosition.x, _pouchBody.localPosition.z)
-                            : Vector2.zero;
+                        // Se soltou em qualquer altura acima da coluna da boca da embalagem, CAI NATURALMENTE lá dentro!
+                        bool alignedWithPouch = _pouchBody != null
+                                                && Mathf.Abs(draggedBud.localPosition.x - _pouchBody.localPosition.x) <= 0.30f
+                                                && draggedBud.localPosition.y >= _pouchBody.localPosition.y - 0.06f;
 
-                        if (_pouchBody != null && Vector2.Distance(budXZ, pouchXZ) <= 0.28f
-                            && StationMiniGameContract.TryDropSingleBudIntoPouch(ref _zipState))
-                        {
-                            _packBudUsed[_draggedBudIdx] = true;
-                            // PRENDE O BROTO COMO FILHO DA EMBALAGEM: ao arrastar o pacote fechado, o broto vai junto lá dentro!
-                            if (draggedBud.TryGetComponent(out Collider bc))
-                                bc.enabled = false;
-                            draggedBud.SetParent(_pouchBody, worldPositionStays: false);
-                            draggedBud.localPosition = new Vector3(0f, -0.05f, -0.045f);
-                            draggedBud.localScale = new Vector3(0.145f, 0.125f, 0.09f);
-                            SpawnBurstParticle(_pouchBody.position, new Color(0.42f, 0.88f, 0.48f));
-                            _onMicroActionPulse?.Invoke();
-                            CurrentHintKey = "modal.pack.hint_zip";
-                        }
-                        else
-                        {
-                            draggedBud.localPosition = _packBudHomePositions[_draggedBudIdx];
-                        }
-
+                        _fallingBudIdx = _draggedBudIdx;
+                        _fallingBudVelY = -0.30f;
+                        _fallingBudIntoPouch = alignedWithPouch;
                         _draggedBudIdx = -1;
                     }
                 }
@@ -1752,6 +1865,7 @@ namespace JogoIncremental
             _packBuds.Clear();
             _packBudHomePositions.Clear();
             _packBudUsed.Clear();
+            _infuserDropLamps.Clear();
             _alleyBills.Clear();
 
             if (_propsRoot == null)

@@ -222,7 +222,8 @@ namespace JogoIncremental.Tests
                     {
                         PotStationState pot = world.Pots[i];
                         GridCoord origin = FindItemOrigin(world.PlacedItems, pot.InstanceId);
-                        pot.TickGrowth(stepDt, world.HasNearbyLamp(origin));
+                        bool hasOverheadUv = world.HasDirectOverheadUvLamp(origin);
+                        pot.TickGrowth(stepDt, hasOverheadUv, hasExtraUvBoost: hasOverheadUv && world.HasNearbyLamp(origin));
                     }
 
                     if (world.HasHiredOperator)
@@ -464,7 +465,7 @@ namespace JogoIncremental.Tests
                 for (int i = 0; i < world.Pots.Count; i++)
                 {
                     GridCoord potOrigin = FindItemOrigin(world.PlacedItems, world.Pots[i].InstanceId);
-                    if (world.HasNearbyLamp(potOrigin))
+                    if (world.HasDirectOverheadUvLamp(potOrigin))
                     {
                         result.MechanicsHit.Add(AiMechanicCatalog.LampSynergyActive);
                         break;
@@ -502,6 +503,10 @@ namespace JogoIncremental.Tests
                 .ToPlacedItem(nextInstanceId++, new GridCoord(2, 2), quarterTurnsClockwise: 0);
             world.PlacedItems.Add(starterPot);
             world.Pots.Add(new PotStationState { InstanceId = starterPot.InstanceId, Phase = PotPhase.Empty });
+
+            PlacedFurnitureItem starterLamp = BasementCatalog.GetSpec(BasementItemKind.UvGrowLamp)
+                .ToPlacedItem(nextInstanceId++, new GridCoord(2, 2), quarterTurnsClockwise: 0);
+            world.PlacedItems.Add(starterLamp);
 
             PlacedFurnitureItem starterBench = BasementCatalog.GetSpec(BasementItemKind.PackingBench)
                 .ToPlacedItem(nextInstanceId++, new GridCoord(4, 4), quarterTurnsClockwise: 2);

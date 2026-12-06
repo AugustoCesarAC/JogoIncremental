@@ -11,7 +11,7 @@ room.loft_centro.name,Loft Noturno,Night Loft,Loft Nocturno,夜色阁楼
 item.pot_clay.name,Vaso de Barro Artesanal,Artisanal Clay Pot,Maceta de Barro Artesanal,手工陶盆
 item.pot_clay.desc,Cultiva ervas do zero (teto até Nota B),Grows herbs from scratch (caps at Grade B),Cultiva hierbas desde cero (máx. Nota B),从零培育草本（最高B级）
 item.grow_lamp_uv.name,Luminária UV Quente,Warm UV Grow Lamp,Lámpara UV Cálida,暖光紫外生长灯
-item.grow_lamp_uv.desc,Halo quente que acelera vasos vizinhos,Warm halo that speeds up nearby pots,Halo cálido que acelera macetas vecinas,暖光光环，加速周围花盆生长
+item.grow_lamp_uv.desc,Montada em cima do vaso (4 suportes); obrigatória para a planta crescer,Mounted above the pot (4 posts); required for the plant to grow,Montada sobre la maceta (4 soportes); obligatoria para que la planta crezca,架在花盆上方（4根支架）；植物生长所必需
 item.curing_rack.name,Varal de Cura Artesanal,Artisanal Curing Rack,Tendedero de Curado Artesanal,手工风干架
 item.curing_rack.desc,Cura ramos colhidos e sobe o teto p/ Nota A,Cures harvested buds and raises cap to Grade A,Cura brotes cosechados y sube el tope a Nota A,醇化采收花苞，将上限提升至A级
 item.terpene_infuser.name,Infusor de Terpenos,Terpene Infuser,Infusor de Terpenos,萜烯萃取仪
@@ -76,7 +76,7 @@ modal.pot.hint_harvest,Gire o vaso (A/D ou Botão Direito) e corte os 4 ramos ma
 modal.cure.title,Varal de Cura Artesanal,Artisanal Curing Rack,Tendedero de Curado Artesanal,手工风干醇化
 modal.cure.hint,Pendure os 3 ramos nos ganchos e mantenha o fluxo de ar na faixa verde (sobe teto p/ A!),Hang the 3 buds on hooks and keep airflow in the green zone (raises cap to A!),Cuelga los 3 brotes y mantén el flujo de aire en la zona verde (¡sube tope a A!),将3根花枝挂上挂钩，并将风量保持在绿色区间（上限升至A级！）
 modal.infuse.title,Infusor de Terpenos,Terpene Infuser,Infusor de Terpenos,萜烯精华萃取
-modal.infuse.hint,Pingue a essência botânica na espiral dourada (sobe teto p/ S / S+!),Drip botanical essence onto the golden spiral (raises cap to S / S+!),Gotea la esencia botánica en la espiral dorada (¡sube tope a S / S+!),将植物精华滴入金色螺旋中（上限升至S / S+级！）
+modal.infuse.hint,Clique (ou Espaço) no instante em que o anel dourado encaixar no anel verde (3 gotas),Click (or Space) the instant the golden ring aligns with the green ring (3 drops),Haz clic (o Espacio) en el instante en que el anillo dorado encaje en el verde (3 gotas),在金色圆环与绿色圆环重合的瞬间点击（或按空格）（3滴）
 modal.pack.title,Bancada de Embalagem,Packing Workbench,Mesa de Empaque,包装工作台
 modal.pack.hint,"Segure 1 broto da mesa, arraste até a boca da embalagem e solte lá dentro","Hold 1 bud from the table, drag it over the open pouch and release inside","Sujeta 1 brote de la mesa, arrástralo sobre la bolsa abierta y suéltalo dentro",按住桌面上的1颗花苞，拖到包装袋口上方松开装入
 phone.tab.orders,Pedidos,Orders,Pedidos,订单
@@ -117,3 +117,37 @@ grimoire.talent.vip_rolodex.desc,Começa novos ciclos com $300 e clientes pagam 
 modal.pot.hint_cover_soil,Arraste ou clique nas 3 terrinhas ao redor para fechar sobre a semente,Drag or click the 3 soil mounds around the center to cover the seed,Arrastra o haz clic en los 3 montículos de tierra para cubrir la semilla,划过或点击周围的3个小土堆将种子掩埋
 modal.pack.hint_zip,Arraste o fecho azul de ponta a ponta para fechar a embalagem,Drag the blue slider all the way across to seal the pouch,Arrastra el cierre azul de extremo a extremo para sellar la bolsa,将蓝色密封扣拉到底封好包装袋
 modal.pack.hint_toss,Segure a embalagem fechada e arraste para a bandeja da direita!,Hold the sealed pouch and drag it onto the right-hand tray!,¡Sujeta la bolsa cerrada y arrástrala a la bandeja de la derecha!,按住封好的包装袋，拖到右侧出货托盘放下！
+modal.infuse.hint_step,Clique (ou Espaço) quando o anel dourado alinhar com o verde! ({0}/3 gotas),Click (or Space) when the golden ring aligns with the green one! ({0}/3 drops),¡Haz clic (o Espacio) cuando el anillo dorado se alinee con el verde! ({0}/3 gotas),当金色圆环与绿色圆环对齐时点击（或按空格）！（{0}/3 滴）
+station.pot.needs_uv,Sem luz UV! Monte uma Luminária UV em cima deste vaso,No UV light! Mount a UV Grow Lamp above this pot,¡Sin luz UV! Instala una Lámpara UV sobre esta maceta,缺少紫外光！请在此花盆上方架设紫外生长灯
+item.fridge.name,Geladeira Retrô,Retro Mini-Fridge,Nevera Retro,复古小冰箱
+item.fridge.desc,Guarda lanches da Conveniência para recuperar Fome e Energia,Stores snacks from the 24h Mart to restore Hunger and Energy,Guarda bocadillos de la Tienda 24h para recuperar Hambre y Energía,存放便利店买来的夜宵，用于恢复饱食度与精力
+item.bed.name,Cama Confortável,Cozy Bed,Cama Acogedora,舒适单人床
+item.bed.desc,Recarrega sua Energia rapidamente com um cochilo,Quickly recharges your Energy with a quick nap,Recarga tu Energía rápidamente con una siesta,小睡片刻即可快速恢复精力
+item.sofa.name,Sofá Lo-Fi,Lo-Fi Sofa,Sofá Lo-Fi,Lo-Fi 沙发
+item.sofa.desc,Relaxe para recuperar Diversão (bônus extra com TV no cômodo!),Relax to restore Fun (extra bonus with a TV in the room!),Relájate para recuperar Diversión (¡bono extra con una TV en el cuarto!),放松休息以恢复心情（房间里有电视还有额外加成！）
+item.tv_stand.name,TV Retrô com Rack,Retro TV & Stand,TV Retro con Mueble,复古电视柜
+item.tv_stand.desc,Aumenta muito a Diversão ao descansar no Sofá,Greatly boosts Fun while resting on the Sofa,Aumenta mucho la Diversión al descansar en el Sofá,在沙发上休息时大幅提升心情恢复
+ui.convenience_go,Conveniência (C),24h Mart (C),Tienda 24h (C),便利店 (C)
+ui.convenience_back_basement,Voltar ao Porão (C),Back to Basement (C),Volver al Sótano (C),返回地下室 (C)
+convenience.title,Conveniência 24h Lo-Fi,24h Lo-Fi Corner Mart,Tienda 24h Lo-Fi,24小时低保真便利店
+convenience.subtitle,Abasteça a geladeira do porão com lanches noturnos,Stock the basement fridge with late-night snacks,Abastece la nevera del sótano con bocadillos nocturnos,用深夜零食填满地下室的小冰箱
+convenience.fridge_stock,Geladeira: {0}/{1} lanches,Fridge: {0}/{1} snacks,Nevera: {0}/{1} bocadillos,冰箱库存：{0}/{1} 份零食
+convenience.buy_btn,Comprar ({0}),Buy ({0}),Comprar ({0}),购买 ({0})
+convenience.fridge_full,Geladeira cheia!,Fridge is full!,¡Nevera llena!,冰箱已满！
+convenience.fridge_empty,Geladeira vazia! Compre lanches na Conveniência (C),Fridge is empty! Buy snacks at the 24h Mart (C),¡Nevera vacía! Compra bocadillos en la Tienda 24h (C),冰箱空了！去便利店 (C) 买点零食吧
+snack.noodles.name,Lámen de Copo,Cup Noodles,Fideos en Vaso,杯装泡面
+snack.noodles.desc,+36% Fome • +6% Energia • +6% Diversão,+36% Hunger • +6% Energy • +6% Fun,+36% Hambre • +6% Energía • +6% Diversión,+36% 饱食 • +6% 精力 • +6% 心情
+snack.sandwich.name,Sanduíche Noturno,Midnight Sandwich,Sándwich Nocturno,深夜三明治
+snack.sandwich.desc,+56% Fome • +14% Energia • +10% Diversão,+56% Hunger • +14% Energy • +10% Fun,+56% Hambre • +14% Energía • +10% Diversión,+56% 饱食 • +14% 精力 • +10% 心情
+snack.coffee.name,Café Gelado Lo-Fi,Iced Lo-Fi Coffee,Café Helado Lo-Fi,冰滴低保真咖啡
+snack.coffee.desc,+46% Energia • +14% Fome • +12% Diversão,+46% Energy • +14% Hunger • +12% Fun,+46% Energía • +14% Hambre • +12% Diversión,+46% 精力 • +14% 饱食 • +12% 心情
+snack.ramen.name,Combo Ramen Quente,Hot Ramen Combo,Combo Ramen Caliente,暖心拉面套餐
+snack.ramen.desc,+68% Fome • +24% Energia • +28% Diversão,+68% Hunger • +24% Energy • +28% Fun,+68% Hambre • +24% Energía • +28% Diversión,+68% 饱食 • +24% 精力 • +28% 心情
+needs.energy,Energia,Energy,Energía,精力
+needs.hunger,Fome,Hunger,Hambre,饱食
+needs.fun,Diversão,Fun,Diversión,心情
+mood.in_flow,No Fluxo (+18% vel.),In the Flow (+18% spd),En Flujo (+18% vel.),状态极佳 (+18% 移速)
+mood.balanced,Ritmo Tranquilo,Cozy Pace,Ritmo Tranquilo,节奏舒适
+mood.need_energy,Cansado — cochile na Cama,Tired — take a nap on the Bed,Cansado — echa una siesta en la Cama,疲惫 — 去床上小睡一会
+mood.need_food,Com fome — lanche na Geladeira,Hungry — grab a snack from the Fridge,Con hambre — toma algo de la Nevera,饥饿 — 去冰箱拿点零食
+mood.need_fun,Entediado — relaxe no Sofá/TV,Bored — relax on the Sofa/TV,Aburrido — relájate en el Sofá/TV,无聊 — 去沙发/电视旁放松一下

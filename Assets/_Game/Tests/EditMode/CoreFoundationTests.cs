@@ -431,6 +431,144 @@ namespace JogoIncremental.Tests
                 "borderLeftColor = só é permitido no helper uniforme SetBorder.");
         }
 
+        [Test]
+        public void PlayerNeedsAndLifeRules_DecaysNeeds_BuysSnacksToFridge_RestoresOnFurniture_AndIdleLifeNeverWorks()
+        {
+            // 1) TickNeedsDecay: trabalhar gasta mais Energia; Rádio Lo-Fi desacelera perda de Diversão
+            var idleState = new PlayerNeedsState { Energy01 = 0.85f, Hunger01 = 0.85f, Fun01 = 0.85f };
+            var workState = new PlayerNeedsState { Energy01 = 0.85f, Hunger01 = 0.85f, Fun01 = 0.85f };
+
+            PlayerNeedsAndLifeRules.TickNeedsDecay(idleState, dtSeconds: 10f, isWorkingMiniGame: false, hasLoFiRadio: true);
+            PlayerNeedsAndLifeRules.TickNeedsDecay(workState, dtSeconds: 10f, isWorkingMiniGame: true, hasLoFiRadio: false);
+
+            Assert.Less(idleState.Hunger01, 0.85f);
+            Assert.Less(workState.Energy01, idleState.Energy01);
+            Assert.Greater(idleState.Fun01, workState.Fun01);
+
+            // 2) TryBuySnackToFridge: desconta dinheiro e respeita MaxFridgeCapacity
+            var fridgeState = new PlayerNeedsState(); // começa com 2 itens (InstantNoodles, IcedLoFiCoffee)
+            int money = 300;
+            int sandwichCost = ConvenienceCatalog.GetSpec(ConvenienceSnackKind.NightSandwich).CostDollars;
+
+            Assert.IsTrue(PlayerNeedsAndLifeRules.TryBuySnackToFridge(ref money, fridgeState, ConvenienceSnackKind.NightSandwich, out string buyErr), buyErr);
+            Assert.AreEqual(300 - sandwichCost, money);
+            Assert.AreEqual(3, fridgeState.FridgeStockCount);
+
+            int poorMoney = sandwichCost - 1;
+            Assert.IsFalse(PlayerNeedsAndLifeRules.TryBuySnackToFridge(ref poorMoney, fridgeState, ConvenienceSnackKind.NightSandwich, out string poorErr));
+            Assert.AreEqual("ui.not_enough_money", poorErr);
+            Assert.AreEqual(sandwichCost - 1, poorMoney);
+
+            while (fridgeState.FridgeStockCount < PlayerNeedsAndLifeRules.MaxFridgeCapacity)
+            {
+                Assert.IsTrue(PlayerNeedsAndLifeRules.TryBuySnackToFridge(ref money, fridgeState, ConvenienceSnackKind.InstantNoodles, out _));
+            }
+
+            int moneyAtFullFridge = money;
+            Assert.IsFalse(PlayerNeedsAndLifeRules.TryBuySnackToFridge(ref money, fridgeState, ConvenienceSnackKind.InstantNoodles, out string fullErr));
+            Assert.AreEqual("convenience.fridge_full", fullErr);
+            Assert.AreEqual(moneyAtFullFridge, money);
+
+            // 3) TryConsumeBestSnackFromFridge: escolhe café quando energia está muito baixa e lanche quando fome está baixa
+            var tiredState = new PlayerNeedsState
+            {
+                Energy01 = 0.10f,
+                Hunger01 = 0.90f,
+                Fun01 = 0.90f,
+                FridgeSnacks = new List<ConvenienceSnackKind>
+                {
+                    ConvenienceSnackKind.InstantNoodles,
+                    ConvenienceSnackKind.IcedLoFiCoffee,
+                },
+            };
+            Assert.IsTrue(PlayerNeedsAndLifeRules.TryConsumeBestSnackFromFridge(tiredState, out ConvenienceSnackKind tiredSnack));
+            Assert.AreEqual(ConvenienceSnackKind.IcedLoFiCoffee, tiredSnack);
+            Assert.Greater(tiredState.Energy01, 0.50f);
+
+            var hungryState = new PlayerNeedsState
+            {
+                Energy01 = 0.90f,
+                Hunger01 = 0.10f,
+                Fun01 = 0.90f,
+                FridgeSnacks = new List<ConvenienceSnackKind>
+                {
+                    ConvenienceSnackKind.IcedLoFiCoffee,
+                    ConvenienceSnackKind.NightSandwich,
+                },
+            };
+            Assert.IsTrue(PlayerNeedsAndLifeRules.TryConsumeBestSnackFromFridge(hungryState, out ConvenienceSnackKind hungrySnack));
+            Assert.AreEqual(ConvenienceSnackKind.NightSandwich, hungrySnack);
+            Assert.Greater(hungryState.Hunger01, 0.60f);
+
+            // 4) TickBedRest e TickSofaRelax (TV dá mais bônus que sofá sozinho)
+            var bedState = new PlayerNeedsState { Energy01 = 0.20f, Hunger01 = 0.80f, Fun01 = 0.50f };
+            PlayerNeedsAndLifeRules.TickBedRest(bedState, dtSeconds: 2.0f);
+            Assert.Greater(bedState.Energy01, 0.65f);
+
+            var sofaOnly = new PlayerNeedsState { Energy01 = 0.80f, Hunger01 = 0.80f, Fun01 = 0.20f };
+            var sofaWithTv = new PlayerNeedsState { Energy01 = 0.80f, Hunger01 = 0.80f, Fun01 = 0.20f };
+            PlayerNeedsAndLifeRules.TickSofaRelax(sofaOnly, hasTvInRoom: false, dtSeconds: 2.0f);
+            PlayerNeedsAndLifeRules.TickSofaRelax(sofaWithTv, hasTvInRoom: true, dtSeconds: 2.0f);
+            Assert.Greater(sofaWithTv.Fun01, sofaOnly.Fun01);
+
+            // 5) ComputeMoodStatus e ComputeMovementSpeedMultiplier
+            var flowNeeds = new PlayerNeedsState { Energy01 = 0.80f, Hunger01 = 0.80f, Fun01 = 0.80f };
+            Assert.AreEqual(CozyMoodStatus.InTheFlow, PlayerNeedsAndLifeRules.ComputeMoodStatus(flowNeeds));
+            Assert.Greater(PlayerNeedsAndLifeRules.ComputeMovementSpeedMultiplier(flowNeeds), 1.0f);
+
+            var exhaustedNeeds = new PlayerNeedsState { Energy01 = 0.10f, Hunger01 = 0.80f, Fun01 = 0.80f };
+            Assert.AreEqual(CozyMoodStatus.NeedEnergy, PlayerNeedsAndLifeRules.ComputeMoodStatus(exhaustedNeeds));
+            Assert.Less(PlayerNeedsAndLifeRules.ComputeMovementSpeedMultiplier(exhaustedNeeds), 1.0f);
+
+            // 6) DecideIdleLifeAction: atende necessidades nos móveis e, com necessidades cheias, só descansa/curte (nunca trabalha nem retorna None)
+            var placed = new List<PlacedFurnitureItem>
+            {
+                BasementCatalog.GetSpec(BasementItemKind.ClayPot).ToPlacedItem(1, new GridCoord(2, 2)),
+                BasementCatalog.GetSpec(BasementItemKind.Fridge).ToPlacedItem(10, new GridCoord(1, 0)),
+                BasementCatalog.GetSpec(BasementItemKind.Bed).ToPlacedItem(11, new GridCoord(0, 3)),
+                BasementCatalog.GetSpec(BasementItemKind.Sofa).ToPlacedItem(12, new GridCoord(3, 1)),
+                BasementCatalog.GetSpec(BasementItemKind.LoFiRadio).ToPlacedItem(13, new GridCoord(5, 0)),
+            };
+
+            uint rng = 12345u;
+            var lifeNeeds = new PlayerNeedsState { Hunger01 = 0.30f, Energy01 = 0.85f, Fun01 = 0.85f };
+            IdleLifeDecision hungryDecision = PlayerNeedsAndLifeRules.DecideIdleLifeAction(lifeNeeds, placed, 6, 6, ref rng);
+            Assert.AreEqual(IdleLifeActionKind.EatAtFridge, hungryDecision.Action);
+            Assert.AreEqual(10, hungryDecision.TargetFurnitureInstanceId);
+
+            lifeNeeds.Hunger01 = 0.90f;
+            lifeNeeds.Energy01 = 0.30f;
+            IdleLifeDecision sleepyDecision = PlayerNeedsAndLifeRules.DecideIdleLifeAction(lifeNeeds, placed, 6, 6, ref rng);
+            Assert.AreEqual(IdleLifeActionKind.NapOnBed, sleepyDecision.Action);
+            Assert.AreEqual(11, sleepyDecision.TargetFurnitureInstanceId);
+
+            lifeNeeds.Energy01 = 0.90f;
+            lifeNeeds.Fun01 = 0.30f;
+            IdleLifeDecision boredDecision = PlayerNeedsAndLifeRules.DecideIdleLifeAction(lifeNeeds, placed, 6, 6, ref rng);
+            Assert.AreEqual(IdleLifeActionKind.WatchTvOnSofa, boredDecision.Action);
+            Assert.AreEqual(12, boredDecision.TargetFurnitureInstanceId);
+
+            lifeNeeds.Hunger01 = 0.95f;
+            lifeNeeds.Energy01 = 0.95f;
+            lifeNeeds.Fun01 = 0.95f;
+            var leisureObserved = new HashSet<IdleLifeActionKind>();
+            for (int i = 0; i < 40; i++)
+            {
+                IdleLifeDecision d = PlayerNeedsAndLifeRules.DecideIdleLifeAction(lifeNeeds, placed, 6, 6, ref rng);
+                Assert.AreNotEqual(IdleLifeActionKind.None, d.Action);
+                Assert.AreNotEqual(1, d.TargetFurnitureInstanceId, "Vida ociosa nunca pode interagir com vaso/estação de trabalho!");
+                Assert.IsTrue(
+                    d.Action == IdleLifeActionKind.WatchTvOnSofa
+                    || d.Action == IdleLifeActionKind.VibeByRadio
+                    || d.Action == IdleLifeActionKind.LookOutRainWindow
+                    || d.Action == IdleLifeActionKind.WanderAndStretch,
+                    $"Ação inesperada na vida ociosa com necessidades cheias: {d.Action}");
+                leisureObserved.Add(d.Action);
+            }
+
+            Assert.GreaterOrEqual(leisureObserved.Count, 2);
+        }
+
         static int CountOccurrences(string source, string substring)
         {
             int count = 0;

@@ -506,6 +506,13 @@ namespace JogoIncremental.Core
                 return true;
             }
 
+            // Garante que TODO vaso no cômodo tenha uma Luminária UV diretamente em cima (sem UV em cima a planta não cresce!)
+            if (lamps < pots && money >= 65)
+            {
+                decision = new AiDecision(AiHighLevelActionKind.BuyAndPlaceItem, BasementItemKind.UvGrowLamp);
+                return true;
+            }
+
             // Ganancioso força carga de luzes/vasos cedo para testar os alertas de Watts e Cheiro!
             if (profile.OverloadsWattsAndSmellFirst)
             {
@@ -514,7 +521,7 @@ namespace JogoIncremental.Core
                     decision = new AiDecision(AiHighLevelActionKind.BuyAndPlaceItem, BasementItemKind.ClayPot);
                     return true;
                 }
-                if (lamps < 3 && money >= 65)
+                if (lamps < 4 && money >= 65)
                 {
                     decision = new AiDecision(AiHighLevelActionKind.BuyAndPlaceItem, BasementItemKind.UvGrowLamp);
                     return true;
@@ -589,12 +596,27 @@ namespace JogoIncremental.Core
             GridCoord anchor = new GridCoord(roomWidth / 2, roomDepth / 2);
             if (kind == BasementItemKind.UvGrowLamp && existingItems != null)
             {
+                // Prioriza encaixar a Luminária UV diretamente sobre um Vaso que ainda esteja sem UV!
+                bool foundUnlitPot = false;
                 for (int i = 0; i < existingItems.Count; i++)
                 {
-                    if (existingItems[i].ItemId == "pot_clay")
+                    if (existingItems[i].ItemId == "pot_clay"
+                        && !BasementSliceRules.HasDirectOverheadUvLamp(existingItems[i].Origin, existingItems))
                     {
                         anchor = existingItems[i].Origin;
+                        foundUnlitPot = true;
                         break;
+                    }
+                }
+                if (!foundUnlitPot)
+                {
+                    for (int i = 0; i < existingItems.Count; i++)
+                    {
+                        if (existingItems[i].ItemId == "pot_clay")
+                        {
+                            anchor = existingItems[i].Origin;
+                            break;
+                        }
                     }
                 }
             }
