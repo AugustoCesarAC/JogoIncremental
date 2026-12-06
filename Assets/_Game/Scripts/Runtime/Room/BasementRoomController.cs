@@ -2394,16 +2394,27 @@ namespace JogoIncremental
             LoFiMaterialPalette.CreateStyledPrimitive(
                 PrimitiveType.Cube, "PlazaGround", _plazaGeometryRoot,
                 new Vector3(3f, -0.05f, 3f), new Vector3(7.6f, 0.10f, 6.8f), stone);
-            // Food-Truck Lo-Fi iluminado no fundo da praça!
-            LoFiMaterialPalette.CreateStyledPrimitive(
-                PrimitiveType.Cube, "FoodTruckCabin", _plazaGeometryRoot,
-                new Vector3(3.2f, 1.15f, 5.1f), new Vector3(3.8f, 2.1f, 1.8f), truckBody);
-            LoFiMaterialPalette.CreateStyledPrimitive(
-                PrimitiveType.Cube, "FoodTruckAwning", _plazaGeometryRoot,
-                new Vector3(3.2f, 1.85f, 3.95f), new Vector3(3.4f, 0.14f, 0.75f), awning);
-            LoFiMaterialPalette.CreateStyledPrimitive(
-                PrimitiveType.Cube, "FoodTruckWindowGlow", _plazaGeometryRoot,
-                new Vector3(3.2f, 1.32f, 4.18f), new Vector3(2.4f, 0.72f, 0.08f), neonAmber);
+            // Food-Truck Lo-Fi Blender 4.5 (ou fallback graybox) iluminado no fundo da praça!
+            GameObject truckPrefab = Resources.Load<GameObject>("Art/Models/FoodTruck_LoFi");
+            if (truckPrefab != null)
+            {
+                GameObject truckInst = Instantiate(truckPrefab, _plazaGeometryRoot, false);
+                truckInst.name = "BlenderFoodTruck_LoFi";
+                truckInst.transform.localPosition = new Vector3(3.2f, 0f, 5.1f);
+                truckInst.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            }
+            else
+            {
+                LoFiMaterialPalette.CreateStyledPrimitive(
+                    PrimitiveType.Cube, "FoodTruckCabin", _plazaGeometryRoot,
+                    new Vector3(3.2f, 1.15f, 5.1f), new Vector3(3.8f, 2.1f, 1.8f), truckBody);
+                LoFiMaterialPalette.CreateStyledPrimitive(
+                    PrimitiveType.Cube, "FoodTruckAwning", _plazaGeometryRoot,
+                    new Vector3(3.2f, 1.85f, 3.95f), new Vector3(3.4f, 0.14f, 0.75f), awning);
+                LoFiMaterialPalette.CreateStyledPrimitive(
+                    PrimitiveType.Cube, "FoodTruckWindowGlow", _plazaGeometryRoot,
+                    new Vector3(3.2f, 1.32f, 4.18f), new Vector3(2.4f, 0.72f, 0.08f), neonAmber);
+            }
             // Banco de praça + mesinha
             LoFiMaterialPalette.CreateStyledPrimitive(
                 PrimitiveType.Cube, "PlazaBenchSeat", _plazaGeometryRoot,

@@ -908,10 +908,23 @@ namespace JogoIncremental
             yield return CaptureTourScreenshotCoroutine("03b_conveniencia_24h.png");
             _room.SetConvenienceScreen(false);
 
-            // 3a2. Reforma 10x8 + Cozinha de Comestíveis Artesanais (Blender + 8º Mini-Game 3D!)
+            // 3a2. Reforma 10x8 + Cozinha de Comestíveis Artesanais (Blender + 8º Mini-Game 3D aberto!)
             _room.World.MoneyDollars = 2800;
             _room.TryPurchaseBasementExpansion();
             PlaceTourItemWithFallback(BasementItemKind.EdiblesKitchen, new GridCoord(8, 2), 3);
+            _room.World.Storage.KitchenBases = Mathf.Max(3, _room.World.Storage.KitchenBases);
+            for (int kb = 0; kb < 3; kb++)
+            {
+                _room.World.Batches.Add(new ProductBatch
+                {
+                    BatchId = 200 + kb,
+                    AllowedCeiling = CraftGrade.A,
+                    Grade = CraftGrade.A,
+                    QualityScore = 90f,
+                    Stage = BatchStage.Cured,
+                    Strain = CannabisStrainId.NevoaRoxa,
+                });
+            }
             int kitchenId = FindFirstStationId(_room.World.PlacedItems, "edibles_kitchen");
             if (kitchenId > 0 && _room.InteractWithStationInstance(kitchenId))
             {

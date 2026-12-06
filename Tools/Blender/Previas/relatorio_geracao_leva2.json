@@ -1,0 +1,498 @@
+{
+  "Cama_LoFi": {
+    "fbx": "C:\\ProjetoGame\\JogoIncrimental\\JogoIncremental\\Assets\\_Game\\Resources\\Art\\Models\\Cama_LoFi.fbx",
+    "stats_blender": {
+      "min_blender": [
+        -0.93,
+        -0.441,
+        0.0
+      ],
+      "max_blender": [
+        0.93,
+        0.441,
+        0.86
+      ],
+      "dims_m": [
+        1.86,
+        0.882,
+        0.86
+      ],
+      "tris": 4376
+    },
+    "roundtrip": {
+      "imported_count": 1,
+      "expected_names_ok": true,
+      "stats_after_import": {
+        "min_blender": [
+          -0.93,
+          -0.441,
+          -0.0
+        ],
+        "max_blender": [
+          0.93,
+          0.441,
+          0.86
+        ],
+        "dims_m": [
+          1.86,
+          0.882,
+          0.86
+        ],
+        "tris": 4376
+      },
+      "parts": {
+        "Cama_LoFi": {
+          "loc": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rot_deg": [
+            90.0,
+            -0.0,
+            0.0
+          ],
+          "mats": [
+            "Mat_WarmWood",
+            "Mat_DarkWood",
+            "Mat_Brass",
+            "Mat_BedMattress",
+            "Mat_BedPillow",
+            "Mat_BedBlanket",
+            "Mat_BedBlanketTrim"
+          ]
+        }
+      }
+    }
+  },
+  "Geladeira_LoFi": {
+    "fbx": "C:\\ProjetoGame\\JogoIncrimental\\JogoIncremental\\Assets\\_Game\\Resources\\Art\\Models\\Geladeira_LoFi.fbx",
+    "stats_blender": {
+      "min_blender": [
+        -0.38,
+        -0.3607,
+        0.0
+      ],
+      "max_blender": [
+        0.38,
+        0.36,
+        1.4805
+      ],
+      "dims_m": [
+        0.76,
+        0.7207,
+        1.4805
+      ],
+      "tris": 5200
+    },
+    "roundtrip": {
+      "imported_count": 1,
+      "expected_names_ok": true,
+      "stats_after_import": {
+        "min_blender": [
+          -0.38,
+          -0.3607,
+          -0.0
+        ],
+        "max_blender": [
+          0.38,
+          0.36,
+          1.4805
+        ],
+        "dims_m": [
+          0.76,
+          0.7207,
+          1.4805
+        ],
+        "tris": 5200
+      },
+      "parts": {
+        "Geladeira_LoFi": {
+          "loc": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rot_deg": [
+            90.0,
+            -0.0,
+            0.0
+          ],
+          "mats": [
+            "Mat_FridgeMint",
+            "Mat_FridgeGasket",
+            "Mat_Chrome",
+            "Mat_DarkSteel",
+            "Mat_MatRubber",
+            "Mat_Brass",
+            "Mat_StickyYellow",
+            "Mat_StickyCoral"
+          ]
+        }
+      }
+    }
+  },
+  "Sofa_LoFi": {
+    "fbx": "C:\\ProjetoGame\\JogoIncrimental\\JogoIncremental\\Assets\\_Game\\Resources\\Art\\Models\\Sofa_LoFi.fbx",
+    "stats_blender": {
+      "min_blender": [
+        -0.89,
+        -0.395,
+        0.0
+      ],
+      "max_blender": [
+        0.89,
+        0.4,
+        0.8607
+      ],
+      "dims_m": [
+        1.78,
+        0.795,
+        0.8607
+      ],
+      "tris": 5420
+    },
+    "roundtrip": {
+      "imported_count": 1,
+      "expected_names_ok": true,
+      "stats_after_import": {
+        "min_blender": [
+          -0.89,
+          -0.395,
+          -0.0
+        ],
+        "max_blender": [
+          0.89,
+          0.4,
+          0.8607
+        ],
+        "dims_m": [
+          1.78,
+          0.795,
+          0.8607
+        ],
+        "tris": 5420
+      },
+      "parts": {
+        "Sofa_LoFi": {
+          "loc": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rot_deg": [
+            90.0,
+            -0.0,
+            0.0
+          ],
+          "mats": [
+            "Mat_WarmWood",
+            "Mat_DarkWood",
+            "Mat_Brass",
+            "Mat_SofaTeal",
+            "Mat_SofaTealLight",
+            "Mat_CushionMustard"
+          ]
+        }
+      }
+    }
+  },
+  "TvRetro_LoFi": {
+    "fbx": "C:\\ProjetoGame\\JogoIncrimental\\JogoIncremental\\Assets\\_Game\\Resources\\Art\\Models\\TvRetro_LoFi.fbx",
+    "stats_blender": {
+      "min_blender": [
+        -0.42,
+        -0.27,
+        0.0
+      ],
+      "max_blender": [
+        0.42,
+        0.27,
+        1.123
+      ],
+      "dims_m": [
+        0.84,
+        0.54,
+        1.123
+      ],
+      "tris": 5812
+    },
+    "roundtrip": {
+      "imported_count": 2,
+      "expected_names_ok": true,
+      "stats_after_import": {
+        "min_blender": [
+          -0.42,
+          -0.27,
+          -0.0
+        ],
+        "max_blender": [
+          0.42,
+          0.27,
+          1.123
+        ],
+        "dims_m": [
+          0.84,
+          0.54,
+          1.123
+        ],
+        "tris": 5812
+      },
+      "parts": {
+        "TvRetro_Body": {
+          "loc": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rot_deg": [
+            90.0,
+            -0.0,
+            0.0
+          ],
+          "mats": [
+            "Mat_WarmWood",
+            "Mat_DarkWood",
+            "Mat_Brass",
+            "Mat_TvCasing",
+            "Mat_TvBezel",
+            "Mat_Chrome",
+            "Mat_MatRubber",
+            "Mat_AmberGlow",
+            "Mat_BookTeal",
+            "Mat_BookTerracotta",
+            "Mat_BookMustard",
+            "Mat_CreamCeramic"
+          ]
+        },
+        "TvScreenFace": {
+          "loc": [
+            0.072,
+            -0.214,
+            0.752
+          ],
+          "rot_deg": [
+            90.0,
+            -0.0,
+            0.0
+          ],
+          "mats": [
+            "Mat_TvScreenOff"
+          ]
+        }
+      }
+    }
+  },
+  "FiltroCarvao_LoFi": {
+    "fbx": "C:\\ProjetoGame\\JogoIncrimental\\JogoIncremental\\Assets\\_Game\\Resources\\Art\\Models\\FiltroCarvao_LoFi.fbx",
+    "stats_blender": {
+      "min_blender": [
+        -0.33,
+        -0.33,
+        0.0
+      ],
+      "max_blender": [
+        0.33,
+        0.33,
+        1.22
+      ],
+      "dims_m": [
+        0.66,
+        0.66,
+        1.22
+      ],
+      "tris": 7760
+    },
+    "roundtrip": {
+      "imported_count": 1,
+      "expected_names_ok": true,
+      "stats_after_import": {
+        "min_blender": [
+          -0.33,
+          -0.33,
+          -0.0
+        ],
+        "max_blender": [
+          0.33,
+          0.33,
+          1.22
+        ],
+        "dims_m": [
+          0.66,
+          0.66,
+          1.22
+        ],
+        "tris": 7760
+      },
+      "parts": {
+        "FiltroCarvao_LoFi": {
+          "loc": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rot_deg": [
+            90.0,
+            -0.0,
+            0.0
+          ],
+          "mats": [
+            "Mat_DarkSteel",
+            "Mat_BrushedSteel",
+            "Mat_FilterMesh",
+            "Mat_Brass",
+            "Mat_MatRubber",
+            "Mat_CreamCeramic",
+            "Mat_LedGreen"
+          ]
+        }
+      }
+    }
+  },
+  "RadioLoFi_LoFi": {
+    "fbx": "C:\\ProjetoGame\\JogoIncrimental\\JogoIncremental\\Assets\\_Game\\Resources\\Art\\Models\\RadioLoFi_LoFi.fbx",
+    "stats_blender": {
+      "min_blender": [
+        -0.32,
+        -0.24,
+        0.0
+      ],
+      "max_blender": [
+        0.32,
+        0.24,
+        1.06
+      ],
+      "dims_m": [
+        0.64,
+        0.48,
+        1.06
+      ],
+      "tris": 6768
+    },
+    "roundtrip": {
+      "imported_count": 1,
+      "expected_names_ok": true,
+      "stats_after_import": {
+        "min_blender": [
+          -0.32,
+          -0.24,
+          -0.0
+        ],
+        "max_blender": [
+          0.32,
+          0.24,
+          1.06
+        ],
+        "dims_m": [
+          0.64,
+          0.48,
+          1.06
+        ],
+        "tris": 6768
+      },
+      "parts": {
+        "RadioLoFi_LoFi": {
+          "loc": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rot_deg": [
+            90.0,
+            -0.0,
+            0.0
+          ],
+          "mats": [
+            "Mat_WarmWood",
+            "Mat_DarkWood",
+            "Mat_RadioWalnut",
+            "Mat_Brass",
+            "Mat_Chrome",
+            "Mat_DarkSteel",
+            "Mat_SpeakerCloth",
+            "Mat_AmberGlow",
+            "Mat_CassetteShell",
+            "Mat_Terracotta",
+            "Mat_BookTeal",
+            "Mat_CushionMustard",
+            "Mat_MatRubber"
+          ]
+        }
+      }
+    }
+  },
+  "FoodTruck_LoFi": {
+    "fbx": "C:\\ProjetoGame\\JogoIncrimental\\JogoIncremental\\Assets\\_Game\\Resources\\Art\\Models\\FoodTruck_LoFi.fbx",
+    "stats_blender": {
+      "min_blender": [
+        -1.9,
+        -0.9255,
+        0.0
+      ],
+      "max_blender": [
+        1.9,
+        0.9,
+        2.35
+      ],
+      "dims_m": [
+        3.8,
+        1.8255,
+        2.35
+      ],
+      "tris": 18500
+    },
+    "roundtrip": {
+      "imported_count": 1,
+      "expected_names_ok": true,
+      "stats_after_import": {
+        "min_blender": [
+          -1.9,
+          -0.9255,
+          -0.0
+        ],
+        "max_blender": [
+          1.9,
+          0.9,
+          2.35
+        ],
+        "dims_m": [
+          3.8,
+          1.8255,
+          2.35
+        ],
+        "tris": 18500
+      },
+      "parts": {
+        "FoodTruck_LoFi": {
+          "loc": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rot_deg": [
+            90.0,
+            -0.0,
+            0.0
+          ],
+          "mats": [
+            "Mat_TruckTeal",
+            "Mat_TruckCream",
+            "Mat_AwningOrange",
+            "Mat_WarmWood",
+            "Mat_DarkWood",
+            "Mat_DarkSteel",
+            "Mat_Chrome",
+            "Mat_Brass",
+            "Mat_MatRubber",
+            "Mat_GlassNight",
+            "Mat_AmberGlow",
+            "Mat_HeadlightGlow",
+            "Mat_TaillightGlow",
+            "Mat_NeonSignCoral",
+            "Mat_InteriorWall"
+          ]
+        }
+      }
+    }
+  }
+}

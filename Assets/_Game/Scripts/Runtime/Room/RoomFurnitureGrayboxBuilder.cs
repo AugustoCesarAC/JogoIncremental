@@ -230,95 +230,130 @@ namespace JogoIncremental
 
                 case BasementItemKind.CarbonFilter:
                 {
-                    Material steel = LoFiMaterialPalette.GetLit("FilterSteel", new Color(0.52f, 0.57f, 0.62f), 0.62f, 0.68f);
-                    Material darkGrille = LoFiMaterialPalette.GetLit("FilterGrille", new Color(0.16f, 0.18f, 0.22f), 0.35f, 0.5f);
-                    Material band = LoFiMaterialPalette.GetLit("FilterBand", new Color(0.28f, 0.32f, 0.38f), 0.55f, 0.6f);
+                    if (!loadedBlenderModel)
+                    {
+                        Material steel = LoFiMaterialPalette.GetLit("FilterSteel", new Color(0.52f, 0.57f, 0.62f), 0.62f, 0.68f);
+                        Material darkGrille = LoFiMaterialPalette.GetLit("FilterGrille", new Color(0.16f, 0.18f, 0.22f), 0.35f, 0.5f);
+                        Material band = LoFiMaterialPalette.GetLit("FilterBand", new Color(0.28f, 0.32f, 0.38f), 0.55f, 0.6f);
 
-                    AddPrim(PrimitiveType.Cube, "FilterPedestal", new Vector3(0f, 0.08f, 0f), new Vector3(0.66f, 0.16f, 0.66f), band, keepCollider: true);
-                    AddPrim(PrimitiveType.Cylinder, "CarbonCylinder", new Vector3(0f, 0.62f, 0f), new Vector3(0.52f, 0.48f, 0.52f), steel, keepCollider: true);
-                    AddPrim(PrimitiveType.Cylinder, "BandLower", new Vector3(0f, 0.36f, 0f), new Vector3(0.56f, 0.04f, 0.56f), band);
-                    AddPrim(PrimitiveType.Cylinder, "BandUpper", new Vector3(0f, 0.88f, 0f), new Vector3(0.56f, 0.04f, 0.56f), band);
-                    AddPrim(PrimitiveType.Cylinder, "TopExhaustDuct", new Vector3(0f, 1.15f, 0f), new Vector3(0.32f, 0.10f, 0.32f), darkGrille);
+                        AddPrim(PrimitiveType.Cube, "FilterPedestal", new Vector3(0f, 0.08f, 0f), new Vector3(0.66f, 0.16f, 0.66f), band, keepCollider: true);
+                        AddPrim(PrimitiveType.Cylinder, "CarbonCylinder", new Vector3(0f, 0.62f, 0f), new Vector3(0.52f, 0.48f, 0.52f), steel, keepCollider: true);
+                        AddPrim(PrimitiveType.Cylinder, "BandLower", new Vector3(0f, 0.36f, 0f), new Vector3(0.56f, 0.04f, 0.56f), band);
+                        AddPrim(PrimitiveType.Cylinder, "BandUpper", new Vector3(0f, 0.88f, 0f), new Vector3(0.56f, 0.04f, 0.56f), band);
+                        AddPrim(PrimitiveType.Cylinder, "TopExhaustDuct", new Vector3(0f, 1.15f, 0f), new Vector3(0.32f, 0.10f, 0.32f), darkGrille);
+                    }
                     break;
                 }
 
                 case BasementItemKind.LoFiRadio:
                 {
-                    Material walnut = LoFiMaterialPalette.GetLit("RadioWalnut", new Color(0.58f, 0.28f, 0.22f), 0.42f);
-                    Material speaker = LoFiMaterialPalette.GetLit("RadioSpeaker", new Color(0.14f, 0.14f, 0.17f), 0.25f);
-                    Material dial = LoFiMaterialPalette.GetLit("RadioAmberDial", new Color(0.98f, 0.72f, 0.26f), 0.65f, 0.1f, new Color(0.45f, 0.26f, 0.04f));
-                    Material chrome = LoFiMaterialPalette.GetLit("RadioChrome", new Color(0.78f, 0.82f, 0.86f), 0.8f, 0.75f);
+                    if (!loadedBlenderModel)
+                    {
+                        Material walnut = LoFiMaterialPalette.GetLit("RadioWalnut", new Color(0.58f, 0.28f, 0.22f), 0.42f);
+                        Material speaker = LoFiMaterialPalette.GetLit("RadioSpeaker", new Color(0.14f, 0.14f, 0.17f), 0.25f);
+                        Material dial = LoFiMaterialPalette.GetLit("RadioAmberDial", new Color(0.98f, 0.72f, 0.26f), 0.65f, 0.1f, new Color(0.45f, 0.26f, 0.04f));
+                        Material chrome = LoFiMaterialPalette.GetLit("RadioChrome", new Color(0.78f, 0.82f, 0.86f), 0.8f, 0.75f);
 
-                    // Mesinha de apoio + Boombox retrô com 2 falantes, visor âmbar e antena
-                    AddPrim(PrimitiveType.Cube, "RadioStandTable", new Vector3(0f, 0.28f, 0f), new Vector3(0.64f, 0.56f, 0.48f), LoFiMaterialPalette.GetLit("RadioTableWood", new Color(0.28f, 0.21f, 0.16f), 0.28f), keepCollider: true);
-                    AddPrim(PrimitiveType.Cube, "BoomboxBody", new Vector3(0f, 0.72f, 0f), new Vector3(0.60f, 0.30f, 0.24f), walnut, keepCollider: true);
-                    AddPrim(PrimitiveType.Cylinder, "SpeakerL", new Vector3(-0.18f, 0.72f, 0.125f), new Vector3(0.18f, 0.02f, 0.18f), speaker, euler: new Vector3(90f, 0f, 0f));
-                    AddPrim(PrimitiveType.Cylinder, "SpeakerR", new Vector3(0.18f, 0.72f, 0.125f), new Vector3(0.18f, 0.02f, 0.18f), speaker, euler: new Vector3(90f, 0f, 0f));
-                    AddPrim(PrimitiveType.Cube, "AmberDial", new Vector3(0f, 0.77f, 0.125f), new Vector3(0.18f, 0.07f, 0.02f), dial);
-                    AddPrim(PrimitiveType.Cylinder, "Antenna", new Vector3(0.22f, 1.06f, -0.05f), new Vector3(0.018f, 0.24f, 0.018f), chrome, euler: new Vector3(0f, 0f, -18f));
+                        // Mesinha de apoio + Boombox retrô com 2 falantes, visor âmbar e antena
+                        AddPrim(PrimitiveType.Cube, "RadioStandTable", new Vector3(0f, 0.28f, 0f), new Vector3(0.64f, 0.56f, 0.48f), LoFiMaterialPalette.GetLit("RadioTableWood", new Color(0.28f, 0.21f, 0.16f), 0.28f), keepCollider: true);
+                        AddPrim(PrimitiveType.Cube, "BoomboxBody", new Vector3(0f, 0.72f, 0f), new Vector3(0.60f, 0.30f, 0.24f), walnut, keepCollider: true);
+                        AddPrim(PrimitiveType.Cylinder, "SpeakerL", new Vector3(-0.18f, 0.72f, 0.125f), new Vector3(0.18f, 0.02f, 0.18f), speaker, euler: new Vector3(90f, 0f, 0f));
+                        AddPrim(PrimitiveType.Cylinder, "SpeakerR", new Vector3(0.18f, 0.72f, 0.125f), new Vector3(0.18f, 0.02f, 0.18f), speaker, euler: new Vector3(90f, 0f, 0f));
+                        AddPrim(PrimitiveType.Cube, "AmberDial", new Vector3(0f, 0.77f, 0.125f), new Vector3(0.18f, 0.07f, 0.02f), dial);
+                        AddPrim(PrimitiveType.Cylinder, "Antenna", new Vector3(0.22f, 1.06f, -0.05f), new Vector3(0.018f, 0.24f, 0.018f), chrome, euler: new Vector3(0f, 0f, -18f));
+                    }
                     break;
                 }
 
                 case BasementItemKind.Fridge:
                 {
-                    Material cream = LoFiMaterialPalette.GetLit("FridgeRetroMint", new Color(0.68f, 0.82f, 0.78f), 0.62f, 0.15f);
-                    Material seam = LoFiMaterialPalette.GetLit("FridgeSeam", new Color(0.20f, 0.24f, 0.25f), 0.35f);
-                    Material chrome = LoFiMaterialPalette.GetLit("FridgeChrome", new Color(0.84f, 0.86f, 0.88f), 0.85f, 0.80f);
-                    Material noteYellow = LoFiMaterialPalette.GetLit("StickyYellow", new Color(0.96f, 0.84f, 0.34f), 0.25f);
+                    if (!loadedBlenderModel)
+                    {
+                        Material cream = LoFiMaterialPalette.GetLit("FridgeRetroMint", new Color(0.68f, 0.82f, 0.78f), 0.62f, 0.15f);
+                        Material seam = LoFiMaterialPalette.GetLit("FridgeSeam", new Color(0.20f, 0.24f, 0.25f), 0.35f);
+                        Material chrome = LoFiMaterialPalette.GetLit("FridgeChrome", new Color(0.84f, 0.86f, 0.88f), 0.85f, 0.80f);
+                        Material noteYellow = LoFiMaterialPalette.GetLit("StickyYellow", new Color(0.96f, 0.84f, 0.34f), 0.25f);
 
-                    AddPrim(PrimitiveType.Cube, "FridgeBody", new Vector3(0f, 0.74f, 0f), new Vector3(0.76f, 1.48f, 0.72f), cream, keepCollider: true);
-                    AddPrim(PrimitiveType.Cube, "FreezerSeam", new Vector3(0f, 1.04f, 0.365f), new Vector3(0.74f, 0.025f, 0.02f), seam);
-                    AddPrim(PrimitiveType.Cube, "HandleTop", new Vector3(0.26f, 1.24f, 0.39f), new Vector3(0.05f, 0.22f, 0.05f), chrome);
-                    AddPrim(PrimitiveType.Cube, "HandleBot", new Vector3(0.26f, 0.78f, 0.39f), new Vector3(0.05f, 0.32f, 0.05f), chrome);
-                    AddPrim(PrimitiveType.Cube, "StickyNote", new Vector3(-0.16f, 1.24f, 0.368f), new Vector3(0.14f, 0.14f, 0.01f), noteYellow);
+                        AddPrim(PrimitiveType.Cube, "FridgeBody", new Vector3(0f, 0.74f, 0f), new Vector3(0.76f, 1.48f, 0.72f), cream, keepCollider: true);
+                        AddPrim(PrimitiveType.Cube, "FreezerSeam", new Vector3(0f, 1.04f, 0.365f), new Vector3(0.74f, 0.025f, 0.02f), seam);
+                        AddPrim(PrimitiveType.Cube, "HandleTop", new Vector3(0.26f, 1.24f, 0.39f), new Vector3(0.05f, 0.22f, 0.05f), chrome);
+                        AddPrim(PrimitiveType.Cube, "HandleBot", new Vector3(0.26f, 0.78f, 0.39f), new Vector3(0.05f, 0.32f, 0.05f), chrome);
+                        AddPrim(PrimitiveType.Cube, "StickyNote", new Vector3(-0.16f, 1.24f, 0.368f), new Vector3(0.14f, 0.14f, 0.01f), noteYellow);
+                    }
                     break;
                 }
 
                 case BasementItemKind.Bed:
                 {
-                    Material wood = LoFiMaterialPalette.GetLit("BedFrameWood", new Color(0.36f, 0.24f, 0.16f), 0.30f);
-                    Material mattress = LoFiMaterialPalette.GetLit("BedMattress", new Color(0.88f, 0.85f, 0.78f), 0.18f);
-                    Material blanket = LoFiMaterialPalette.GetLit("BedBlanket", new Color(0.64f, 0.30f, 0.28f), 0.22f);
-                    Material pillow = LoFiMaterialPalette.GetLit("BedPillow", new Color(0.95f, 0.92f, 0.86f), 0.20f);
+                    if (!loadedBlenderModel)
+                    {
+                        Material wood = LoFiMaterialPalette.GetLit("BedFrameWood", new Color(0.36f, 0.24f, 0.16f), 0.30f);
+                        Material mattress = LoFiMaterialPalette.GetLit("BedMattress", new Color(0.88f, 0.85f, 0.78f), 0.18f);
+                        Material blanket = LoFiMaterialPalette.GetLit("BedBlanket", new Color(0.64f, 0.30f, 0.28f), 0.22f);
+                        Material pillow = LoFiMaterialPalette.GetLit("BedPillow", new Color(0.95f, 0.92f, 0.86f), 0.20f);
 
-                    // Cama 2x1: cabeceira à esquerda, colchão creme, manta aconchegante e travesseiro!
-                    AddPrim(PrimitiveType.Cube, "BedBase", new Vector3(0f, 0.22f, 0f), new Vector3(1.86f, 0.24f, 0.88f), wood, keepCollider: true);
-                    AddPrim(PrimitiveType.Cube, "BedHeadboard", new Vector3(-0.88f, 0.56f, 0f), new Vector3(0.10f, 0.86f, 0.90f), wood, keepCollider: true);
-                    AddPrim(PrimitiveType.Cube, "BedMattress", new Vector3(0.04f, 0.42f, 0f), new Vector3(1.74f, 0.18f, 0.82f), mattress);
-                    AddPrim(PrimitiveType.Cube, "BedBlanket", new Vector3(0.34f, 0.45f, 0f), new Vector3(1.16f, 0.16f, 0.85f), blanket);
-                    AddPrim(PrimitiveType.Cube, "BedPillow", new Vector3(-0.62f, 0.56f, 0f), new Vector3(0.36f, 0.12f, 0.58f), pillow);
+                        // Cama 2x1: cabeceira à esquerda, colchão creme, manta aconchegante e travesseiro!
+                        AddPrim(PrimitiveType.Cube, "BedBase", new Vector3(0f, 0.22f, 0f), new Vector3(1.86f, 0.24f, 0.88f), wood, keepCollider: true);
+                        AddPrim(PrimitiveType.Cube, "BedHeadboard", new Vector3(-0.88f, 0.56f, 0f), new Vector3(0.10f, 0.86f, 0.90f), wood, keepCollider: true);
+                        AddPrim(PrimitiveType.Cube, "BedMattress", new Vector3(0.04f, 0.42f, 0f), new Vector3(1.74f, 0.18f, 0.82f), mattress);
+                        AddPrim(PrimitiveType.Cube, "BedBlanket", new Vector3(0.34f, 0.45f, 0f), new Vector3(1.16f, 0.16f, 0.85f), blanket);
+                        AddPrim(PrimitiveType.Cube, "BedPillow", new Vector3(-0.62f, 0.56f, 0f), new Vector3(0.36f, 0.12f, 0.58f), pillow);
+                    }
                     break;
                 }
 
                 case BasementItemKind.Sofa:
                 {
-                    Material fabric = LoFiMaterialPalette.GetLit("SofaFabric", new Color(0.30f, 0.36f, 0.44f), 0.20f);
-                    Material cushion = LoFiMaterialPalette.GetLit("SofaCushion", new Color(0.36f, 0.43f, 0.52f), 0.22f);
-                    Material wood = LoFiMaterialPalette.GetLit("SofaWoodTrim", new Color(0.34f, 0.22f, 0.14f), 0.32f);
+                    if (!loadedBlenderModel)
+                    {
+                        Material fabric = LoFiMaterialPalette.GetLit("SofaFabric", new Color(0.30f, 0.36f, 0.44f), 0.20f);
+                        Material cushion = LoFiMaterialPalette.GetLit("SofaCushion", new Color(0.36f, 0.43f, 0.52f), 0.22f);
+                        Material wood = LoFiMaterialPalette.GetLit("SofaWoodTrim", new Color(0.34f, 0.22f, 0.14f), 0.32f);
 
-                    // Sofá 2x1: base, encosto atrás (-Z), 2 almofadas de assento e 2 braços laterais!
-                    AddPrim(PrimitiveType.Cube, "SofaBase", new Vector3(0f, 0.20f, 0f), new Vector3(1.78f, 0.26f, 0.78f), wood, keepCollider: true);
-                    AddPrim(PrimitiveType.Cube, "SofaBackrest", new Vector3(0f, 0.62f, -0.30f), new Vector3(1.76f, 0.66f, 0.20f), fabric, keepCollider: true);
-                    AddPrim(PrimitiveType.Cube, "CushionL", new Vector3(-0.41f, 0.39f, 0.06f), new Vector3(0.76f, 0.16f, 0.62f), cushion);
-                    AddPrim(PrimitiveType.Cube, "CushionR", new Vector3(0.41f, 0.39f, 0.06f), new Vector3(0.76f, 0.16f, 0.62f), cushion);
-                    AddPrim(PrimitiveType.Cube, "ArmL", new Vector3(-0.84f, 0.46f, 0f), new Vector3(0.14f, 0.40f, 0.78f), fabric);
-                    AddPrim(PrimitiveType.Cube, "ArmR", new Vector3(0.84f, 0.46f, 0f), new Vector3(0.14f, 0.40f, 0.78f), fabric);
+                        // Sofá 2x1: base, encosto atrás (-Z), 2 almofadas de assento e 2 braços laterais!
+                        AddPrim(PrimitiveType.Cube, "SofaBase", new Vector3(0f, 0.20f, 0f), new Vector3(1.78f, 0.26f, 0.78f), wood, keepCollider: true);
+                        AddPrim(PrimitiveType.Cube, "SofaBackrest", new Vector3(0f, 0.62f, -0.30f), new Vector3(1.76f, 0.66f, 0.20f), fabric, keepCollider: true);
+                        AddPrim(PrimitiveType.Cube, "CushionL", new Vector3(-0.41f, 0.39f, 0.06f), new Vector3(0.76f, 0.16f, 0.62f), cushion);
+                        AddPrim(PrimitiveType.Cube, "CushionR", new Vector3(0.41f, 0.39f, 0.06f), new Vector3(0.76f, 0.16f, 0.62f), cushion);
+                        AddPrim(PrimitiveType.Cube, "ArmL", new Vector3(-0.84f, 0.46f, 0f), new Vector3(0.14f, 0.40f, 0.78f), fabric);
+                        AddPrim(PrimitiveType.Cube, "ArmR", new Vector3(0.84f, 0.46f, 0f), new Vector3(0.14f, 0.40f, 0.78f), fabric);
+                    }
                     break;
                 }
 
                 case BasementItemKind.TvStand:
                 {
-                    Material cabinet = LoFiMaterialPalette.GetLit("TvCabinetWood", new Color(0.32f, 0.23f, 0.16f), 0.30f);
-                    Material tvCasing = LoFiMaterialPalette.GetLit("TvCasing", new Color(0.14f, 0.15f, 0.18f), 0.48f);
                     Material tvScreenOff = LoFiMaterialPalette.CreateUniqueLit("TvScreen_" + instanceId, new Color(0.10f, 0.12f, 0.18f), 0.85f);
+                    Renderer foundScreen = null;
 
-                    AddPrim(PrimitiveType.Cube, "TvCabinet", new Vector3(0f, 0.26f, 0f), new Vector3(0.84f, 0.52f, 0.52f), cabinet, keepCollider: true);
-                    AddPrim(PrimitiveType.Cube, "TvBody", new Vector3(0f, 0.80f, -0.02f), new Vector3(0.76f, 0.52f, 0.34f), tvCasing, keepCollider: true);
-                    GameObject screen = AddPrim(PrimitiveType.Cube, "TvScreenFace", new Vector3(0f, 0.80f, 0.16f), new Vector3(0.64f, 0.40f, 0.02f), tvScreenOff);
+                    if (!loadedBlenderModel)
+                    {
+                        Material cabinet = LoFiMaterialPalette.GetLit("TvCabinetWood", new Color(0.32f, 0.23f, 0.16f), 0.30f);
+                        Material tvCasing = LoFiMaterialPalette.GetLit("TvCasing", new Color(0.14f, 0.15f, 0.18f), 0.48f);
+
+                        AddPrim(PrimitiveType.Cube, "TvCabinet", new Vector3(0f, 0.26f, 0f), new Vector3(0.84f, 0.52f, 0.52f), cabinet, keepCollider: true);
+                        AddPrim(PrimitiveType.Cube, "TvBody", new Vector3(0f, 0.80f, -0.02f), new Vector3(0.76f, 0.52f, 0.34f), tvCasing, keepCollider: true);
+                        GameObject screen = AddPrim(PrimitiveType.Cube, "TvScreenFace", new Vector3(0f, 0.80f, 0.16f), new Vector3(0.64f, 0.40f, 0.02f), tvScreenOff);
+                        foundScreen = screen.GetComponent<Renderer>();
+                    }
+                    else if (!isGhostPreview)
+                    {
+                        // Localiza o filho TvScreenFace dentro do TvRetro_LoFi.fbx para acender a tela ao assistir TV!
+                        Renderer[] allR = parent.GetComponentsInChildren<Renderer>(true);
+                        for (int r = 0; r < allR.Length; r++)
+                        {
+                            if (allR[r].name.IndexOf("TvScreenFace", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                            {
+                                allR[r].sharedMaterial = tvScreenOff;
+                                foundScreen = allR[r];
+                                break;
+                            }
+                        }
+                    }
 
                     if (!isGhostPreview)
                     {
-                        result.TvScreenRenderer = screen.GetComponent<Renderer>();
+                        result.TvScreenRenderer = foundScreen;
                         var glowGo = new GameObject("TvScreenGlow");
                         glowGo.transform.SetParent(parent, false);
                         glowGo.transform.localPosition = new Vector3(0f, 0.82f, 0.32f);
@@ -424,6 +459,12 @@ namespace JogoIncremental
                 BasementItemKind.EdiblesKitchen => "Art/Models/CozinhaComestiveis_LoFi",
                 BasementItemKind.CuringRack => "Art/Models/VaralCura_LoFi",
                 BasementItemKind.TerpeneInfuser => "Art/Models/InfusorTerpenos_LoFi",
+                BasementItemKind.Bed => "Art/Models/Cama_LoFi",
+                BasementItemKind.Fridge => "Art/Models/Geladeira_LoFi",
+                BasementItemKind.Sofa => "Art/Models/Sofa_LoFi",
+                BasementItemKind.TvStand => "Art/Models/TvRetro_LoFi",
+                BasementItemKind.CarbonFilter => "Art/Models/FiltroCarvao_LoFi",
+                BasementItemKind.LoFiRadio => "Art/Models/RadioLoFi_LoFi",
                 _ => null,
             };
 
