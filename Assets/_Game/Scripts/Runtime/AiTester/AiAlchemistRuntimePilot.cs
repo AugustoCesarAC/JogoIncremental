@@ -816,6 +816,25 @@ namespace JogoIncremental
             PlaceTourItemWithFallback(BasementItemKind.CuringRack, new GridCoord(4, 5), 2);
             PlaceTourItemWithFallback(BasementItemKind.TerpeneInfuser, new GridCoord(5, 0), 0);
             PlaceTourItemWithFallback(BasementItemKind.LoFiRadio, new GridCoord(7, 1), 3);
+            PlaceTourItemWithFallback(BasementItemKind.StorageShelf, new GridCoord(7, 3), 3);
+
+            int generalShelfId = 0;
+            for (int i = _room.World.PlacedItems.Count - 1; i >= 0; i--)
+            {
+                if (string.Equals(_room.World.PlacedItems[i].ItemId, "storage_shelf", StringComparison.Ordinal))
+                {
+                    generalShelfId = _room.World.PlacedItems[i].InstanceId;
+                    break;
+                }
+            }
+            if (generalShelfId > 0)
+            {
+                // PrimaryInputs -> IntermediateStock -> ReadyToSell -> General (badge 3D lilás-violeta + overflow)
+                for (int c = 0; c < 3; c++)
+                    _room.InteractWithStationInstance(generalShelfId);
+            }
+            _room.TryBuyPrimaryInput(PrimaryInputKind.EmptyZipPouch, out _);
+
             _room.TryHireOperator();
 
             // 2a. Captura o Vaso Oco 3D Vazio + Saquinho de Terra (PotPlant)
@@ -835,7 +854,7 @@ namespace JogoIncremental
             // Adiciona 3 brotos curados soltos para fotografar Infusor de Terpenos + Mesa de Embalagem + 3 pacotes prontos
             for (int b = 0; b < 3; b++)
             {
-                _room.World.Batches.Add(new ProductBatch
+                StorageShelfAndInventoryRules.TryStoreBatchWithOverflow(_room.World.Storage, _room.World.Batches, new ProductBatch
                 {
                     BatchId = 80 + b,
                     AllowedCeiling = CraftGrade.A,
@@ -845,7 +864,7 @@ namespace JogoIncremental
                 });
             }
 
-            _room.World.Batches.Add(new ProductBatch
+            StorageShelfAndInventoryRules.TryStoreBatchWithOverflow(_room.World.Storage, _room.World.Batches, new ProductBatch
             {
                 BatchId = 90,
                 AllowedCeiling = CraftGrade.SPlus,
@@ -853,7 +872,7 @@ namespace JogoIncremental
                 QualityScore = 100f,
                 Stage = BatchStage.Packaged,
             });
-            _room.World.Batches.Add(new ProductBatch
+            StorageShelfAndInventoryRules.TryStoreBatchWithOverflow(_room.World.Storage, _room.World.Batches, new ProductBatch
             {
                 BatchId = 91,
                 AllowedCeiling = CraftGrade.SPlus,
@@ -861,7 +880,7 @@ namespace JogoIncremental
                 QualityScore = 95f,
                 Stage = BatchStage.Packaged,
             });
-            _room.World.Batches.Add(new ProductBatch
+            StorageShelfAndInventoryRules.TryStoreBatchWithOverflow(_room.World.Storage, _room.World.Batches, new ProductBatch
             {
                 BatchId = 92,
                 AllowedCeiling = CraftGrade.SPlus,
@@ -870,7 +889,9 @@ namespace JogoIncremental
                 Stage = BatchStage.Packaged,
             });
 
-            yield return new WaitForSecondsRealtime(0.5f);
+            // Garante toast de ciclo da estante expirado e câmera assentada para o tour principal do porão
+            hud.SetPhoneOpen(true);
+            yield return new WaitForSecondsRealtime(2.2f);
             yield return CaptureTourScreenshotCoroutine("01_porao_isometrico_cutaway.png");
 
             // 2. Modal 3D do Vaso (Rega com avatar agachado ao fundo)
@@ -947,6 +968,34 @@ namespace JogoIncremental
             if (_room.ModalStage != null && _room.ModalStage.IsOpen)
                 _room.ModalStage.CloseModal();
             _room.SetAlleyScreen(false);
+
+            // 3d. Loja de Móveis & Ferragens (LojaMoveis_Diorama.fbx + gaveta The Sims)
+            hud.SetPhoneOpen(false);
+            _room.SetHardwareShopScreen(true);
+            yield return new WaitForSecondsRealtime(0.95f);
+            yield return CaptureTourScreenshotCoroutine("03d_loja_moveis.png");
+            _room.SetHardwareShopScreen(false);
+
+            // 3e. Ponto Underground (PontoUnderground_Diorama.fbx + contato ativo Kael)
+            _room.SetUndergroundShopScreen(true);
+            yield return new WaitForSecondsRealtime(0.95f);
+            yield return CaptureTourScreenshotCoroutine("03e_ponto_underground.png");
+            _room.SetUndergroundShopScreen(false);
+
+            // 3f. Modo Construção com Inventário estilo The Sims + aba Guardar
+            _room.TryBuyFurnitureToInventory(BasementItemKind.ClayPot, out _);
+            _room.TryBuyFurnitureToInventory(BasementItemKind.CuringRack, out _);
+            _room.SetBuildMode(true, BasementItemKind.ClayPot, BuildToolMode.Buy);
+            yield return new WaitForSecondsRealtime(0.95f);
+            yield return CaptureTourScreenshotCoroutine("03f_modo_construcao_inventario.png");
+            _room.SetBuildMode(false);
+
+            // 4b. Celular Schedule I (ALQ-OS) na aba Mensagens/Pedidos antes do Prestígio
+            hud.SetPhoneOpen(true);
+            hud.OpenPhoneApp("orders");
+            yield return new WaitForSecondsRealtime(0.55f);
+            yield return CaptureTourScreenshotCoroutine("04b_celular_schedule1_pedidos.png");
+            hud.SetPhoneOpen(false);
 
             // 4. Grimório de Prestígio & Talentos após Queimar o Chip
             _room.TryExecutePrestige(out _);

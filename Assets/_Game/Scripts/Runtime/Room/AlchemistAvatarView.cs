@@ -364,10 +364,10 @@ namespace JogoIncremental
 
                 case AvatarWorkPose.SleepingBed:
                 {
-                    // Deitado cochilando na cama com respiração suave!
-                    float breath = Mathf.Sin(_animPhase * 0.45f) * 0.025f;
-                    _visualRoot.localPosition = Vector3.Lerp(_visualRoot.localPosition, new Vector3(0f, 0.46f + breath, 0.45f), lerpT);
-                    _visualRoot.localRotation = Quaternion.Slerp(_visualRoot.localRotation, Quaternion.Euler(0f, 0f, 90f), lerpT);
+                    // Deitado de costas sobre o colchão com a cabeça apoiada no travesseiro (-X)!
+                    float breath = Mathf.Sin(_animPhase * 0.45f) * 0.020f;
+                    _visualRoot.localPosition = Vector3.Lerp(_visualRoot.localPosition, new Vector3(0.42f, 0.62f + breath, 0.92f), lerpT);
+                    _visualRoot.localRotation = Quaternion.Slerp(_visualRoot.localRotation, Quaternion.Euler(-84f, 114f, 0f), lerpT);
                     _torso.localRotation = Quaternion.Slerp(_torso.localRotation, Quaternion.identity, lerpT);
                     _head.localPosition = Vector3.Lerp(_head.localPosition, new Vector3(0f, 1.14f, 0f), lerpT);
                     _leftHand.localPosition = Vector3.Lerp(_leftHand.localPosition, new Vector3(-0.20f, 0.64f, 0.12f), lerpT);
@@ -503,9 +503,10 @@ namespace JogoIncremental
 
                 case AvatarWorkPose.SleepingBed:
                 {
-                    float breath = Mathf.Sin(_animPhase * 0.45f) * 0.02f;
-                    _visualRoot.localPosition = Vector3.Lerp(_visualRoot.localPosition, new Vector3(0f, 0.44f + breath, 0.40f), lerpT);
-                    _visualRoot.localRotation = Quaternion.Slerp(_visualRoot.localRotation, Quaternion.Euler(0f, 0f, 90f), lerpT);
+                    // Deitado de costas no centro do colchão (Cama_LoFi.fbx topo ~0.53m) com cabeça no travesseiro (-X)!
+                    float breath = Mathf.Sin(_animPhase * 0.45f) * 0.016f;
+                    _visualRoot.localPosition = Vector3.Lerp(_visualRoot.localPosition, new Vector3(0.42f, 0.62f + breath, 0.92f), lerpT);
+                    _visualRoot.localRotation = Quaternion.Slerp(_visualRoot.localRotation, Quaternion.Euler(-84f, 114f, 0f), lerpT);
                     _torso.localRotation = Quaternion.Slerp(_torso.localRotation, Quaternion.identity, lerpT);
                     _head.localRotation = Quaternion.Slerp(_head.localRotation, Quaternion.identity, lerpT);
                     _leftHand.localRotation = Quaternion.Slerp(_leftHand.localRotation, Quaternion.Euler(-10f, 0f, 0f), lerpT);

@@ -94,6 +94,38 @@ namespace JogoIncremental.Core
             };
         }
 
+        public static bool TryResolveInteractionCell(int roomWidth, int roomDepth, in PlacedFurnitureItem item, out GridCoord cell)
+        {
+            GridCoord primary = ComputeInteractionCell(in item);
+            if (IsInsideRoom(roomWidth, roomDepth, primary, 1, 1))
+            {
+                cell = primary;
+                return true;
+            }
+
+            if (string.Equals(item.ItemId, "bed", StringComparison.Ordinal))
+            {
+                ComputeRotatedFootprint(item.BaseWidth, item.BaseDepth, item.QuarterTurnsClockwise, out int w, out int d);
+                int rot = NormalizeQuarterTurns(item.QuarterTurnsClockwise);
+                GridCoord opposite = rot switch
+                {
+                    0 => new GridCoord(item.Origin.X + w / 2, item.Origin.Z - 1),
+                    1 => new GridCoord(item.Origin.X - 1, item.Origin.Z + d / 2),
+                    2 => new GridCoord(item.Origin.X + w / 2, item.Origin.Z + d),
+                    _ => new GridCoord(item.Origin.X + w, item.Origin.Z + d / 2),
+                };
+
+                if (IsInsideRoom(roomWidth, roomDepth, opposite, 1, 1))
+                {
+                    cell = opposite;
+                    return true;
+                }
+            }
+
+            cell = primary;
+            return false;
+        }
+
         public static bool IsInsideRoom(int roomWidth, int roomDepth, GridCoord origin, int widthX, int depthZ)
         {
             if (roomWidth <= 0 || roomDepth <= 0 || widthX <= 0 || depthZ <= 0)
@@ -142,14 +174,12 @@ namespace JogoIncremental.Core
                 return false;
             }
 
-            if (candidate.RequiresFrontInteractionCell)
+            GridCoord candFront = default;
+            if (candidate.RequiresFrontInteractionCell
+                && !TryResolveInteractionCell(roomWidth, roomDepth, in candidate, out candFront))
             {
-                GridCoord front = ComputeInteractionCell(in candidate);
-                if (!IsInsideRoom(roomWidth, roomDepth, front, 1, 1))
-                {
-                    refusalReasonKey = "grid.refusal.front_blocked_wall";
-                    return false;
-                }
+                refusalReasonKey = "grid.refusal.front_blocked_wall";
+                return false;
             }
 
             if (existingItems != null)
@@ -174,24 +204,21 @@ namespace JogoIncremental.Core
                         return false;
                     }
 
-                    if (candidate.Layer == GridLayer.Floor && other.RequiresFrontInteractionCell)
+                    if (candidate.Layer == GridLayer.Floor
+                        && other.RequiresFrontInteractionCell
+                        && TryResolveInteractionCell(roomWidth, roomDepth, in other, out GridCoord otherFront)
+                        && FootprintsOverlap(candidate.Origin, candW, candD, otherFront, 1, 1))
                     {
-                        GridCoord otherFront = ComputeInteractionCell(in other);
-                        if (FootprintsOverlap(candidate.Origin, candW, candD, otherFront, 1, 1))
-                        {
-                            refusalReasonKey = "grid.refusal.blocks_station_access";
-                            return false;
-                        }
+                        refusalReasonKey = "grid.refusal.blocks_station_access";
+                        return false;
                     }
 
-                    if (other.Layer == GridLayer.Floor && candidate.RequiresFrontInteractionCell)
+                    if (other.Layer == GridLayer.Floor
+                        && candidate.RequiresFrontInteractionCell
+                        && FootprintsOverlap(other.Origin, otherW, otherD, candFront, 1, 1))
                     {
-                        GridCoord candFront = ComputeInteractionCell(in candidate);
-                        if (FootprintsOverlap(other.Origin, otherW, otherD, candFront, 1, 1))
-                        {
-                            refusalReasonKey = "grid.refusal.front_blocked_item";
-                            return false;
-                        }
+                        refusalReasonKey = "grid.refusal.front_blocked_item";
+                        return false;
                     }
                 }
             }

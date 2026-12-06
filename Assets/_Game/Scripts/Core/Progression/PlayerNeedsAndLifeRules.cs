@@ -337,10 +337,11 @@ namespace JogoIncremental.Core
 
             if (needs != null && needs.Energy01 < 0.55f && bedId > 0)
             {
+                RoomGridRules.TryResolveInteractionCell(roomWidth, roomDepth, in bedItem, out GridCoord bedCell);
                 return new IdleLifeDecision(
                     IdleLifeActionKind.NapOnBed,
                     bedId,
-                    RoomGridRules.ComputeInteractionCell(in bedItem),
+                    bedCell,
                     suggestedDurationSeconds: 5.5f);
             }
 

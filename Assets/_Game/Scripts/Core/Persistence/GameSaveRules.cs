@@ -40,6 +40,7 @@ namespace JogoIncremental.Core
         public int Stage;
         public int Strain;
         public int Kind;
+        public bool StoredInGeneralShelf;
     }
 
     [Serializable]
@@ -48,6 +49,13 @@ namespace JogoIncremental.Core
         public int InstanceId;
         public int Category;
         public int CapacityBonusSlots;
+    }
+
+    [Serializable]
+    public sealed class SavedOwnedFurnitureDto
+    {
+        public string ItemId = string.Empty;
+        public int Count;
     }
 
     [Serializable]
@@ -85,13 +93,22 @@ namespace JogoIncremental.Core
         public int FertilizerPacks = 1;
         public int KitchenBases = 1;
         public int EmptyZipPouches = 6;
+        public int GeneralSoilBags;
+        public int GeneralSeedsBrisaVerde;
+        public int GeneralSeedsNevoaRoxa;
+        public int GeneralSeedsAmbarLoFi;
+        public int GeneralFertilizerPacks;
+        public int GeneralKitchenBases;
+        public int GeneralEmptyZipPouches;
         public int SelectedPlantStrain;
 
+        public List<int> UnlockedStrains = new List<int>();
         public List<string> UnlockedTalents = new List<string>();
         public List<SavedFurnitureDto> PlacedItems = new List<SavedFurnitureDto>();
         public List<SavedPotDto> Pots = new List<SavedPotDto>();
         public List<SavedBatchDto> Batches = new List<SavedBatchDto>();
         public List<SavedShelfDto> Shelves = new List<SavedShelfDto>();
+        public List<SavedOwnedFurnitureDto> OwnedFurniture = new List<SavedOwnedFurnitureDto>();
     }
 
     /// <summary>
@@ -99,7 +116,7 @@ namespace JogoIncremental.Core
     /// </summary>
     public static class GameSaveRules
     {
-        public const int CurrentSchemaVersion = 1;
+        public const int CurrentSchemaVersion = 2;
 
         public static GameSaveSnapshot CaptureSnapshot(
             BasementWorldState world,
@@ -159,6 +176,13 @@ namespace JogoIncremental.Core
                 snap.FertilizerPacks = world.Storage.FertilizerPacks;
                 snap.KitchenBases = world.Storage.KitchenBases;
                 snap.EmptyZipPouches = world.Storage.EmptyZipPouches;
+                snap.GeneralSoilBags = world.Storage.GetGeneralPrimaryCount(PrimaryInputKind.SoilBag);
+                snap.GeneralSeedsBrisaVerde = world.Storage.GetGeneralPrimaryCount(PrimaryInputKind.SeedBrisaVerde);
+                snap.GeneralSeedsNevoaRoxa = world.Storage.GetGeneralPrimaryCount(PrimaryInputKind.SeedNevoaRoxa);
+                snap.GeneralSeedsAmbarLoFi = world.Storage.GetGeneralPrimaryCount(PrimaryInputKind.SeedAmbarLoFi);
+                snap.GeneralFertilizerPacks = world.Storage.GetGeneralPrimaryCount(PrimaryInputKind.Fertilizer);
+                snap.GeneralKitchenBases = world.Storage.GetGeneralPrimaryCount(PrimaryInputKind.KitchenBase);
+                snap.GeneralEmptyZipPouches = world.Storage.GetGeneralPrimaryCount(PrimaryInputKind.EmptyZipPouch);
                 snap.SelectedPlantStrain = (int)world.Storage.SelectedPlantStrain;
 
                 for (int i = 0; i < world.Storage.Shelves.Count; i++)
@@ -171,7 +195,22 @@ namespace JogoIncremental.Core
                         CapacityBonusSlots = sh.CapacityBonusSlots,
                     });
                 }
+
+                foreach (KeyValuePair<string, int> kv in world.Storage.OwnedFurnitureByItemId)
+                {
+                    if (kv.Value > 0 && !string.IsNullOrEmpty(kv.Key))
+                    {
+                        snap.OwnedFurniture.Add(new SavedOwnedFurnitureDto
+                        {
+                            ItemId = kv.Key,
+                            Count = kv.Value,
+                        });
+                    }
+                }
             }
+
+            foreach (CannabisStrainId s in world.UnlockedStrains)
+                snap.UnlockedStrains.Add((int)s);
 
             foreach (string t in world.UnlockedTalents)
                 snap.UnlockedTalents.Add(t);
@@ -221,6 +260,7 @@ namespace JogoIncremental.Core
                     Stage = (int)b.Stage,
                     Strain = (int)b.Strain,
                     Kind = (int)b.Kind,
+                    StoredInGeneralShelf = b.StoredInGeneralShelf,
                 });
             }
 
@@ -268,6 +308,13 @@ namespace JogoIncremental.Core
             target.Storage.FertilizerPacks = Math.Max(0, snap.FertilizerPacks);
             target.Storage.KitchenBases = Math.Max(0, snap.KitchenBases);
             target.Storage.EmptyZipPouches = Math.Max(0, snap.EmptyZipPouches);
+            target.Storage.GeneralSoilBags = Math.Clamp(snap.GeneralSoilBags, 0, target.Storage.SoilBags);
+            target.Storage.GeneralSeedsBrisaVerde = Math.Clamp(snap.GeneralSeedsBrisaVerde, 0, target.Storage.SeedsBrisaVerde);
+            target.Storage.GeneralSeedsNevoaRoxa = Math.Clamp(snap.GeneralSeedsNevoaRoxa, 0, target.Storage.SeedsNevoaRoxa);
+            target.Storage.GeneralSeedsAmbarLoFi = Math.Clamp(snap.GeneralSeedsAmbarLoFi, 0, target.Storage.SeedsAmbarLoFi);
+            target.Storage.GeneralFertilizerPacks = Math.Clamp(snap.GeneralFertilizerPacks, 0, target.Storage.FertilizerPacks);
+            target.Storage.GeneralKitchenBases = Math.Clamp(snap.GeneralKitchenBases, 0, target.Storage.KitchenBases);
+            target.Storage.GeneralEmptyZipPouches = Math.Clamp(snap.GeneralEmptyZipPouches, 0, target.Storage.EmptyZipPouches);
             target.Storage.SelectedPlantStrain = (CannabisStrainId)Math.Clamp(snap.SelectedPlantStrain, 0, 2);
             target.Storage.Shelves.Clear();
             if (snap.Shelves != null)
@@ -278,11 +325,31 @@ namespace JogoIncremental.Core
                     target.Storage.Shelves.Add(new StorageShelfAssignment
                     {
                         InstanceId = s.InstanceId,
-                        Category = (StorageCategory)Math.Clamp(s.Category, 0, 2),
+                        Category = (StorageCategory)Math.Clamp(s.Category, 0, 3),
                         CapacityBonusSlots = s.CapacityBonusSlots > 0 ? s.CapacityBonusSlots : StorageShelfAndInventoryRules.SlotsPerStorageShelf,
                     });
                 }
             }
+
+            target.Storage.OwnedFurnitureByItemId.Clear();
+            if (snap.OwnedFurniture != null)
+            {
+                for (int i = 0; i < snap.OwnedFurniture.Count; i++)
+                {
+                    SavedOwnedFurnitureDto ow = snap.OwnedFurniture[i];
+                    if (!string.IsNullOrEmpty(ow.ItemId) && ow.Count > 0)
+                        target.Storage.OwnedFurnitureByItemId[ow.ItemId] = ow.Count;
+                }
+            }
+
+            target.UnlockedStrains.Clear();
+            if (snap.UnlockedStrains != null && snap.UnlockedStrains.Count > 0)
+            {
+                for (int i = 0; i < snap.UnlockedStrains.Count; i++)
+                    target.UnlockedStrains.Add((CannabisStrainId)Math.Clamp(snap.UnlockedStrains[i], 0, 2));
+            }
+            if (target.UnlockedStrains.Count == 0)
+                target.UnlockedStrains.Add(CannabisStrainId.BrisaVerde);
 
             target.UnlockedTalents.Clear();
             if (snap.UnlockedTalents != null)
@@ -349,6 +416,7 @@ namespace JogoIncremental.Core
                         Stage = (BatchStage)Math.Clamp(b.Stage, 0, 3),
                         Strain = (CannabisStrainId)Math.Clamp(b.Strain, 0, 2),
                         Kind = (ProductKind)Math.Clamp(b.Kind, 0, 1),
+                        StoredInGeneralShelf = b.StoredInGeneralShelf,
                     });
                 }
             }

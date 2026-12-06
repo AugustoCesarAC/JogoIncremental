@@ -114,6 +114,10 @@ namespace JogoIncremental.Tests
                 StorageShelfAndInventoryRules.GetCategoryCapacity(storage, StorageCategory.IntermediateStock));
             Assert.AreEqual(StorageShelfAndInventoryRules.BaseReadySlots,
                 StorageShelfAndInventoryRules.GetCategoryCapacity(storage, StorageCategory.ReadyToSell));
+            Assert.AreEqual(0,
+                StorageShelfAndInventoryRules.GetCategoryCapacity(storage, StorageCategory.General));
+            Assert.AreEqual("storage.cat.general",
+                StorageShelfAndInventoryRules.GetCategoryNameKey(StorageCategory.General));
 
             // 1º ciclo em estante nova registra em IntermediateStock (+12)
             StorageCategory cat1 = StorageShelfAndInventoryRules.CycleShelfCategory(storage, instanceId: 101);
@@ -131,9 +135,20 @@ namespace JogoIncremental.Tests
                 StorageShelfAndInventoryRules.BaseReadySlots + StorageShelfAndInventoryRules.SlotsPerStorageShelf,
                 StorageShelfAndInventoryRules.GetCategoryCapacity(storage, StorageCategory.ReadyToSell));
 
-            // 3º ciclo -> PrimaryInputs (+12)
+            // 3º ciclo -> General (+12)
             StorageCategory cat3 = StorageShelfAndInventoryRules.CycleShelfCategory(storage, instanceId: 101);
-            Assert.AreEqual(StorageCategory.PrimaryInputs, cat3);
+            Assert.AreEqual(StorageCategory.General, cat3);
+            Assert.AreEqual(StorageShelfAndInventoryRules.BaseReadySlots,
+                StorageShelfAndInventoryRules.GetCategoryCapacity(storage, StorageCategory.ReadyToSell));
+            Assert.AreEqual(
+                StorageShelfAndInventoryRules.SlotsPerStorageShelf,
+                StorageShelfAndInventoryRules.GetCategoryCapacity(storage, StorageCategory.General));
+
+            // 4º ciclo -> PrimaryInputs (+12)
+            StorageCategory cat4 = StorageShelfAndInventoryRules.CycleShelfCategory(storage, instanceId: 101);
+            Assert.AreEqual(StorageCategory.PrimaryInputs, cat4);
+            Assert.AreEqual(0,
+                StorageShelfAndInventoryRules.GetCategoryCapacity(storage, StorageCategory.General));
             Assert.AreEqual(
                 StorageShelfAndInventoryRules.BasePrimarySlots + StorageShelfAndInventoryRules.SlotsPerStorageShelf,
                 StorageShelfAndInventoryRules.GetCategoryCapacity(storage, StorageCategory.PrimaryInputs));
@@ -606,6 +621,351 @@ namespace JogoIncremental.Tests
             Assert.IsFalse(GameSaveRules.ApplySnapshotToWorld(null, restored));
             snap.SchemaVersion = GameSaveRules.CurrentSchemaVersion + 1;
             Assert.IsFalse(GameSaveRules.ApplySnapshotToWorld(snap, restored));
+        }
+
+        [Test]
+        public void StorageShelf_GeneralOverflow_RoutesPrimaryAndAllBatchStages_AndHarvestsAcrossDedicatedAndGeneral()
+        {
+            var storage = new StorageInventoryState(); // Total inicial = 17/20 PrimaryInputs
+            var batches = new List<ProductBatch>();
+
+            // Adiciona 1 estante Geral (+12 slots compartilhados)
+            StorageShelfAndInventoryRules.RegisterOrAssignShelf(storage, 501, StorageCategory.General);
+            Assert.AreEqual(12, StorageShelfAndInventoryRules.GetCategoryCapacity(storage, StorageCategory.General));
+
+            // Comprar 1 pack de ZipPouch (6 unidades) com 3 livres em PrimaryInputs -> 3 vão para dedicado, 3 vão para Estante Geral!
+            int money = 500;
+            Assert.IsTrue(StorageShelfAndInventoryRules.TryBuyPrimaryInputPack(
+                storage, PrimaryInputKind.EmptyZipPouch, ref money, out string err, batches));
+            Assert.AreEqual(string.Empty, err);
+            Assert.AreEqual(12, storage.EmptyZipPouches); // 6 iniciais + 6 comprados
+            Assert.AreEqual(3, storage.GetGeneralPrimaryCount(PrimaryInputKind.EmptyZipPouch));
+            Assert.AreEqual(20, StorageShelfAndInventoryRules.GetCategoryUsedCount(storage, batches, StorageCategory.PrimaryInputs));
+            Assert.AreEqual(3, StorageShelfAndInventoryRules.GetCategoryUsedCount(storage, batches, StorageCategory.General));
+
+            // Lota IntermediateStock dedicado (9/9) menos 1 slot (8/9) e colhe 3 brotos -> 1 vai para dedicado, 2 para General!
+            for (int i = 1; i <= 8; i++)
+            {
+                Assert.IsTrue(StorageShelfAndInventoryRules.TryStoreBatchWithOverflow(storage, batches, new ProductBatch
+                {
+                    BatchId = i,
+                    Stage = BatchStage.RawHarvest,
+                    Grade = CraftGrade.B,
+                }));
+            }
+            Assert.AreEqual(8, StorageShelfAndInventoryRules.GetCategoryUsedCount(storage, batches, StorageCategory.IntermediateStock));
+            Assert.IsTrue(StorageShelfAndInventoryRules.HasRoomInCategory(storage, batches, StorageCategory.IntermediateStock, 3));
+
+            var harvested = new List<ProductBatch>();
+            var pot = new PotStationState { InstanceId = 77 };
+            pot.ApplyPlanting(1f);
+            pot.ApplyWatering(1f);
+            pot.TickGrowth(6f, hasOverheadUvLamp: true);
+            pot.ApplyWatering(1f);
+            pot.TickGrowth(6f, hasOverheadUvLamp: true);
+
+            int nextBatchId = 100;
+            int budCount = BasementSliceRules.HarvestPotToBuds(pot, ref nextBatchId, 1f, false, harvested);
+            Assert.AreEqual(3, budCount);
+            for (int i = 0; i < harvested.Count; i++)
+            {
+                ProductBatch b = harvested[i];
+                Assert.IsTrue(StorageShelfAndInventoryRules.AssignBatchSlotWithOverflow(storage, batches, ref b));
+                batches.Add(b);
+            }
+            Assert.AreEqual(9, StorageShelfAndInventoryRules.GetCategoryUsedCount(storage, batches, StorageCategory.IntermediateStock));
+            Assert.AreEqual(5, StorageShelfAndInventoryRules.GetCategoryUsedCount(storage, batches, StorageCategory.General)); // 3 primary + 2 raw buds
+
+            // Lota ReadyToSell dedicado (8/8) e empurra 1 pacote pronto para a Estante Geral
+            for (int i = 200; i < 208; i++)
+            {
+                Assert.IsTrue(StorageShelfAndInventoryRules.TryStoreBatchWithOverflow(storage, batches, new ProductBatch
+                {
+                    BatchId = i,
+                    Stage = BatchStage.Packaged,
+                    Grade = CraftGrade.A,
+                }));
+            }
+            Assert.IsTrue(StorageShelfAndInventoryRules.TryStoreBatchWithOverflow(storage, batches, new ProductBatch
+            {
+                BatchId = 208,
+                Stage = BatchStage.Packaged,
+                Grade = CraftGrade.S,
+            }));
+            Assert.AreEqual(8, StorageShelfAndInventoryRules.GetCategoryUsedCount(storage, batches, StorageCategory.ReadyToSell));
+            Assert.AreEqual(6, StorageShelfAndInventoryRules.GetCategoryUsedCount(storage, batches, StorageCategory.General));
+            Assert.IsTrue(batches[batches.Count - 1].StoredInGeneralShelf);
+        }
+
+        [Test]
+        public void StorageShelf_GeneralPriority_ConsumesGeneralInputsAndBatchesBeforeDedicated()
+        {
+            var storage = new StorageInventoryState
+            {
+                SoilBags = 5,
+                GeneralSoilBags = 2,
+                SeedsBrisaVerde = 4,
+                GeneralSeedsBrisaVerde = 1,
+                KitchenBases = 3,
+                GeneralKitchenBases = 1,
+                EmptyZipPouches = 5,
+                GeneralEmptyZipPouches = 2,
+            };
+
+            // Consome da Estante Geral primeiro ao plantar
+            Assert.IsTrue(StorageShelfAndInventoryRules.TryConsumePlantingInputs(storage, CannabisStrainId.BrisaVerde, out _));
+            Assert.AreEqual(4, storage.SoilBags);
+            Assert.AreEqual(1, storage.GeneralSoilBags);
+            Assert.AreEqual(3, storage.SeedsBrisaVerde);
+            Assert.AreEqual(0, storage.GeneralSeedsBrisaVerde);
+
+            // Próximo plantio consome mais 1 terra da Geral (zera GeneralSoilBags) e 1 semente dedicada
+            Assert.IsTrue(StorageShelfAndInventoryRules.TryConsumePlantingInputs(storage, CannabisStrainId.BrisaVerde, out _));
+            Assert.AreEqual(3, storage.SoilBags);
+            Assert.AreEqual(0, storage.GeneralSoilBags);
+            Assert.AreEqual(2, storage.SeedsBrisaVerde);
+            Assert.AreEqual(0, storage.GeneralSeedsBrisaVerde);
+
+            // Base de cozinha e saquinhos também drenam da Geral primeiro
+            Assert.IsTrue(StorageShelfAndInventoryRules.TryConsumeKitchenBase(storage));
+            Assert.AreEqual(2, storage.KitchenBases);
+            Assert.AreEqual(0, storage.GeneralKitchenBases);
+
+            Assert.IsTrue(StorageShelfAndInventoryRules.TryConsumeEmptyZipPouch(storage));
+            Assert.AreEqual(4, storage.EmptyZipPouches);
+            Assert.AreEqual(1, storage.GeneralEmptyZipPouches);
+
+            // Lotes na Estante Geral têm prioridade estrita mesmo se o lote dedicado tiver QualityScore maior!
+            var batches = new List<ProductBatch>
+            {
+                new ProductBatch { BatchId = 1, Stage = BatchStage.Packaged, QualityScore = 99f, StoredInGeneralShelf = false },
+                new ProductBatch { BatchId = 2, Stage = BatchStage.Packaged, QualityScore = 62f, StoredInGeneralShelf = true },
+            };
+            int idx = StorageShelfAndInventoryRules.FindBatchIndexWithGeneralPriority(
+                batches,
+                b => b.Stage == BatchStage.Packaged,
+                b => b.QualityScore);
+            Assert.AreEqual(1, idx);
+            Assert.AreEqual(2, batches[idx].BatchId);
+        }
+
+        [Test]
+        public void StorageShelf_InPlaceStageTransition_SucceedsWhenReadyAndGeneralAreFull()
+        {
+            var storage = new StorageInventoryState();
+            StorageShelfAndInventoryRules.RegisterOrAssignShelf(storage, 601, StorageCategory.General);
+            var batches = new List<ProductBatch>();
+
+            // Lota ReadyToSell (8/8)
+            for (int i = 1; i <= StorageShelfAndInventoryRules.BaseReadySlots; i++)
+            {
+                batches.Add(new ProductBatch
+                {
+                    BatchId = i,
+                    Stage = BatchStage.Packaged,
+                    StoredInGeneralShelf = false,
+                });
+            }
+
+            // Lota todos os 12 slots da Estante Geral (11 lotes já embalados + 1 broto Cured de ID 99)
+            for (int i = 20; i < 31; i++)
+            {
+                batches.Add(new ProductBatch
+                {
+                    BatchId = i,
+                    Stage = BatchStage.Packaged,
+                    StoredInGeneralShelf = true,
+                });
+            }
+            var sourceBud = new ProductBatch
+            {
+                BatchId = 99,
+                QualityScore = 85f,
+                AllowedCeiling = CraftGrade.A,
+                Grade = CraftGrade.A,
+                Stage = BatchStage.Cured,
+                StoredInGeneralShelf = true,
+            };
+            batches.Add(sourceBud);
+
+            Assert.AreEqual(8, StorageShelfAndInventoryRules.GetCategoryUsedCount(storage, batches, StorageCategory.ReadyToSell));
+            Assert.AreEqual(12, StorageShelfAndInventoryRules.GetCategoryUsedCount(storage, batches, StorageCategory.General));
+
+            // Sem replacingBatchId, adicionar um novo lote seria recusado; porém a transição in-place de #99 NÃO pode travar!
+            Assert.IsFalse(StorageShelfAndInventoryRules.HasRoomInCategory(storage, batches, StorageCategory.ReadyToSell, 1));
+            Assert.IsTrue(StorageShelfAndInventoryRules.HasRoomForStageTransition(storage, batches, sourceBud, BatchStage.Packaged));
+
+            ProductBatch packed = BasementSliceRules.PackageBatch(sourceBud, 0.95f);
+            Assert.IsTrue(StorageShelfAndInventoryRules.AssignBatchSlotWithOverflow(
+                storage, batches, ref packed, replacingBatchId: sourceBud.BatchId));
+            Assert.IsTrue(packed.StoredInGeneralShelf);
+            batches[batches.Count - 1] = packed;
+            Assert.AreEqual(12, StorageShelfAndInventoryRules.GetCategoryUsedCount(storage, batches, StorageCategory.General));
+        }
+
+        [Test]
+        public void StorageShelf_HasRoomForEdiblesCraft_AccountsForFreedGeneralBudAndKitchenBaseSlots()
+        {
+            var storage = new StorageInventoryState
+            {
+                KitchenBases = 1,
+                GeneralKitchenBases = 1,
+            };
+            StorageShelfAndInventoryRules.RegisterOrAssignShelf(storage, 602, StorageCategory.General);
+            var batches = new List<ProductBatch>();
+
+            // Lota ReadyToSell (8/8)
+            for (int i = 1; i <= StorageShelfAndInventoryRules.BaseReadySlots; i++)
+                batches.Add(new ProductBatch { BatchId = i, Stage = BatchStage.Packaged, StoredInGeneralShelf = false });
+
+            // Lota os 11 slots restantes da Estante Geral (1 slot já ocupado por GeneralKitchenBases = 1 -> 12/12!)
+            for (int i = 20; i < 31; i++)
+                batches.Add(new ProductBatch { BatchId = i, Stage = BatchStage.Packaged, StoredInGeneralShelf = true });
+
+            Assert.AreEqual(8, StorageShelfAndInventoryRules.GetCategoryUsedCount(storage, batches, StorageCategory.ReadyToSell));
+            Assert.AreEqual(12, StorageShelfAndInventoryRules.GetCategoryUsedCount(storage, batches, StorageCategory.General));
+
+            // Caso 1: 2 brotos em IntermediateStock dedicado + 1 GeneralKitchenBases na Geral (12/12) -> consumir a base libera 1 slot na Geral!
+            var dedicatedBudA = new ProductBatch { BatchId = 201, Stage = BatchStage.Cured, StoredInGeneralShelf = false };
+            var dedicatedBudB = new ProductBatch { BatchId = 202, Stage = BatchStage.Cured, StoredInGeneralShelf = false };
+            batches.Add(dedicatedBudA);
+            batches.Add(dedicatedBudB);
+
+            Assert.IsTrue(StorageShelfAndInventoryRules.HasRoomForEdiblesCraft(storage, batches, in dedicatedBudA, in dedicatedBudB));
+
+            // Caso 2: KitchenBase dedicada (GeneralKitchenBases = 0), mas budA está na Geral (ocupando o 12º slot de 12/12) -> consumir budA libera 1 slot!
+            storage.GeneralKitchenBases = 0;
+            batches.RemoveAt(batches.Count - 1); // remove dedicatedBudB
+            batches.RemoveAt(batches.Count - 1); // remove dedicatedBudA
+            var generalBudA = new ProductBatch { BatchId = 31, Stage = BatchStage.Cured, StoredInGeneralShelf = true };
+            batches.Add(generalBudA); // agora 12 lotes na Geral (12/12!)
+            var dedicatedBudC = new ProductBatch { BatchId = 203, Stage = BatchStage.Cured, StoredInGeneralShelf = false };
+            batches.Add(dedicatedBudC);
+            Assert.AreEqual(12, StorageShelfAndInventoryRules.GetCategoryUsedCount(storage, batches, StorageCategory.General));
+            Assert.IsTrue(StorageShelfAndInventoryRules.HasRoomForEdiblesCraft(storage, batches, in generalBudA, in dedicatedBudC));
+
+            // Caso 3: Tudo lotado (Ready 8/8, Geral 12/12) sem nenhum slot liberado na Geral -> retorna false!
+            batches[batches.Count - 2] = new ProductBatch { BatchId = 31, Stage = BatchStage.Packaged, StoredInGeneralShelf = true };
+            var dedicatedBudD = new ProductBatch { BatchId = 204, Stage = BatchStage.Cured, StoredInGeneralShelf = false };
+            batches.Add(dedicatedBudD);
+            Assert.IsFalse(StorageShelfAndInventoryRules.HasRoomForEdiblesCraft(storage, batches, in dedicatedBudC, in dedicatedBudD));
+        }
+
+        [Test]
+        public void StorageShelf_RebalanceStorageOverflow_MovesExcessBackToFreeDedicatedSlotsOnCycleOrRemove()
+        {
+            var storage = new StorageInventoryState
+            {
+                SoilBags = 14,
+                GeneralSoilBags = 4,
+                SeedsBrisaVerde = 10, // Total = 24 (20 dedicados + 4 gerais)
+                SeedsNevoaRoxa = 0,
+                SeedsAmbarLoFi = 0,
+                FertilizerPacks = 0,
+                KitchenBases = 0,
+                EmptyZipPouches = 0,
+            };
+            StorageShelfAndInventoryRules.RegisterOrAssignShelf(storage, 701, StorageCategory.General);
+            var batches = new List<ProductBatch>
+            {
+                new ProductBatch { BatchId = 1, Stage = BatchStage.Packaged, StoredInGeneralShelf = true },
+            };
+
+            // Consome alguns insumos dedicados -> libera espaço dedicado e rebalanceia automaticamente ao ciclar estante
+            storage.SoilBags = 11; // Total = 21, dedicado = 17/20 (3 slots dedicados livres!)
+            // Cicla 701 (General -> PrimaryInputs): PrimaryInputs sobe para 32 e General zera!
+            StorageCategory cycled = StorageShelfAndInventoryRules.CycleShelfCategory(storage, 701, batches);
+            Assert.AreEqual(StorageCategory.PrimaryInputs, cycled);
+            Assert.AreEqual(0, storage.TotalGeneralPrimaryInputsCount); // todos os 4 voltaram para PrimaryInputs dedicado!
+            Assert.IsFalse(batches[0].StoredInGeneralShelf); // ReadyToSell tinha 8 slots livres, lote #1 voltou para ReadyToSell!
+
+            // Se remover uma estante com excesso ainda existente, nenhum item é apagado e itens gerais seguem consumíveis
+            storage.SetGeneralPrimaryCount(PrimaryInputKind.SoilBag, 2);
+            StorageShelfAndInventoryRules.RemoveShelf(storage, 701, batches);
+            Assert.AreEqual(21, storage.TotalPrimaryInputsCount);
+        }
+
+        [Test]
+        public void GameSaveRules_V1ToV2Migration_AndV2RoundTrip_PreservesGeneralShelfAndClampsCorruptedOverflow()
+        {
+            Assert.AreEqual(2, GameSaveRules.CurrentSchemaVersion);
+
+            // 1) Migração v1 -> v2
+            var v1Snap = new GameSaveSnapshot
+            {
+                SchemaVersion = 1,
+                MoneyDollars = 420,
+                SoilBags = 8,
+                Shelves = new List<SavedShelfDto>
+                {
+                    new SavedShelfDto { InstanceId = 10, Category = 2, CapacityBonusSlots = 12 },
+                },
+                OwnedFurniture = new List<SavedOwnedFurnitureDto>
+                {
+                    new SavedOwnedFurnitureDto { ItemId = "pot_clay", Count = 2 },
+                },
+            };
+
+            var migrated = new BasementWorldState();
+            Assert.IsTrue(GameSaveRules.ApplySnapshotToWorld(v1Snap, migrated));
+            Assert.AreEqual(420, migrated.MoneyDollars);
+            Assert.AreEqual(8, migrated.Storage.SoilBags);
+            Assert.AreEqual(0, migrated.Storage.GeneralSoilBags);
+            Assert.AreEqual(2, migrated.Storage.GetOwnedFurnitureCount(BasementItemKind.ClayPot));
+            Assert.AreEqual(StorageCategory.ReadyToSell, StorageShelfAndInventoryRules.GetShelfCategory(migrated.Storage, 10));
+
+            // 2) Round-trip v2 com Estante Geral, lotes em geral e valores corrompidos clampados
+            var v2World = new BasementWorldState();
+            v2World.UnlockedStrains.Add(CannabisStrainId.NevoaRoxa);
+            StorageShelfAndInventoryRules.RegisterOrAssignShelf(v2World.Storage, 99, StorageCategory.General);
+            v2World.Storage.SoilBags = 10;
+            v2World.Storage.GeneralSoilBags = 4;
+            v2World.Storage.AddOwnedFurniture(BasementItemKind.StorageShelf, 3);
+            v2World.Batches.Add(new ProductBatch
+            {
+                BatchId = 55,
+                Stage = BatchStage.Packaged,
+                Grade = CraftGrade.S,
+                Strain = CannabisStrainId.NevoaRoxa,
+                StoredInGeneralShelf = true,
+            });
+
+            GameSaveSnapshot v2Snap = GameSaveRules.CaptureSnapshot(v2World);
+            Assert.AreEqual(2, v2Snap.SchemaVersion);
+            Assert.AreEqual(4, v2Snap.GeneralSoilBags);
+
+            // Simula JSON editado com GeneralSoilBags > SoilBags -> deve ser clampado com segurança!
+            v2Snap.GeneralSoilBags = 99;
+            var restoredV2 = new BasementWorldState();
+            Assert.IsTrue(GameSaveRules.ApplySnapshotToWorld(v2Snap, restoredV2));
+
+            Assert.AreEqual(StorageCategory.General, StorageShelfAndInventoryRules.GetShelfCategory(restoredV2.Storage, 99));
+            Assert.AreEqual(10, restoredV2.Storage.SoilBags);
+            Assert.AreEqual(10, restoredV2.Storage.GeneralSoilBags);
+            Assert.AreEqual(3, restoredV2.Storage.GetOwnedFurnitureCount(BasementItemKind.StorageShelf));
+            Assert.IsTrue(restoredV2.Batches[0].StoredInGeneralShelf);
+            Assert.IsTrue(restoredV2.UnlockedStrains.Contains(CannabisStrainId.NevoaRoxa));
+        }
+
+        [Test]
+        public void UndergroundShopRules_OnlyKaelSeedsIsActiveInCurrentRelease()
+        {
+            IReadOnlyList<UndergroundContactSpec> active = UndergroundShopRules.GetActiveContacts();
+            Assert.AreEqual(1, active.Count);
+            Assert.AreEqual(UndergroundShopRules.KaelContactId, active[0].ContactId);
+            Assert.IsTrue(active[0].IsActiveInCurrentRelease);
+            CollectionAssert.AreEquivalent(
+                new[]
+                {
+                    PrimaryInputKind.SeedBrisaVerde,
+                    PrimaryInputKind.SeedNevoaRoxa,
+                    PrimaryInputKind.SeedAmbarLoFi,
+                },
+                active[0].OfferedInputs);
+
+            Assert.GreaterOrEqual(UndergroundShopRules.AllContacts.Count, 2);
+            Assert.IsTrue(UndergroundShopRules.TryGetContact(UndergroundShopRules.MiraContactId, out UndergroundContactSpec mira));
+            Assert.IsFalse(mira.IsActiveInCurrentRelease);
         }
     }
 }

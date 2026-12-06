@@ -569,6 +569,36 @@ namespace JogoIncremental.Tests
             Assert.GreaterOrEqual(leisureObserved.Count, 2);
         }
 
+        [Test]
+        public void RoomGridRules_InvertedBedAt05Rot0_PassesCanPlace_ProtectsBedside14_AndResolvesIdleNapCell()
+        {
+            var door = new GridCoord(0, 0);
+            var placed = new List<PlacedFurnitureItem>();
+            PlacedFurnitureItem bed = BasementCatalog.GetSpec(BasementItemKind.Bed)
+                .ToPlacedItem(instanceId: 10, origin: new GridCoord(0, 5), quarterTurnsClockwise: 0);
+
+            // Cama em (0, 5) rot 0 fica encostada na parede norte (Z=5); a frente primária (1, 6) está fora do cômodo 8x6,
+            // mas a lateral oposta (1, 4) está livre dentro do cômodo e deve ser resolvida automaticamente!
+            Assert.IsTrue(RoomGridRules.TryResolveInteractionCell(8, 6, in bed, out GridCoord bedsideCell));
+            Assert.AreEqual(new GridCoord(1, 4), bedsideCell);
+            Assert.IsTrue(RoomGridRules.CanPlaceItem(8, 6, door, in bed, placed, out string reason), reason);
+            placed.Add(bed);
+
+            // Bloquear a célula de acesso lateral (1, 4) da cama deve ser recusado
+            PlacedFurnitureItem blockingShelf = BasementCatalog.GetSpec(BasementItemKind.StorageShelf)
+                .ToPlacedItem(instanceId: 11, origin: new GridCoord(1, 4), quarterTurnsClockwise: 0);
+            Assert.IsFalse(RoomGridRules.CanPlaceItem(8, 6, door, in blockingShelf, placed, out string blockReason));
+            Assert.AreEqual("grid.refusal.blocks_station_access", blockReason);
+
+            // DecideIdleLifeAction também resolve (1, 4) quando o personagem está com energia baixa
+            uint rng = 77u;
+            var sleepyNeeds = new PlayerNeedsState { Energy01 = 0.25f, Hunger01 = 0.90f, Fun01 = 0.90f };
+            IdleLifeDecision nap = PlayerNeedsAndLifeRules.DecideIdleLifeAction(sleepyNeeds, placed, 8, 6, ref rng);
+            Assert.AreEqual(IdleLifeActionKind.NapOnBed, nap.Action);
+            Assert.AreEqual(10, nap.TargetFurnitureInstanceId);
+            Assert.AreEqual(new GridCoord(1, 4), nap.TargetWalkCell);
+        }
+
         static int CountOccurrences(string source, string substring)
         {
             int count = 0;

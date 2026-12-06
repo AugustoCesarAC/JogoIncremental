@@ -632,6 +632,22 @@ namespace JogoIncremental.Core
         }
 
         /// <summary>
+        /// Padrão universal de distância inicial da câmera isométrica (FOV 25°, Pitch 40°) para enquadrar
+        /// quase todo o cômodo na tela sem excesso de zoom-in — escalando automaticamente para o Porão 8×6,
+        /// Reforma 10×8 e todas as futuras casas/lofts!
+        /// </summary>
+        public static float ComputeIdealRoomBoomMeters(int roomWidth, int roomDepth, float marginFactor = 0.96f)
+        {
+            float w = Math.Max(4, roomWidth);
+            float d = Math.Max(4, roomDepth);
+            float diagonal = MathF.Sqrt(w * w + d * d);
+            float projectedHeight = diagonal * 0.65f + 2.3f;
+            float halfFovRad = (DefaultFovDegrees * 0.5f) * (MathF.PI / 180f);
+            float idealBoom = (projectedHeight * 0.5f / MathF.Tan(halfFovRad)) * Math.Clamp(marginFactor, 0.75f, 1.35f);
+            return Math.Clamp(idealBoom, 14.5f, 34.0f);
+        }
+
+        /// <summary>
         /// Interpola suavemente a altura atual da parede rumo à altura alvo (transição limpa de maquete).
         /// </summary>
         public static float StepCutawayHeight(

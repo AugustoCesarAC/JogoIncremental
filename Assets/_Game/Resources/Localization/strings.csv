@@ -211,7 +211,7 @@ modal.kitchen.hint_mix,Passo 2/3: Clique nos 2 brotos e misture na massa de caca
 modal.kitchen.hint_bake,Passo 3/3: Clique (ou Espaço) quando o forno atingir a faixa dourada!,Step 3/3: Click (or Space) when the oven hits the golden zone!,Paso 3/3: ¡Haz clic (o Espacio) cuando el horno alcance la zona dorada!,第 3/3 步：当烤箱指针进入金色区间时点击（或按空格）！
 kitchen.err.need_buds,Precisa de pelo menos 2 brotos colhidos/curados para fazer Brownies!,Need at least 2 harvested/cured buds to bake Brownies!,¡Necesitas al menos 2 brotes cosechados/curados para hacer Brownies!,至少需要 2 颗鲜采/醇化花苞才能制作布朗尼！
 kitchen.err.need_base,Falta Base Manteiga/Cacau! Compre na Conveniência 24h ou aba Insumos.,Missing Butter/Cocoa Base! Buy it at the 24h Mart or Inputs tab.,¡Falta Base Mantequilla/Cacao! Cómprala en la Tienda 24h o pestaña Insumos.,缺少黄油可可基底！请在24小时便利店或原料标签页购买。
-build.mode.buy,Comprar,Buy,Comprar,购买
+build.mode.buy,Inventário / Colocar,Inventory / Place,Inventario / Colocar,库存 / 放置
 build.mode.move,Mover,Move,Mover,移动
 build.mode.sell,Vender (70%),Sell (70%),Vender (70%),出售 (70%)
 build.move.pick_hint,Clique em um móvel no porão para reposicionar,Click a piece of furniture in the basement to reposition,Haz clic en un mueble del sótano para reubicarlo,点击地下室中的一件家具以重新摆放
@@ -258,3 +258,82 @@ nav.plaza_back_basement,Porão (P),Basement (P),Sótano (P),地下室 (P)
 menu.btn,Menu (Esc),Menu (Esc),Menú (Esc),菜单 (Esc)
 menu.load_save,Carregar Save,Load Save,Cargar Partida,读取存档
 op.chat.open_btn,Conversar com Operador,Talk to Operator,Hablar con Operador,与操作员对话
+ui.err.no_money,Saldo insuficiente no caixa,Not enough cash,Saldo insuficiente en caja,现金不足
+storage.cat.general,Estante Geral,General Shelf,Estante General,通用储物架
+storage.popover.general_empty,"Estante Geral vazia. Quando suas estantes dedicadas lotarem, os itens excedentes vão para cá (e são consumidos primeiro!).","General Shelf is empty. When dedicated shelves fill up, overflow items land here (and are consumed first!).","Estante General vacío. Cuando los estantes dedicados se llenen, el excedente viene aquí (¡y se consume primero!).",通用储物架为空。专用储物架满时，多余物品会存放在此（且会优先被消耗！）。
+storage.popover.general_inputs_hdr,Insumos em Overflow (Prioridade 1),Overflow Inputs (Priority 1),Insumos en Excedente (Prioridad 1),溢出原料（最高优先级）
+storage.popover.general_batches_hdr,Lotes em Overflow (Prioridade 1),Overflow Batches (Priority 1),Lotes en Excedente (Prioridad 1),溢出批次（最高优先级）
+phone.app.orders,Mensagens,Messages,Mensajes,消息订单
+phone.app.products,Produtos,Products,Productos,产品目录
+phone.app.shops,Lojas,Shops,Tiendas,商店补货
+phone.app.underground,Underground,Underground,Underground,地下渠道
+phone.app.crew,Equipe,Crew,Equipo,团队成员
+phone.app.map,Mapa,Map,Mapa,城市地图
+phone.app.grimoire,Grimório,Grimoire,Grimorio,炼金魔典
+phone.app.radio,Rádio & Info,Radio & Info,Radio e Info,电台与统计
+phone.home.title,ALQ-OS • Aplicativos,ALQ-OS • Apps,ALQ-OS • Aplicaciones,ALQ-OS • 应用主页
+phone.back,< Voltar,< Back,< Volver,< 返回
+phone.home_btn,Início,Home,Inicio,主页
+phone.close_btn,Fechar (Tab),Close (Tab),Cerrar (Tab),关闭 (Tab)
+phone.deal.counter_offer,Contra-Proposta {0},Counter-Offer {0},Contraoferta {0},还价 {0}
+phone.deal.counter_accepted,Contra-proposta aceita! Cliente topou o novo acordo.,Counter-offer accepted! Client agreed to the new deal.,¡Contraoferta aceptada! El cliente aceptó el nuevo trato.,还价成功！客户接受了新报价。
+phone.deal.counter_rejected,Cliente recusou a contra-proposta — mantendo pedido original.,Client rejected the counter-offer — keeping original terms.,El cliente rechazó la contraoferta — se mantiene el pedido original.,客户拒绝了还价 — 维持原订单条件。
+phone.deal.counter_badge_ok,Negociado +{0}%,Negotiated +{0}%,Negociado +{0}%,已加价 +{0}%
+phone.deal.counter_badge_no,Recusou negociação,Counter declined,Rechazó contraoferta,已拒还价
+phone.deal.decline,Recusar,Decline,Rechazar,拒绝订单
+phone.orders.go_underground,Comprar Sementes no Underground,Buy Seeds at Underground,Comprar Semillas en Underground,前往地下渠道购买种子
+phone.orders.ready_ratio,{0}/{1} prontos,{0}/{1} ready,{0}/{1} listos,{0}/{1} 就绪
+phone.products.title,Catálogo de Cepas & Comestíveis,Strains & Edibles Catalog,Catálogo de Cepas y Comestibles,品种与烘焙品目录
+phone.products.stats,{0}x valor • {1}x ritmo,{0}x value • {1}x speed,{0}x valor • {1}x ritmo,{0}x 售价 • {1}x 速度
+phone.products.seeds_stock,Sementes: x{0} • Embalados: x{1},Seeds: x{0} • Packed: x{1},Semillas: x{0} • Empacados: x{1},种子：x{0} • 成品：x{1}
+phone.products.brownie_stats,2.65x valor • Zero Aroma • Embalados: x{0},2.65x value • Zero Odor • Packed: x{0},2.65x valor • Cero Olor • Empacados: x{0},2.65x 售价 • 零气味 • 成品：x{0}
+phone.shops.title,Lojas Legítimas & Suprimentos,Legit Shops & Supplies,Tiendas Legítimas y Suministros,合法商店与补给
+phone.shops.restock_title,Restock de Suprimentos,Supply Restock,Reposición de Suministros,基础耗材补货
+phone.shops.seed_underground_note,Sementes raras só com o contato no Ponto Underground.,Rare seeds are only sold via your Underground contact.,Las semillas raras solo se venden en el Punto Underground.,稀有种子仅在地下渠道联系人处出售。
+phone.map.title,Mapa Rápido da Cidade,City Fast-Travel Map,Mapa Rápido de la Ciudad,城市快速传送地图
+phone.map.go,Ir,Go,Ir,前往
+phone.map.here,Aqui,Here,Aquí,当前位置
+phone.map.heat_status,Suspeita na Rua: {0}%,Street Heat: {0}%,Sospecha en la Calle: {0}%,街头警戒度：{0}%
+phone.map.cooldown_label,Esfriando: {0}s,Cooling down: {0}s,Enfriándose: {0}s,冷却中：{0}秒
+phone.map.venue.basement,Porão (Base),Basement (HQ),Sótano (Base),地下室（基地）
+phone.map.venue.alley,Beco Chuvoso (+30%),Rainy Alley (+30%),Callejón Lluvioso (+30%),雨巷（+30%）
+phone.map.venue.plaza,Praça Noturna (+45%),Night Plaza (+45%),Plaza Nocturna (+45%),夜市广场（+45%）
+phone.map.venue.convenience,Conveniência 24h,24h Corner Mart,Tienda 24h,24小时便利店
+phone.map.venue.hardware,Loja de Móveis,Furniture Shop,Tienda de Muebles,家具建材店
+phone.map.venue.underground,Ponto Underground,Underground Spot,Punto Underground,地下黑市据点
+phone.grimoire.open_full,Abrir Grimório Completo (G),Open Full Grimoire (G),Abrir Grimorio Completo (G),打开完整魔典 (G)
+phone.radio.stats_title,Estatísticas da Safra Atual,Current Run Stats,Estadísticas de la Partida,本轮经营统计
+phone.radio.stats_body,Melhor Nota: {0} • Pedidos: {1} • Patrimônio: {2},Best Grade: {0} • Orders: {1} • Net Worth: {2},Mejor Nota: {0} • Pedidos: {1} • Patrimonio: {2},最高品级：{0} • 完成订单：{1} • 累计净值：{2}
+nav.hardware_btn,Móveis (M),Furniture (M),Muebles (M),家具店 (M)
+nav.hardware_back_basement,Porão (M),Basement (M),Sótano (M),地下室 (M)
+nav.underground_btn,Underground (U),Underground (U),Underground (U),地下渠道 (U)
+nav.underground_back_basement,Porão (U),Basement (U),Sótano (U),地下室 (U)
+shop.hardware.title,Loja de Móveis & Ferragens,Furniture & Hardware Shop,Tienda de Muebles y Ferretería,家具与五金店
+shop.hardware.subtitle,Compre móveis para o inventário de construção e organize o porão no Modo Construção (B).,Buy furniture into your build inventory and place it anytime in Build Mode (B).,Compra muebles para tu inventario de construcción y colócalos en Modo Construcción (B).,购买家具存入建造库存，随时在建造模式 (B) 中摆放。
+shop.hardware.buy_btn,Comprar,Buy,Comprar,购买
+shop.hardware.owned_badge,No inventário: x{0},In inventory: x{0},En inventario: x{0},库存拥有：x{0}
+shop.hardware.expand_btn,Reformar Porão 10×8 ({0}),Expand Basement 10×8 ({0}),Ampliar Sótano 10×8 ({0}),扩建地下室 10×8 ({0})
+shop.bought_to_build,{0} comprado! No inventário: x{1},{0} bought! In inventory: x{1},¡{0} comprado! En inventario: x{1},已购买 {0}！建造库存：x{1}
+shop.underground.title,Ponto Underground,Underground Spot,Punto Underground,地下黑市据点
+shop.underground.subtitle,Contatos discretos de sementes selecionadas e genéticas exclusivas.,Discreet contacts for curated seeds and exclusive genetics.,Contactos discretos para semillas selectas y genéticas exclusivas.,精选种子与专属基因的隐秘联系人。
+shop.underground.contact_kael_name,Kael — Sementes & Cepas,Kael — Seeds & Strains,Kael — Semillas y Cepas,凯尔 — 种子与菌株
+shop.underground.contact_kael_role,Fornecedor Inicial • Botânica Urbana,Starter Supplier • Urban Botany,Proveedor Inicial • Botánica Urbana,初始供货商 • 都市植物学
+shop.underground.contact_kael_pitch,“Só trabalho com lotes fechados de genética limpa. Escolha a cepa e plante com calma.”,“I only deal in sealed packs of clean genetics. Pick your strain and grow steady.”,“Solo trabajo con paquetes cerrados de genética limpia. Elige tu cepa y cultiva tranquilo.”,“我只经手密封的纯净种源。挑好品种，稳扎稳打去种吧。”
+shop.underground.contact_mira_name,Mira — Extratos Finos,Mira — Fine Extracts,Mira — Extractos Finos,米拉 — 精炼萃取
+shop.underground.contact_mira_role,Em breve • Laboratório,Coming Soon • Lab,Próximamente • Laboratorio,敬请期待 • 实验室
+shop.underground.contact_mira_pitch,Resinas e solventes para futuros capítulos.,Resins and solvents for upcoming chapters.,Resinas y solventes para próximos capítulos.,为后续章节准备的树脂与溶剂。
+shop.underground.contact_corvo_name,Corvo — Mercado Paralelo,Corvo — Black Market,Corvo — Mercado Paralelo,渡鸦 — 黑市渠道
+shop.underground.contact_corvo_role,Em breve • Logística Noturna,Coming Soon • Night Logistics,Próximamente • Logística Nocturna,敬请期待 • 夜间物流
+shop.underground.contact_corvo_pitch,Rotas de alto volume para futuros capítulos.,High-volume routes for upcoming chapters.,Rutinas de alto volumen para próximos capítulos.,为后续章节准备的大宗路线。
+shop.underground.buy_seed_btn,Comprar x{0} ({1}),Buy x{0} ({1}),Comprar x{0} ({1}),购买 x{0} ({1})
+shop.underground.select_strain,Ativar p/ Plantio,Set Active Seed,Activar p/ Sembrar,设为当前种植
+shop.underground.active_strain,Ativa p/ Plantio,Active Seed,Activa p/ Sembrar,当前种植中
+shop.underground.seed_stats,Preço {0}x • Ritmo {1}x • Aroma {2}x,Price {0}x • Speed {1}x • Odor {2}x,Precio {0}x • Ritmo {1}x • Olor {2}x,售价 {0}x • 速度 {1}x • 气味 {2}x
+shop.underground.owned_seeds,Sementes: x{0},Seeds: x{0},Semillas: x{0},拥有种子：x{0}
+build.mode.store,Guardar,Store,Guardar,收起入库
+build.store.hint,Clique em um móvel no porão para guardar no inventário de construção,Click furniture in the basement to store it in your build inventory,Haz clic en un mueble del sótano para guardarlo en tu inventario,点击地下室中的家具将其收进建造库存
+build.stored_toast,{0} guardado no inventário de construção!,{0} stored in build inventory!,¡{0} guardado en el inventario de construcción!,{0} 已收进建造库存！
+build.err.none_in_inventory,Sem unidades no inventário! Compre na Loja de Móveis (M).,None in inventory! Buy more at the Furniture Shop (M).,¡Sin unidades en inventario! Compra más en la Tienda de Muebles (M).,库存不足！请前往家具店 (M) 购买。
+build.err.pot_not_empty,Colha ou esvazie o vaso antes de guardar no inventário!,Harvest or empty the pot before storing it!,¡Cosecha o vacía la maceta antes de guardarla!,请先采收或清空花盆再收起入库！
+build.go_shop_btn,Loja de Móveis,Furniture Shop,Tienda de Muebles,前往家具店
+build.owned_count,x{0},x{0},x{0},x{0}

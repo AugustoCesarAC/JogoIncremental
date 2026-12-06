@@ -1,0 +1,148 @@
+{
+  "contact_sheet": "C:\\ProjetoGame\\JogoIncrimental\\JogoIncremental\\Tools\\Blender\\Previas\\Icones_Produtos_Contato.png",
+  "items": [
+    {
+      "icon": "icon_prod_flower_brisa.png",
+      "size": [
+        256,
+        256
+      ],
+      "border_max_alpha": 0.0,
+      "coverage_wh": [
+        0.836,
+        0.719
+      ],
+      "clipped": false
+    },
+    {
+      "icon": "icon_prod_flower_nevoa.png",
+      "size": [
+        256,
+        256
+      ],
+      "border_max_alpha": 0.0,
+      "coverage_wh": [
+        0.836,
+        0.719
+      ],
+      "clipped": false
+    },
+    {
+      "icon": "icon_prod_flower_ambar.png",
+      "size": [
+        256,
+        256
+      ],
+      "border_max_alpha": 0.0,
+      "coverage_wh": [
+        0.836,
+        0.719
+      ],
+      "clipped": false
+    },
+    {
+      "icon": "icon_prod_brownie.png",
+      "size": [
+        256,
+        256
+      ],
+      "border_max_alpha": 0.0,
+      "coverage_wh": [
+        0.836,
+        0.555
+      ],
+      "clipped": false
+    },
+    {
+      "icon": "icon_item_soil_bag.png",
+      "size": [
+        256,
+        256
+      ],
+      "border_max_alpha": 0.0,
+      "coverage_wh": [
+        0.531,
+        0.836
+      ],
+      "clipped": false
+    },
+    {
+      "icon": "icon_item_zip_pouch.png",
+      "size": [
+        256,
+        256
+      ],
+      "border_max_alpha": 0.0,
+      "coverage_wh": [
+        0.5,
+        0.836
+      ],
+      "clipped": false
+    },
+    {
+      "icon": "icon_item_fertilizer.png",
+      "size": [
+        256,
+        256
+      ],
+      "border_max_alpha": 0.0,
+      "coverage_wh": [
+        0.422,
+        0.836
+      ],
+      "clipped": false
+    },
+    {
+      "icon": "icon_item_kitchen_base.png",
+      "size": [
+        256,
+        256
+      ],
+      "border_max_alpha": 0.0,
+      "coverage_wh": [
+        0.836,
+        0.711
+      ],
+      "clipped": false
+    },
+    {
+      "icon": "icon_item_seed_brisa.png",
+      "size": [
+        256,
+        256
+      ],
+      "border_max_alpha": 0.0,
+      "coverage_wh": [
+        0.547,
+        0.836
+      ],
+      "clipped": false
+    },
+    {
+      "icon": "icon_item_seed_nevoa.png",
+      "size": [
+        256,
+        256
+      ],
+      "border_max_alpha": 0.0,
+      "coverage_wh": [
+        0.547,
+        0.836
+      ],
+      "clipped": false
+    },
+    {
+      "icon": "icon_item_seed_ambar.png",
+      "size": [
+        256,
+        256
+      ],
+      "border_max_alpha": 0.0,
+      "coverage_wh": [
+        0.547,
+        0.836
+      ],
+      "clipped": false
+    }
+  ]
+}

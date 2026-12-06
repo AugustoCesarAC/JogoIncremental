@@ -12,6 +12,8 @@ namespace JogoIncremental
         RainyAlley = 1,
         ConvenienceStore = 2,
         NightPlaza = 3,
+        HardwareShop = 4,
+        UndergroundShop = 5,
     }
 
     public enum BuildToolMode : byte
@@ -19,6 +21,7 @@ namespace JogoIncremental
         Buy = 0,
         Move = 1,
         Sell = 2,
+        Store = 3,
     }
 
     /// <summary>
@@ -60,6 +63,8 @@ namespace JogoIncremental
         Transform _alleyGeometryRoot;
         Transform _convenienceGeometryRoot;
         Transform _plazaGeometryRoot;
+        Transform _hardwareShopGeometryRoot;
+        Transform _undergroundShopGeometryRoot;
         Transform _cassetteShelfRoot;
         Transform _itemsRoot;
         Transform _buildGhostRoot;
@@ -84,7 +89,8 @@ namespace JogoIncremental
 
         float _cameraYawDeg = IsometricCameraAndCutawayRules.DefaultBaseYawDegrees;
         float _targetCameraYawDeg = IsometricCameraAndCutawayRules.DefaultBaseYawDegrees;
-        float _cameraBoomMeters = 13.6f;
+        float _cameraBoomMeters = IsometricCameraAndCutawayRules.ComputeIdealRoomBoomMeters(RoomWidth, RoomDepth);
+        float _targetCameraBoomMeters = IsometricCameraAndCutawayRules.ComputeIdealRoomBoomMeters(RoomWidth, RoomDepth);
         Vec2 _currentCameraFocusXZ = new Vec2(4f, 3f);
         RoomCameraViewMode _activeViewMode = RoomCameraViewMode.Basement;
 
@@ -112,6 +118,7 @@ namespace JogoIncremental
         IdleLifeActionKind _activeLifeActivity = IdleLifeActionKind.None;
         bool _activeLifeFridgeConsumed;
         uint _idleLifeRng = 4207u;
+        uint _phoneDealRng = 918273u;
         float _hudNeedsRefreshTimer;
         string _toastFeedbackKey = string.Empty;
         string _toastFormattedOverride = string.Empty;
@@ -130,6 +137,8 @@ namespace JogoIncremental
         public bool IsInAlleyScreen => _activeViewMode == RoomCameraViewMode.RainyAlley;
         public bool IsInConvenienceScreen => _activeViewMode == RoomCameraViewMode.ConvenienceStore;
         public bool IsInPlazaScreen => _activeViewMode == RoomCameraViewMode.NightPlaza;
+        public bool IsInHardwareShopScreen => _activeViewMode == RoomCameraViewMode.HardwareShop;
+        public bool IsInUndergroundShopScreen => _activeViewMode == RoomCameraViewMode.UndergroundShop;
         public BasementItemKind SelectedBuildKind => _selectedBuildKind;
         public int SelectedBuildRotation => _selectedBuildRotation;
         public string LastBuildGhostRefusalKey => _lastBuildGhostRefusalKey;
@@ -191,6 +200,8 @@ namespace JogoIncremental
             BuildAlleyDioramaGeometry();
             BuildConvenienceStoreDioramaGeometry();
             BuildNightPlazaDioramaGeometry();
+            BuildHardwareShopDioramaGeometry();
+            BuildUndergroundShopDioramaGeometry();
 
             var audioGo = new GameObject("LoFiAudioController");
             audioGo.transform.SetParent(transform, false);
@@ -224,8 +235,8 @@ namespace JogoIncremental
 
         void SpawnStarterBasementLayout()
         {
-            // Cantinho de morar (esquerda do porão 8x6): Cama, Geladeira, Sofá e TV Retrô!
-            PlaceItemInternal(BasementItemKind.Bed, new GridCoord(0, 5), quarterTurns: 2, freeStarter: true);
+            // Cantinho de morar (esquerda do porão 8x6): Cama com cabeceira encostada na parede esquerda (-X)!
+            PlaceItemInternal(BasementItemKind.Bed, new GridCoord(0, 5), quarterTurns: 0, freeStarter: true);
             PlaceItemInternal(BasementItemKind.Fridge, new GridCoord(0, 2), quarterTurns: 1, freeStarter: true);
             PlaceItemInternal(BasementItemKind.Sofa, new GridCoord(2, 5), quarterTurns: 2, freeStarter: true);
             PlaceItemInternal(BasementItemKind.TvStand, new GridCoord(3, 2), quarterTurns: 0, freeStarter: true);
@@ -335,6 +346,137 @@ namespace JogoIncremental
             StateChanged?.Invoke();
         }
 
+        public void SetHardwareShopScreen(bool showShop)
+        {
+            if (showShop && _isBuildMode)
+                SetBuildMode(false);
+            _activeViewMode = showShop ? RoomCameraViewMode.HardwareShop : RoomCameraViewMode.Basement;
+            StateChanged?.Invoke();
+        }
+
+        public void SetUndergroundShopScreen(bool showUnderground)
+        {
+            if (showUnderground && _isBuildMode)
+                SetBuildMode(false);
+            _activeViewMode = showUnderground ? RoomCameraViewMode.UndergroundShop : RoomCameraViewMode.Basement;
+            StateChanged?.Invoke();
+        }
+
+        public void SetViewMode(RoomCameraViewMode mode)
+        {
+            if (mode != RoomCameraViewMode.Basement && _isBuildMode)
+                SetBuildMode(false);
+            _activeViewMode = mode;
+            StateChanged?.Invoke();
+        }
+
+        public bool TryBuyFurnitureToInventory(BasementItemKind kind, out string refusalKey)
+        {
+            int money = _world.MoneyDollars;
+            if (!StorageShelfAndInventoryRules.TryBuyFurnitureToInventory(
+                    _world.Storage, kind, _world.IsBasementExpanded10x8, ref money, out refusalKey))
+            {
+                ShowToast(refusalKey, 2.6f);
+                return false;
+            }
+
+            _world.MoneyDollars = money;
+            _audio?.PlaySfx("cash_register");
+            string itemName = Loc.Get(BasementCatalog.GetSpec(kind).NameKey);
+            int count = _world.Storage.GetOwnedFurnitureCount(kind);
+            ShowToast("shop.bought_to_build", 2.8f, Loc.Format("shop.bought_to_build", itemName, count));
+            StateChanged?.Invoke();
+            return true;
+        }
+
+        public bool TryPlaceOwnedFurniture(BasementItemKind kind, GridCoord origin, int quarterTurns, out string refusalKey)
+        {
+            if (_world.Storage.GetOwnedFurnitureCount(kind) <= 0)
+            {
+                refusalKey = "build.err.none_in_inventory";
+                ShowToast(refusalKey, 2.6f);
+                return false;
+            }
+
+            BasementItemSpec spec = BasementCatalog.GetSpec(kind);
+            PlacedFurnitureItem candidate = spec.ToPlacedItem(_nextInstanceId, origin, quarterTurns);
+            if (!RoomGridRules.CanPlaceItem(CurrentRoomWidth, CurrentRoomDepth, DoorCell, in candidate, _world.PlacedItems, out refusalKey))
+            {
+                ShowToast(refusalKey, 2.2f);
+                return false;
+            }
+
+            StorageShelfAndInventoryRules.TryConsumeOwnedFurnitureForBuild(_world.Storage, kind, out _);
+            int id = PlaceItemInternal(kind, origin, quarterTurns, freeStarter: false);
+            if (kind == BasementItemKind.StorageShelf)
+            {
+                StorageShelfAndInventoryRules.RegisterOrAssignShelf(_world.Storage, id, StorageCategory.PrimaryInputs);
+                RefreshAllStorageShelfVisuals();
+            }
+            _audio?.PlaySfx("ui_click");
+            RefreshRisksAndSynergies();
+            StateChanged?.Invoke();
+            return true;
+        }
+
+        public bool TryStoreFurnitureToInventory(int instanceId, out string refusalKey)
+        {
+            refusalKey = string.Empty;
+            int idx = _world.PlacedItems.FindIndex(p => p.InstanceId == instanceId);
+            if (idx < 0)
+            {
+                refusalKey = "grid.err.not_found";
+                return false;
+            }
+
+            PlacedFurnitureItem item = _world.PlacedItems[idx];
+            if (string.Equals(item.ItemId, "pot_clay", StringComparison.Ordinal) && _world.Pots.Count <= 1)
+            {
+                refusalKey = "grid.err.cannot_sell_last_core";
+                ShowToast(refusalKey, 2.6f);
+                return false;
+            }
+            if (string.Equals(item.ItemId, "packing_bench", StringComparison.Ordinal)
+                && _world.PlacedItems.FindAll(p => p.ItemId == "packing_bench").Count <= 1)
+            {
+                refusalKey = "grid.err.cannot_sell_last_core";
+                ShowToast(refusalKey, 2.6f);
+                return false;
+            }
+            if (string.Equals(item.ItemId, "pot_clay", StringComparison.Ordinal))
+            {
+                PotStationState pot = FindPotState(instanceId);
+                if (pot != null && pot.Phase != PotPhase.Empty)
+                {
+                    refusalKey = "build.err.pot_not_empty";
+                    ShowToast(refusalKey, 2.6f);
+                    return false;
+                }
+            }
+
+            if (!BasementCatalog.TryGetSpecByItemId(item.ItemId, out BasementItemSpec spec))
+                return false;
+
+            _world.PlacedItems.RemoveAt(idx);
+            _world.Pots.RemoveAll(p => p.InstanceId == instanceId);
+            StorageShelfAndInventoryRules.RemoveShelf(_world.Storage, instanceId, _world.Batches);
+            _world.Storage.AddOwnedFurniture(spec.Kind, 1);
+
+            if (_visualsById.TryGetValue(instanceId, out PlacedStationVisual vis))
+            {
+                if (vis.Root != null)
+                    Destroy(vis.Root);
+                _visualsById.Remove(instanceId);
+            }
+
+            _audio?.PlaySfx("ui_click");
+            ShowToast("build.stored_toast", 2.4f, Loc.Format("build.stored_toast", Loc.Get(spec.NameKey)));
+            RefreshRisksAndSynergies();
+            RefreshAllStorageShelfVisuals();
+            StateChanged?.Invoke();
+            return true;
+        }
+
         public void SelectPlantStrain(CannabisStrainId strain)
         {
             _world.Storage.SelectedPlantStrain = strain;
@@ -345,7 +487,7 @@ namespace JogoIncremental
         public bool TryBuyPrimaryInput(PrimaryInputKind kind, out string refusalKey)
         {
             int money = _world.MoneyDollars;
-            if (!StorageShelfAndInventoryRules.TryBuyPrimaryInputPack(_world.Storage, kind, ref money, out refusalKey))
+            if (!StorageShelfAndInventoryRules.TryBuyPrimaryInputPack(_world.Storage, kind, ref money, out refusalKey, _world.Batches))
             {
                 ShowToast(refusalKey, 2.6f);
                 return false;
@@ -641,7 +783,7 @@ namespace JogoIncremental
 
             _world.MoneyDollars = money;
             _world.Pots.RemoveAll(p => p.InstanceId == instanceId);
-            StorageShelfAndInventoryRules.RemoveShelf(_world.Storage, instanceId);
+            StorageShelfAndInventoryRules.RemoveShelf(_world.Storage, instanceId, _world.Batches);
 
             if (_visualsById.TryGetValue(instanceId, out PlacedStationVisual vis))
             {
@@ -769,11 +911,17 @@ namespace JogoIncremental
             _world.HasHiredOperator = false;
             _world.StreetHeat01 = 0f;
             _world.PlayerNeeds = new PlayerNeedsState();
+            _world.Storage = new StorageInventoryState();
 
             if (_operatorAvatar != null)
             {
                 Destroy(_operatorAvatar.gameObject);
                 _operatorAvatar = null;
+            }
+            if (_secondOperatorAvatar != null)
+            {
+                Destroy(_secondOperatorAvatar.gameObject);
+                _secondOperatorAvatar = null;
             }
 
             foreach (KeyValuePair<int, PlacedStationVisual> kv in _visualsById)
@@ -797,6 +945,7 @@ namespace JogoIncremental
             EnsureActivePhoneOrders();
             RebuildCassetteTrophies();
             RefreshRisksAndSynergies();
+            RefreshAllStorageShelfVisuals();
 
             SyncSaveWithWorld("prestigio");
             PrestigeExecuted?.Invoke(_world.PrestigeCount, earnedSeals);
@@ -855,6 +1004,34 @@ namespace JogoIncremental
             }
         }
 
+        public bool TryCounterOfferPhoneOrder(int orderIndex, int priceBoostPct, int extraPacks, out bool accepted)
+        {
+            accepted = false;
+            if (orderIndex < 0 || orderIndex >= _world.ActiveOrders.Count)
+                return false;
+
+            ClientPhoneOrder order = _world.ActiveOrders[orderIndex];
+            if (!PhoneDealRules.TryEvaluateCounterOffer(order, priceBoostPct, extraPacks, ref _phoneDealRng, out accepted))
+                return false;
+
+            _audio?.PlaySfx("ui_click");
+            ShowToast(accepted ? "phone.deal.counter_accepted" : "phone.deal.counter_rejected", 2.8f);
+            StateChanged?.Invoke();
+            return true;
+        }
+
+        public bool TryDeclinePhoneOrder(int orderIndex)
+        {
+            if (orderIndex < 0 || orderIndex >= _world.ActiveOrders.Count)
+                return false;
+
+            _world.ActiveOrders.RemoveAt(orderIndex);
+            EnsureActivePhoneOrders();
+            _audio?.PlaySfx("ui_click");
+            StateChanged?.Invoke();
+            return true;
+        }
+
         public bool TryDeliverPhoneOrder(int orderIndex, out int earnedDollars) =>
             TryDeliverPhoneOrderInternal(orderIndex, SaleVenueKind.PhoneDelivery, out earnedDollars);
 
@@ -867,39 +1044,27 @@ namespace JogoIncremental
             ClientPhoneOrder order = _world.ActiveOrders[orderIndex];
             var selectedPacks = new List<ProductBatch>(order.RequiredCount);
 
-            // Escolhe os melhores pacotes embalados compatíveis (priorizando cepa preferida e comestível se pedido!)
+            // Escolhe os melhores pacotes embalados compatíveis (Estante Geral primeiro, depois cepa preferida e comestível!)
             for (int n = 0; n < order.RequiredCount; n++)
             {
-                int bestIdx = -1;
-                float bestRank = -1f;
-                for (int i = 0; i < _world.Batches.Count; i++)
-                {
-                    ProductBatch candidate = _world.Batches[i];
-                    if (candidate.Stage != BatchStage.Packaged)
-                        continue;
-                    if (order.RequiresExactStrain && candidate.Strain != order.PreferredStrain)
-                        continue;
-                    bool alreadyPicked = false;
-                    for (int s = 0; s < selectedPacks.Count; s++)
+                int bestIdx = StorageShelfAndInventoryRules.FindBatchIndexWithGeneralPriority(
+                    _world.Batches,
+                    candidate =>
                     {
-                        if (selectedPacks[s].BatchId == candidate.BatchId)
+                        if (candidate.Stage != BatchStage.Packaged)
+                            return false;
+                        if (order.RequiresExactStrain && candidate.Strain != order.PreferredStrain)
+                            return false;
+                        for (int s = 0; s < selectedPacks.Count; s++)
                         {
-                            alreadyPicked = true;
-                            break;
+                            if (selectedPacks[s].BatchId == candidate.BatchId)
+                                return false;
                         }
-                    }
-                    if (alreadyPicked)
-                        continue;
-
-                    float rank = candidate.QualityScore
+                        return true;
+                    },
+                    candidate => candidate.QualityScore
                                  + (candidate.Strain == order.PreferredStrain ? 35f : 0f)
-                                 + (order.WantsEdible && candidate.Kind == ProductKind.ArtisanBrownie ? 80f : 0f);
-                    if (rank > bestRank)
-                    {
-                        bestRank = rank;
-                        bestIdx = i;
-                    }
-                }
+                                 + (order.WantsEdible && candidate.Kind == ProductKind.ArtisanBrownie ? 80f : 0f));
 
                 if (bestIdx < 0)
                     return false;
@@ -961,7 +1126,7 @@ namespace JogoIncremental
             if (_breakerTripped)
                 return TryResetBreaker();
 
-            GridCoord frontCell = RoomGridRules.ComputeInteractionCell(in station.Data);
+            RoomGridRules.TryResolveInteractionCell(CurrentRoomWidth, CurrentRoomDepth, in station.Data, out GridCoord frontCell);
             Vector3 frontWorld = CellToWorldCenter(frontCell);
             Vector3 stationWorld = station.Root.transform.position;
 
@@ -991,7 +1156,7 @@ namespace JogoIncremental
                     int sofaId = FindFirstVisualIdOfKind(BasementItemKind.Sofa);
                     if (sofaId > 0 && _visualsById.TryGetValue(sofaId, out PlacedStationVisual sofaVis))
                     {
-                        GridCoord sofaFront = RoomGridRules.ComputeInteractionCell(in sofaVis.Data);
+                        RoomGridRules.TryResolveInteractionCell(CurrentRoomWidth, CurrentRoomDepth, in sofaVis.Data, out GridCoord sofaFront);
                         StartCozyLivingActivity(IdleLifeActionKind.WatchTvOnSofa, sofaId, sofaFront, 5.2f);
                         return true;
                     }
@@ -1006,7 +1171,7 @@ namespace JogoIncremental
 
                 case BasementItemKind.StorageShelf:
                 {
-                    StorageCategory nextCat = StorageShelfAndInventoryRules.CycleShelfCategory(_world.Storage, instanceId);
+                    StorageCategory nextCat = StorageShelfAndInventoryRules.CycleShelfCategory(_world.Storage, instanceId, _world.Batches);
                     RefreshAllStorageShelfVisuals();
                     _audio?.PlaySfx("ui_click");
                     string catName = Loc.Get(StorageShelfAndInventoryRules.GetCategoryNameKey(nextCat));
@@ -1016,8 +1181,9 @@ namespace JogoIncremental
 
                 case BasementItemKind.EdiblesKitchen:
                 {
-                    int packable = CountPackableBuds();
-                    if (packable < EdiblesAndStrainsRules.BudsRequiredPerEdible)
+                    int idxA = FindBestPackableBatchIndex();
+                    int idxB = idxA >= 0 ? FindBestPackableBatchIndex(_world.Batches[idxA].BatchId) : -1;
+                    if (idxA < 0 || idxB < 0)
                     {
                         ShowToast("kitchen.err.need_buds", 2.8f);
                         return false;
@@ -1027,14 +1193,14 @@ namespace JogoIncremental
                         ShowToast("kitchen.err.need_base", 2.8f);
                         return false;
                     }
-                    if (!StorageShelfAndInventoryRules.HasRoomInCategory(_world.Storage, _world.Batches, StorageCategory.ReadyToSell, 1))
+                    if (!StorageShelfAndInventoryRules.HasRoomForEdiblesCraft(
+                            _world.Storage, _world.Batches, _world.Batches[idxA], _world.Batches[idxB]))
                     {
                         ShowToast("storage.err.full_ready", 3.0f);
                         return false;
                     }
 
-                    int idxPreview = FindBestPackableBatchIndex();
-                    CannabisStrainId strain = idxPreview >= 0 ? _world.Batches[idxPreview].Strain : CannabisStrainId.BrisaVerde;
+                    CannabisStrainId strain = _world.Batches[idxA].Strain;
                     _playerModalStationId = instanceId;
                     _playerAvatar.CommandWalkAndWork(frontWorld, stationWorld, AvatarWorkPose.StandingBench);
                     modalStage.OpenMiniGame(
@@ -1043,24 +1209,59 @@ namespace JogoIncremental
                         acc =>
                         {
                             _playerModalStationId = 0;
-                            int idxA = FindBestPackableBatchIndex();
-                            if (idxA >= 0)
+                            int cbIdxA = FindBestPackableBatchIndex();
+                            int cbIdxB = cbIdxA >= 0 ? FindBestPackableBatchIndex(_world.Batches[cbIdxA].BatchId) : -1;
+                            if (cbIdxA < 0 || cbIdxB < 0)
                             {
-                                ProductBatch budA = _world.Batches[idxA];
-                                _world.Batches.RemoveAt(idxA);
-                                int idxB = FindBestPackableBatchIndex();
-                                ProductBatch budB = idxB >= 0 ? _world.Batches[idxB] : budA;
-                                if (idxB >= 0)
-                                    _world.Batches.RemoveAt(idxB);
-
-                                _world.Storage.KitchenBases = Mathf.Max(0, _world.Storage.KitchenBases - 1);
-                                ProductBatch brownie = EdiblesAndStrainsRules.CraftArtisanBrownie(budA, budB, _nextBatchId++, acc);
-                                _world.Batches.Add(brownie);
-                                RecordManualGrade(brownie.Grade);
-                                BatchProduced?.Invoke("brownie", brownie.Grade);
-                                _audio?.PlaySfx("oven_ding");
-                                RefreshAllStorageShelfVisuals();
+                                ShowToast("kitchen.err.need_buds", 2.8f);
+                                _playerAvatar.ClearWorkPose();
+                                StateChanged?.Invoke();
+                                return;
                             }
+                            if (_world.Storage.KitchenBases <= 0)
+                            {
+                                ShowToast("kitchen.err.need_base", 2.8f);
+                                _playerAvatar.ClearWorkPose();
+                                StateChanged?.Invoke();
+                                return;
+                            }
+
+                            ProductBatch budA = _world.Batches[cbIdxA];
+                            ProductBatch budB = _world.Batches[cbIdxB];
+                            if (!StorageShelfAndInventoryRules.HasRoomForEdiblesCraft(_world.Storage, _world.Batches, budA, budB))
+                            {
+                                ShowToast("storage.err.full_ready", 3.0f);
+                                _playerAvatar.ClearWorkPose();
+                                StateChanged?.Invoke();
+                                return;
+                            }
+
+                            int firstRemove = Math.Max(cbIdxA, cbIdxB);
+                            int secondRemove = Math.Min(cbIdxA, cbIdxB);
+                            _world.Batches.RemoveAt(firstRemove);
+                            _world.Batches.RemoveAt(secondRemove);
+                            bool baseWasGeneral = _world.Storage.GeneralKitchenBases > 0;
+                            StorageShelfAndInventoryRules.TryConsumeKitchenBase(_world.Storage);
+
+                            ProductBatch brownie = EdiblesAndStrainsRules.CraftArtisanBrownie(budA, budB, _nextBatchId++, acc);
+                            if (!StorageShelfAndInventoryRules.AssignBatchSlotWithOverflow(_world.Storage, _world.Batches, ref brownie))
+                            {
+                                _world.Batches.Add(budA);
+                                _world.Batches.Add(budB);
+                                _world.Storage.SetPrimaryCount(PrimaryInputKind.KitchenBase, _world.Storage.KitchenBases + 1);
+                                if (baseWasGeneral)
+                                    _world.Storage.SetGeneralPrimaryCount(PrimaryInputKind.KitchenBase, _world.Storage.GeneralKitchenBases + 1);
+                                ShowToast("storage.err.full_ready", 3.0f);
+                                _playerAvatar.ClearWorkPose();
+                                StateChanged?.Invoke();
+                                return;
+                            }
+
+                            _world.Batches.Add(brownie);
+                            RecordManualGrade(brownie.Grade);
+                            BatchProduced?.Invoke("brownie", brownie.Grade);
+                            _audio?.PlaySfx("oven_ding");
+                            RefreshAllStorageShelfVisuals();
                             _playerAvatar.ClearWorkPose();
                             StateChanged?.Invoke();
                         },
@@ -1148,7 +1349,8 @@ namespace JogoIncremental
 
                     if (pot.Phase == PotPhase.ReadyToHarvest)
                     {
-                        if (!StorageShelfAndInventoryRules.HasRoomInCategory(_world.Storage, _world.Batches, StorageCategory.IntermediateStock, 1))
+                        if (!StorageShelfAndInventoryRules.HasRoomInCategory(
+                                _world.Storage, _world.Batches, StorageCategory.IntermediateStock, BasementSliceRules.HarvestBudsPerPot))
                         {
                             ShowToast("storage.err.full_intermediate", 3.2f);
                             return false;
@@ -1160,19 +1362,30 @@ namespace JogoIncremental
                         {
                             _playerModalStationId = 0;
                             bool hasGolden = _world.UnlockedTalents.Contains(GrimoirePrestigeRules.TalentGoldenZone);
-                            int countBefore = _world.Batches.Count;
+                            var harvested = new List<ProductBatch>(BasementSliceRules.HarvestBudsPerPot);
                             int added = BasementSliceRules.HarvestPotToBuds(
                                 pot,
                                 ref _nextBatchId,
                                 acc,
                                 hasGolden,
-                                _world.Batches,
+                                harvested,
                                 BasementSliceRules.HarvestBudsPerPot);
-                            if (added > 0 && countBefore < _world.Batches.Count)
+                            int storedCount = 0;
+                            CraftGrade firstGrade = CraftGrade.C;
+                            for (int i = 0; i < harvested.Count; i++)
                             {
-                                CraftGrade g = _world.Batches[countBefore].Grade;
-                                RecordManualGrade(g);
-                                BatchProduced?.Invoke("harvest", g);
+                                ProductBatch bud = harvested[i];
+                                if (StorageShelfAndInventoryRules.TryStoreBatchWithOverflow(_world.Storage, _world.Batches, bud))
+                                {
+                                    if (storedCount == 0)
+                                        firstGrade = bud.Grade;
+                                    storedCount++;
+                                }
+                            }
+                            if (added > 0 && storedCount > 0)
+                            {
+                                RecordManualGrade(firstGrade);
+                                BatchProduced?.Invoke("harvest", firstGrade);
                                 _audio?.PlaySfx("snip");
                             }
                             _playerAvatar.ClearWorkPose();
@@ -1204,7 +1417,12 @@ namespace JogoIncremental
                             int idxNow = FindBatchIndexInStage(BatchStage.RawHarvest);
                             if (idxNow < 0)
                                 break;
-                            ProductBatch cured = BasementSliceRules.RefineInCuringRack(_world.Batches[idxNow], acc);
+                            ProductBatch source = _world.Batches[idxNow];
+                            if (!StorageShelfAndInventoryRules.HasRoomForStageTransition(_world.Storage, _world.Batches, source, BatchStage.Cured))
+                                break;
+                            ProductBatch cured = BasementSliceRules.RefineInCuringRack(source, acc);
+                            if (!StorageShelfAndInventoryRules.AssignBatchSlotWithOverflow(_world.Storage, _world.Batches, ref cured, replacingBatchId: source.BatchId))
+                                break;
                             _world.Batches[idxNow] = cured;
                             if (cured.Grade > bestCured)
                                 bestCured = cured.Grade;
@@ -1214,6 +1432,7 @@ namespace JogoIncremental
                         {
                             RecordManualGrade(bestCured);
                             BatchProduced?.Invoke("cure", bestCured);
+                            RefreshAllStorageShelfVisuals();
                         }
                         _playerAvatar.ClearWorkPose();
                         StateChanged?.Invoke();
@@ -1242,7 +1461,12 @@ namespace JogoIncremental
                             int idxNow = FindBatchIndexInStage(BatchStage.Cured);
                             if (idxNow < 0)
                                 break;
-                            ProductBatch infused = BasementSliceRules.RefineInTerpeneInfuser(_world.Batches[idxNow], acc, allowSPlus);
+                            ProductBatch source = _world.Batches[idxNow];
+                            if (!StorageShelfAndInventoryRules.HasRoomForStageTransition(_world.Storage, _world.Batches, source, BatchStage.Infused))
+                                break;
+                            ProductBatch infused = BasementSliceRules.RefineInTerpeneInfuser(source, acc, allowSPlus);
+                            if (!StorageShelfAndInventoryRules.AssignBatchSlotWithOverflow(_world.Storage, _world.Batches, ref infused, replacingBatchId: source.BatchId))
+                                break;
                             _world.Batches[idxNow] = infused;
                             if (infused.Grade > bestInfused)
                                 bestInfused = infused.Grade;
@@ -1252,6 +1476,7 @@ namespace JogoIncremental
                         {
                             RecordManualGrade(bestInfused);
                             BatchProduced?.Invoke("infuse", bestInfused);
+                            RefreshAllStorageShelfVisuals();
                         }
                         _playerAvatar.ClearWorkPose();
                         StateChanged?.Invoke();
@@ -1265,7 +1490,7 @@ namespace JogoIncremental
                     int batchIdx = FindBestPackableBatchIndex();
                     if (batchIdx < 0)
                         return false;
-                    if (!StorageShelfAndInventoryRules.HasRoomInCategory(_world.Storage, _world.Batches, StorageCategory.ReadyToSell, 1))
+                    if (!StorageShelfAndInventoryRules.HasRoomForStageTransition(_world.Storage, _world.Batches, _world.Batches[batchIdx], BatchStage.Packaged))
                     {
                         ShowToast("storage.err.full_ready", 3.2f);
                         return false;
@@ -1273,9 +1498,19 @@ namespace JogoIncremental
 
                     CraftGrade ceil = _world.Batches[batchIdx].AllowedCeiling;
                     CannabisStrainId budStrain = _world.Batches[batchIdx].Strain;
-                    int freeReadySlots = Mathf.Max(1,
-                        StorageShelfAndInventoryRules.GetCategoryCapacity(_world.Storage, StorageCategory.ReadyToSell)
-                        - StorageShelfAndInventoryRules.GetCategoryUsedCount(_world.Storage, _world.Batches, StorageCategory.ReadyToSell));
+                    int dedicatedReadyFree = Mathf.Max(0,
+                        StorageShelfAndInventoryRules.GetDedicatedCategoryCapacity(_world.Storage, StorageCategory.ReadyToSell)
+                        - StorageShelfAndInventoryRules.GetDedicatedCategoryUsedCount(_world.Storage, _world.Batches, StorageCategory.ReadyToSell));
+                    int generalFree = Mathf.Max(0,
+                        StorageShelfAndInventoryRules.GetGeneralShelfCapacity(_world.Storage)
+                        - StorageShelfAndInventoryRules.GetGeneralShelfUsedCount(_world.Storage, _world.Batches));
+                    int generalPackableCount = 0;
+                    for (int i = 0; i < _world.Batches.Count; i++)
+                    {
+                        if (_world.Batches[i].Stage != BatchStage.Packaged && _world.Batches[i].StoredInGeneralShelf)
+                            generalPackableCount++;
+                    }
+                    int freeReadySlots = Mathf.Max(1, dedicatedReadyFree + generalFree + generalPackableCount);
                     int tableBuds = Mathf.Clamp(Mathf.Min(CountPackableBuds(), freeReadySlots), 1, 5);
                     _playerModalStationId = instanceId;
                     _playerAvatar.CommandWalkAndWork(frontWorld, stationWorld, AvatarWorkPose.StandingBench);
@@ -1296,13 +1531,22 @@ namespace JogoIncremental
                             int idxNow = FindBestPackableBatchIndex();
                             if (idxNow >= 0)
                             {
-                                ProductBatch packed = BasementSliceRules.PackageBatch(_world.Batches[idxNow], singleAcc);
-                                _world.Batches[idxNow] = packed;
-                                RecordManualGrade(packed.Grade);
-                                BatchProduced?.Invoke("pack", packed.Grade);
-                                _audio?.PlaySfx("zip_seal");
-                                RefreshAllStorageShelfVisuals();
-                                StateChanged?.Invoke();
+                                ProductBatch source = _world.Batches[idxNow];
+                                if (StorageShelfAndInventoryRules.HasRoomForStageTransition(_world.Storage, _world.Batches, source, BatchStage.Packaged))
+                                {
+                                    ProductBatch packed = BasementSliceRules.PackageBatch(source, singleAcc);
+                                    if (StorageShelfAndInventoryRules.AssignBatchSlotWithOverflow(
+                                            _world.Storage, _world.Batches, ref packed, replacingBatchId: source.BatchId))
+                                    {
+                                        StorageShelfAndInventoryRules.TryConsumeEmptyZipPouch(_world.Storage);
+                                        _world.Batches[idxNow] = packed;
+                                        RecordManualGrade(packed.Grade);
+                                        BatchProduced?.Invoke("pack", packed.Grade);
+                                        _audio?.PlaySfx("zip_seal");
+                                        RefreshAllStorageShelfVisuals();
+                                        StateChanged?.Invoke();
+                                    }
+                                }
                             }
                         },
                         strain: budStrain);
@@ -1398,6 +1642,22 @@ namespace JogoIncremental
                     return;
                 }
 
+                if (_buildToolMode == BuildToolMode.Store)
+                {
+                    if (mouse.leftButton.wasPressedThisFrame && Physics.Raycast(ray, out RaycastHit storeHit, 60f))
+                    {
+                        foreach (KeyValuePair<int, PlacedStationVisual> kv in _visualsById)
+                        {
+                            if (storeHit.transform == kv.Value.Root.transform || storeHit.transform.IsChildOf(kv.Value.Root.transform))
+                            {
+                                TryStoreFurnitureToInventory(kv.Key, out _);
+                                return;
+                            }
+                        }
+                    }
+                    return;
+                }
+
                 if (_buildToolMode == BuildToolMode.Move && _movingFurnitureInstanceId <= 0)
                 {
                     if (mouse.leftButton.wasPressedThisFrame && Physics.Raycast(ray, out RaycastHit pickHit, 60f))
@@ -1433,7 +1693,7 @@ namespace JogoIncremental
                         if (_buildToolMode == BuildToolMode.Move && _movingFurnitureInstanceId > 0)
                             TryMoveFurnitureToCell(_movingFurnitureInstanceId, cell, _selectedBuildRotation, out _);
                         else
-                            TryBuyAndPlaceItem(_selectedBuildKind, cell, _selectedBuildRotation, out _);
+                            TryPlaceOwnedFurniture(_selectedBuildKind, cell, _selectedBuildRotation, out _);
                     }
                 }
                 return;
@@ -1442,7 +1702,7 @@ namespace JogoIncremental
             // Zoom suave no scroll fora do modal
             float scroll = mouse.scroll.ReadValue().y;
             if (Mathf.Abs(scroll) > 0.01f)
-                _cameraBoomMeters = Mathf.Clamp(_cameraBoomMeters - Mathf.Sign(scroll) * 0.75f, 8.5f, 18.0f);
+                _targetCameraBoomMeters = Mathf.Clamp(_targetCameraBoomMeters - Mathf.Sign(scroll) * 0.95f, 10.0f, 34.0f);
 
             // Clique 100% no mouse nas estações, no Operador (abre Chat!), no cliente do Beco/Praça ou no disjuntor!
             if (mouse.leftButton.wasPressedThisFrame && Physics.Raycast(ray, out RaycastHit hitInfo, 60f))
@@ -1624,8 +1884,8 @@ namespace JogoIncremental
                     IdleLifeDecision decision = PlayerNeedsAndLifeRules.DecideIdleLifeAction(
                         _world.PlayerNeeds,
                         _world.PlacedItems,
-                        RoomWidth,
-                        RoomDepth,
+                        CurrentRoomWidth,
+                        CurrentRoomDepth,
                         ref _idleLifeRng);
                     if (decision.Action != IdleLifeActionKind.None)
                     {
@@ -1654,9 +1914,9 @@ namespace JogoIncremental
             SetRoomTvActiveVisual(false);
 
             Vector3 walkWorld = CellToWorldCenter(new GridCoord(
-                Mathf.Clamp(walkCell.X, 0, RoomWidth - 1),
-                Mathf.Clamp(walkCell.Z, 0, RoomDepth - 1)));
-            Vector3 lookWorld = new Vector3(RoomWidth * 0.5f, 0f, RoomDepth);
+                Mathf.Clamp(walkCell.X, 0, CurrentRoomWidth - 1),
+                Mathf.Clamp(walkCell.Z, 0, CurrentRoomDepth - 1)));
+            Vector3 lookWorld = new Vector3(CurrentRoomWidth * 0.5f, 0f, CurrentRoomDepth);
 
             if (targetFurnitureId > 0 && _visualsById.TryGetValue(targetFurnitureId, out PlacedStationVisual vis))
                 lookWorld = vis.Root.transform.position;
@@ -1728,16 +1988,25 @@ namespace JogoIncremental
                 OperatorTaskDecision candidateTask = _world.DecideNextOperatorTask(lockedStationId);
                 // Operador respeita silenciosamente a capacidade das estantes (o jogador descobre clicando nele para conversar!)
                 if (candidateTask.Kind == OperatorTaskKind.HarvestPot
-                    && !StorageShelfAndInventoryRules.HasRoomInCategory(_world.Storage, _world.Batches, StorageCategory.IntermediateStock, 1))
+                    && !StorageShelfAndInventoryRules.HasRoomInCategory(
+                        _world.Storage, _world.Batches, StorageCategory.IntermediateStock, BasementSliceRules.HarvestBudsPerPot))
                 {
                     _operatorAvatar.ClearWorkPose();
                     return;
                 }
-                if (candidateTask.Kind == OperatorTaskKind.PackBatch
-                    && !StorageShelfAndInventoryRules.HasRoomInCategory(_world.Storage, _world.Batches, StorageCategory.ReadyToSell, 1))
+                if (candidateTask.Kind == OperatorTaskKind.PackBatch)
                 {
-                    _operatorAvatar.ClearWorkPose();
-                    return;
+                    int targetIdx = _world.Batches.FindIndex(b => b.BatchId == candidateTask.TargetBatchId);
+                    bool canPackRoom = targetIdx >= 0
+                        ? StorageShelfAndInventoryRules.HasRoomForStageTransition(
+                            _world.Storage, _world.Batches, _world.Batches[targetIdx], BatchStage.Packaged)
+                        : StorageShelfAndInventoryRules.HasRoomInCategory(
+                            _world.Storage, _world.Batches, StorageCategory.ReadyToSell, 1);
+                    if (!canPackRoom)
+                    {
+                        _operatorAvatar.ClearWorkPose();
+                        return;
+                    }
                 }
 
                 _activeOperatorTask = candidateTask;
@@ -1753,7 +2022,7 @@ namespace JogoIncremental
 
                 if (_visualsById.TryGetValue(stationId, out PlacedStationVisual st))
                 {
-                    GridCoord front = RoomGridRules.ComputeInteractionCell(in st.Data);
+                    RoomGridRules.TryResolveInteractionCell(CurrentRoomWidth, CurrentRoomDepth, in st.Data, out GridCoord front);
                     AvatarWorkPose pose = st.Kind == BasementItemKind.ClayPot
                         ? AvatarWorkPose.CrouchingLowPot
                         : AvatarWorkPose.StandingBench;
@@ -1809,15 +2078,21 @@ namespace JogoIncremental
                 case OperatorTaskKind.HarvestPot:
                 {
                     PotStationState pot = FindPotState(task.TargetPotInstanceId);
-                    if (pot != null && pot.Phase == PotPhase.ReadyToHarvest)
+                    if (pot != null
+                        && pot.Phase == PotPhase.ReadyToHarvest
+                        && StorageShelfAndInventoryRules.HasRoomInCategory(
+                            _world.Storage, _world.Batches, StorageCategory.IntermediateStock, BasementSliceRules.HarvestBudsPerPot))
                     {
+                        var harvested = new List<ProductBatch>(BasementSliceRules.HarvestBudsPerPot);
                         BasementSliceRules.HarvestPotToBuds(
                             pot,
                             ref _nextBatchId,
                             opAcc,
                             hasGoldenZoneTalent: false,
-                            _world.Batches,
+                            harvested,
                             BasementSliceRules.HarvestBudsPerPot);
+                        for (int i = 0; i < harvested.Count; i++)
+                            StorageShelfAndInventoryRules.TryStoreBatchWithOverflow(_world.Storage, _world.Batches, harvested[i]);
                     }
                     break;
                 }
@@ -1825,18 +2100,37 @@ namespace JogoIncremental
                 {
                     for (int k = 0; k < BasementSliceRules.MaxBudsPerRefinementCycle; k++)
                     {
-                        int idx = _world.Batches.FindIndex(b => b.Stage == BatchStage.RawHarvest);
+                        int idx = FindBatchIndexInStage(BatchStage.RawHarvest);
                         if (idx < 0)
                             break;
-                        _world.Batches[idx] = BasementSliceRules.RefineInCuringRack(_world.Batches[idx], opAcc);
+                        ProductBatch source = _world.Batches[idx];
+                        if (!StorageShelfAndInventoryRules.HasRoomForStageTransition(_world.Storage, _world.Batches, source, BatchStage.Cured))
+                            break;
+                        ProductBatch cured = BasementSliceRules.RefineInCuringRack(source, opAcc);
+                        if (!StorageShelfAndInventoryRules.AssignBatchSlotWithOverflow(_world.Storage, _world.Batches, ref cured, replacingBatchId: source.BatchId))
+                            break;
+                        _world.Batches[idx] = cured;
                     }
                     break;
                 }
                 case OperatorTaskKind.PackBatch:
                 {
                     int idx = _world.Batches.FindIndex(b => b.BatchId == task.TargetBatchId && b.Stage != BatchStage.Packaged);
+                    if (idx < 0)
+                        idx = FindBestPackableBatchIndex();
                     if (idx >= 0)
-                        _world.Batches[idx] = BasementSliceRules.PackageBatch(_world.Batches[idx], opAcc);
+                    {
+                        ProductBatch source = _world.Batches[idx];
+                        if (StorageShelfAndInventoryRules.HasRoomForStageTransition(_world.Storage, _world.Batches, source, BatchStage.Packaged))
+                        {
+                            ProductBatch packed = BasementSliceRules.PackageBatch(source, opAcc);
+                            if (StorageShelfAndInventoryRules.AssignBatchSlotWithOverflow(_world.Storage, _world.Batches, ref packed, replacingBatchId: source.BatchId))
+                            {
+                                StorageShelfAndInventoryRules.TryConsumeEmptyZipPouch(_world.Storage);
+                                _world.Batches[idx] = packed;
+                            }
+                        }
+                    }
                     break;
                 }
             }
@@ -1870,6 +2164,7 @@ namespace JogoIncremental
             _wallMaterials.Clear();
             _wallCurrentHeights.Clear();
             _cassetteShelfRoot = null;
+            _targetCameraBoomMeters = IsometricCameraAndCutawayRules.ComputeIdealRoomBoomMeters(CurrentRoomWidth, CurrentRoomDepth);
             BuildRoomDioramaGeometry();
             RebuildCassetteTrophies();
             UpdateIsometricCamera(0f, snapImmediate: true);
@@ -1916,6 +2211,13 @@ namespace JogoIncremental
                 }
             }
             _nextInstanceId = maxId + 1;
+            int maxBatchId = 0;
+            for (int i = 0; i < _world.Batches.Count; i++)
+            {
+                if (_world.Batches[i].BatchId > maxBatchId)
+                    maxBatchId = _world.Batches[i].BatchId;
+            }
+            _nextBatchId = Math.Max(_nextBatchId, maxBatchId + 1);
             EnsureOperatorAvatarsMatchCount();
             EnsureActivePhoneOrders();
             RefreshRisksAndSynergies();
@@ -2069,6 +2371,7 @@ namespace JogoIncremental
                     {
                         StorageCategory.PrimaryInputs => new Color(0.95f, 0.72f, 0.24f),     // Âmbar = Insumos
                         StorageCategory.IntermediateStock => new Color(0.32f, 0.86f, 0.44f), // Verde = Em Processo
+                        StorageCategory.General => new Color(0.84f, 0.56f, 0.96f),           // Lilás-Violeta = Estante Geral
                         _ => new Color(0.24f, 0.84f, 0.96f),                                 // Ciano = Prontos
                     };
                 }
@@ -2133,7 +2436,7 @@ namespace JogoIncremental
 
             string refusal = string.Empty;
             bool isMoving = _buildToolMode == BuildToolMode.Move && _movingFurnitureInstanceId > 0;
-            bool hasCash = isMoving || _world.MoneyDollars >= spec.CostDollars;
+            bool hasOwnedOrMoving = isMoving || _world.Storage.GetOwnedFurnitureCount(_selectedBuildKind) > 0;
             bool gridOk;
             if (isMoving)
             {
@@ -2149,10 +2452,10 @@ namespace JogoIncremental
             {
                 gridOk = RoomGridRules.CanPlaceItem(CurrentRoomWidth, CurrentRoomDepth, DoorCell, in cand, _world.PlacedItems, out refusal);
             }
-            if (!hasCash)
-                refusal = "ui.not_enough_money";
+            if (!hasOwnedOrMoving)
+                refusal = "build.err.none_in_inventory";
 
-            bool canPlace = hasCash && gridOk;
+            bool canPlace = hasOwnedOrMoving && gridOk;
             if (!string.Equals(_lastBuildGhostRefusalKey, refusal, StringComparison.Ordinal))
             {
                 _lastBuildGhostRefusalKey = refusal;
@@ -2223,11 +2526,17 @@ namespace JogoIncremental
                 ? _targetCameraYawDeg
                 : IsometricCameraAndCutawayRules.DampAngleDeg(_cameraYawDeg, _targetCameraYawDeg, 10f, dt);
 
+            _cameraBoomMeters = snapImmediate
+                ? _targetCameraBoomMeters
+                : Mathf.Lerp(_cameraBoomMeters, _targetCameraBoomMeters, Mathf.Clamp01(dt * 8f));
+
             Vec2 desiredFocus = _activeViewMode switch
             {
                 RoomCameraViewMode.RainyAlley => new Vec2(40f, 3f),
                 RoomCameraViewMode.ConvenienceStore => new Vec2(80f, 3f),
                 RoomCameraViewMode.NightPlaza => new Vec2(120f, 3f),
+                RoomCameraViewMode.HardwareShop => new Vec2(160f, 3f),
+                RoomCameraViewMode.UndergroundShop => new Vec2(200f, 3f),
                 _ => new Vec2(CurrentRoomWidth * 0.5f, CurrentRoomDepth * 0.5f),
             };
 
@@ -2237,7 +2546,7 @@ namespace JogoIncremental
 
             IsometricCameraPose pose = IsometricCameraAndCutawayRules.ComputeCameraPose(
                 focusPointXZ: _currentCameraFocusXZ,
-                focusBounds: new RectXZ(0f, 0f, 128f, Mathf.Max(CurrentRoomDepth, 8)),
+                focusBounds: new RectXZ(0f, 0f, 210f, Mathf.Max(CurrentRoomDepth, 8)),
                 yawDegrees: _cameraYawDeg,
                 pitchDegrees: IsometricCameraAndCutawayRules.DefaultPitchDegrees,
                 fovDegrees: IsometricCameraAndCutawayRules.DefaultFovDegrees,
@@ -2268,42 +2577,57 @@ namespace JogoIncremental
             }
         }
 
+        bool TryInstantiateDioramaFbx(string resourcePath, string instanceName, Transform parent)
+        {
+            GameObject prefab = Resources.Load<GameObject>(resourcePath);
+            if (prefab == null)
+                return false;
+
+            GameObject inst = Instantiate(prefab, parent, false);
+            inst.name = instanceName;
+            inst.transform.localPosition = new Vector3(3.0f, 0f, 3.0f);
+            inst.transform.localRotation = Quaternion.identity;
+            return true;
+        }
+
         void BuildConvenienceStoreDioramaGeometry()
         {
             _convenienceGeometryRoot = new GameObject("ConvenienceStoreScreen3D").transform;
             _convenienceGeometryRoot.SetParent(transform, false);
             _convenienceGeometryRoot.position = new Vector3(77f, 0f, 0f);
 
-            Material tileFloor = LoFiMaterialPalette.GetLit("MartFloor", new Color(0.24f, 0.25f, 0.28f), 0.45f);
-            Material martWall = LoFiMaterialPalette.GetLit("MartWall", new Color(0.18f, 0.22f, 0.24f), 0.25f);
-            Material neonGreen = LoFiMaterialPalette.GetLit("MartNeon24h", new Color(0.26f, 0.94f, 0.58f), 0.75f, 0.1f, new Color(0.10f, 0.55f, 0.28f));
-            Material coolerGlass = LoFiMaterialPalette.GetLit("MartCoolerGlow", new Color(0.45f, 0.85f, 1.0f), 0.85f, 0.1f, new Color(0.15f, 0.38f, 0.55f));
-            Material shelfWood = LoFiMaterialPalette.GetLit("MartShelf", new Color(0.40f, 0.28f, 0.18f), 0.30f);
-            Material counterMat = LoFiMaterialPalette.GetLit("MartCounter", new Color(0.32f, 0.34f, 0.38f), 0.40f);
+            if (!TryInstantiateDioramaFbx("Art/Models/Conveniencia24h_Diorama", "Conveniencia24h_DioramaMesh", _convenienceGeometryRoot))
+            {
+                Material tileFloor = LoFiMaterialPalette.GetLit("MartFloor", new Color(0.24f, 0.25f, 0.28f), 0.45f);
+                Material martWall = LoFiMaterialPalette.GetLit("MartWall", new Color(0.18f, 0.22f, 0.24f), 0.25f);
+                Material neonGreen = LoFiMaterialPalette.GetLit("MartNeon24h", new Color(0.26f, 0.94f, 0.58f), 0.75f, 0.1f, new Color(0.10f, 0.55f, 0.28f));
+                Material coolerGlass = LoFiMaterialPalette.GetLit("MartCoolerGlow", new Color(0.45f, 0.85f, 1.0f), 0.85f, 0.1f, new Color(0.15f, 0.38f, 0.55f));
+                Material shelfWood = LoFiMaterialPalette.GetLit("MartShelf", new Color(0.40f, 0.28f, 0.18f), 0.30f);
+                Material counterMat = LoFiMaterialPalette.GetLit("MartCounter", new Color(0.32f, 0.34f, 0.38f), 0.40f);
 
-            LoFiMaterialPalette.CreateStyledPrimitive(
-                PrimitiveType.Cube, "MartFloorSlab", _convenienceGeometryRoot,
-                new Vector3(3f, -0.05f, 3f), new Vector3(6.8f, 0.10f, 6.2f), tileFloor);
-            LoFiMaterialPalette.CreateStyledPrimitive(
-                PrimitiveType.Cube, "MartBackWall", _convenienceGeometryRoot,
-                new Vector3(3f, 1.50f, 5.95f), new Vector3(6.8f, 3.0f, 0.20f), martWall);
-            LoFiMaterialPalette.CreateStyledPrimitive(
-                PrimitiveType.Cube, "MartNeonSign24h", _convenienceGeometryRoot,
-                new Vector3(3.0f, 2.38f, 5.80f), new Vector3(2.2f, 0.26f, 0.08f), neonGreen);
+                LoFiMaterialPalette.CreateStyledPrimitive(
+                    PrimitiveType.Cube, "MartFloorSlab", _convenienceGeometryRoot,
+                    new Vector3(3f, -0.05f, 3f), new Vector3(6.8f, 0.10f, 6.2f), tileFloor);
+                LoFiMaterialPalette.CreateStyledPrimitive(
+                    PrimitiveType.Cube, "MartBackWall", _convenienceGeometryRoot,
+                    new Vector3(3f, 1.50f, 5.95f), new Vector3(6.8f, 3.0f, 0.20f), martWall);
+                LoFiMaterialPalette.CreateStyledPrimitive(
+                    PrimitiveType.Cube, "MartNeonSign24h", _convenienceGeometryRoot,
+                    new Vector3(3.0f, 2.38f, 5.80f), new Vector3(2.2f, 0.26f, 0.08f), neonGreen);
 
-            // Geladeiras iluminadas de bebidas + prateleira de lámens/sanduíches + balcão
-            LoFiMaterialPalette.CreateStyledPrimitive(
-                PrimitiveType.Cube, "DrinkCoolerA", _convenienceGeometryRoot,
-                new Vector3(1.2f, 0.95f, 5.45f), new Vector3(1.1f, 1.90f, 0.65f), coolerGlass);
-            LoFiMaterialPalette.CreateStyledPrimitive(
-                PrimitiveType.Cube, "DrinkCoolerB", _convenienceGeometryRoot,
-                new Vector3(2.45f, 0.95f, 5.45f), new Vector3(1.1f, 1.90f, 0.65f), coolerGlass);
-            LoFiMaterialPalette.CreateStyledPrimitive(
-                PrimitiveType.Cube, "SnackShelf", _convenienceGeometryRoot,
-                new Vector3(4.5f, 0.72f, 4.9f), new Vector3(1.8f, 1.44f, 0.55f), shelfWood);
-            LoFiMaterialPalette.CreateStyledPrimitive(
-                PrimitiveType.Cube, "CheckoutCounter", _convenienceGeometryRoot,
-                new Vector3(2.0f, 0.52f, 2.8f), new Vector3(2.2f, 1.04f, 0.75f), counterMat);
+                LoFiMaterialPalette.CreateStyledPrimitive(
+                    PrimitiveType.Cube, "DrinkCoolerA", _convenienceGeometryRoot,
+                    new Vector3(1.2f, 0.95f, 5.45f), new Vector3(1.1f, 1.90f, 0.65f), coolerGlass);
+                LoFiMaterialPalette.CreateStyledPrimitive(
+                    PrimitiveType.Cube, "DrinkCoolerB", _convenienceGeometryRoot,
+                    new Vector3(2.45f, 0.95f, 5.45f), new Vector3(1.1f, 1.90f, 0.65f), coolerGlass);
+                LoFiMaterialPalette.CreateStyledPrimitive(
+                    PrimitiveType.Cube, "SnackShelf", _convenienceGeometryRoot,
+                    new Vector3(4.5f, 0.72f, 4.9f), new Vector3(1.8f, 1.44f, 0.55f), shelfWood);
+                LoFiMaterialPalette.CreateStyledPrimitive(
+                    PrimitiveType.Cube, "CheckoutCounter", _convenienceGeometryRoot,
+                    new Vector3(2.0f, 0.52f, 2.8f), new Vector3(2.2f, 1.04f, 0.75f), counterMat);
+            }
 
             // Atendente da Conveniência 24h atrás do balcão
             var clerkGo = new GameObject("ConvenienceClerkAvatar");
@@ -2329,31 +2653,33 @@ namespace JogoIncremental
             _alleyGeometryRoot.SetParent(transform, false);
             _alleyGeometryRoot.position = new Vector3(37f, 0f, 0f);
 
-            Material wetAsphalt = LoFiMaterialPalette.GetLit("WetAsphalt", new Color(0.11f, 0.12f, 0.15f), 0.78f, 0.15f);
-            Material alleyBrick = LoFiMaterialPalette.GetLit("AlleyBrick", new Color(0.22f, 0.17f, 0.16f), 0.25f);
-            Material poleSteel = LoFiMaterialPalette.GetLit("LampPostSteel", new Color(0.20f, 0.22f, 0.26f), 0.55f, 0.7f);
-            Material sodiumBulb = LoFiMaterialPalette.GetLit("SodiumGlow", new Color(1.0f, 0.74f, 0.34f), 0.6f, 0.1f, new Color(0.95f, 0.58f, 0.18f));
-            Material neonSign = LoFiMaterialPalette.GetLit("NeonViolet", new Color(0.75f, 0.32f, 0.95f), 0.7f, 0.1f, new Color(0.65f, 0.20f, 0.88f));
+            if (!TryInstantiateDioramaFbx("Art/Models/BecoChuvoso_Diorama", "BecoChuvoso_DioramaMesh", _alleyGeometryRoot))
+            {
+                Material wetAsphalt = LoFiMaterialPalette.GetLit("WetAsphalt", new Color(0.11f, 0.12f, 0.15f), 0.78f, 0.15f);
+                Material alleyBrick = LoFiMaterialPalette.GetLit("AlleyBrick", new Color(0.22f, 0.17f, 0.16f), 0.25f);
+                Material poleSteel = LoFiMaterialPalette.GetLit("LampPostSteel", new Color(0.20f, 0.22f, 0.26f), 0.55f, 0.7f);
+                Material sodiumBulb = LoFiMaterialPalette.GetLit("SodiumGlow", new Color(1.0f, 0.74f, 0.34f), 0.6f, 0.1f, new Color(0.95f, 0.58f, 0.18f));
+                Material neonSign = LoFiMaterialPalette.GetLit("NeonViolet", new Color(0.75f, 0.32f, 0.95f), 0.7f, 0.1f, new Color(0.65f, 0.20f, 0.88f));
 
-            LoFiMaterialPalette.CreateStyledPrimitive(
-                PrimitiveType.Cube, "WetAsphaltGround", _alleyGeometryRoot,
-                new Vector3(3f, -0.05f, 3f), new Vector3(7.0f, 0.10f, 6.4f), wetAsphalt);
+                LoFiMaterialPalette.CreateStyledPrimitive(
+                    PrimitiveType.Cube, "WetAsphaltGround", _alleyGeometryRoot,
+                    new Vector3(3f, -0.05f, 3f), new Vector3(7.0f, 0.10f, 6.4f), wetAsphalt);
 
-            LoFiMaterialPalette.CreateStyledPrimitive(
-                PrimitiveType.Cube, "AlleyBackBrickWall", _alleyGeometryRoot,
-                new Vector3(3f, 1.55f, 5.9f), new Vector3(7.0f, 3.1f, 0.24f), alleyBrick);
+                LoFiMaterialPalette.CreateStyledPrimitive(
+                    PrimitiveType.Cube, "AlleyBackBrickWall", _alleyGeometryRoot,
+                    new Vector3(3f, 1.55f, 5.9f), new Vector3(7.0f, 3.1f, 0.24f), alleyBrick);
 
-            LoFiMaterialPalette.CreateStyledPrimitive(
-                PrimitiveType.Cube, "AlleyNeonBar", _alleyGeometryRoot,
-                new Vector3(1.6f, 2.25f, 5.74f), new Vector3(1.8f, 0.18f, 0.08f), neonSign);
+                LoFiMaterialPalette.CreateStyledPrimitive(
+                    PrimitiveType.Cube, "AlleyNeonBar", _alleyGeometryRoot,
+                    new Vector3(1.6f, 2.25f, 5.74f), new Vector3(1.8f, 0.18f, 0.08f), neonSign);
 
-            // Poste de luz amarela quente + luminária
-            LoFiMaterialPalette.CreateStyledPrimitive(
-                PrimitiveType.Cylinder, "StreetLampPole", _alleyGeometryRoot,
-                new Vector3(4.5f, 1.55f, 4.8f), new Vector3(0.12f, 1.55f, 0.12f), poleSteel);
-            LoFiMaterialPalette.CreateStyledPrimitive(
-                PrimitiveType.Sphere, "StreetLampBulb", _alleyGeometryRoot,
-                new Vector3(4.2f, 2.95f, 4.5f), Vector3.one * 0.26f, sodiumBulb);
+                LoFiMaterialPalette.CreateStyledPrimitive(
+                    PrimitiveType.Cylinder, "StreetLampPole", _alleyGeometryRoot,
+                    new Vector3(4.5f, 1.55f, 4.8f), new Vector3(0.12f, 1.55f, 0.12f), poleSteel);
+                LoFiMaterialPalette.CreateStyledPrimitive(
+                    PrimitiveType.Sphere, "StreetLampBulb", _alleyGeometryRoot,
+                    new Vector3(4.2f, 2.95f, 4.5f), Vector3.one * 0.26f, sodiumBulb);
+            }
 
             var alleyLightGo = new GameObject("SodiumStreetLight");
             alleyLightGo.transform.SetParent(_alleyGeometryRoot, false);
@@ -2385,15 +2711,22 @@ namespace JogoIncremental
             _plazaGeometryRoot.SetParent(transform, false);
             _plazaGeometryRoot.position = new Vector3(117f, 0f, 0f);
 
-            Material stone = LoFiMaterialPalette.GetLit("PlazaCobble", new Color(0.16f, 0.17f, 0.21f), 0.52f);
-            Material truckBody = LoFiMaterialPalette.GetLit("FoodTruckBody", new Color(0.22f, 0.44f, 0.48f), 0.48f, 0.25f);
-            Material awning = LoFiMaterialPalette.GetLit("FoodTruckAwning", new Color(0.92f, 0.56f, 0.22f), 0.30f);
-            Material neonAmber = LoFiMaterialPalette.GetLit("PlazaNeonAmber", new Color(1.0f, 0.78f, 0.28f), 0.72f, 0.1f, new Color(0.85f, 0.52f, 0.10f));
-            Material benchWood = LoFiMaterialPalette.GetLit("PlazaBenchWood", new Color(0.42f, 0.28f, 0.18f), 0.30f);
+            if (!TryInstantiateDioramaFbx("Art/Models/PracaNoturna_Diorama", "PracaNoturna_DioramaMesh", _plazaGeometryRoot))
+            {
+                Material stone = LoFiMaterialPalette.GetLit("PlazaCobble", new Color(0.16f, 0.17f, 0.21f), 0.52f);
+                Material benchWood = LoFiMaterialPalette.GetLit("PlazaBenchWood", new Color(0.42f, 0.28f, 0.18f), 0.30f);
 
-            LoFiMaterialPalette.CreateStyledPrimitive(
-                PrimitiveType.Cube, "PlazaGround", _plazaGeometryRoot,
-                new Vector3(3f, -0.05f, 3f), new Vector3(7.6f, 0.10f, 6.8f), stone);
+                LoFiMaterialPalette.CreateStyledPrimitive(
+                    PrimitiveType.Cube, "PlazaGround", _plazaGeometryRoot,
+                    new Vector3(3f, -0.05f, 3f), new Vector3(7.6f, 0.10f, 6.8f), stone);
+                LoFiMaterialPalette.CreateStyledPrimitive(
+                    PrimitiveType.Cube, "PlazaBenchSeat", _plazaGeometryRoot,
+                    new Vector3(1.5f, 0.36f, 2.2f), new Vector3(1.6f, 0.12f, 0.52f), benchWood);
+                LoFiMaterialPalette.CreateStyledPrimitive(
+                    PrimitiveType.Cube, "PlazaTableTop", _plazaGeometryRoot,
+                    new Vector3(4.8f, 0.65f, 2.3f), new Vector3(1.1f, 0.10f, 1.1f), benchWood);
+            }
+
             // Food-Truck Lo-Fi Blender 4.5 (ou fallback graybox) iluminado no fundo da praça!
             GameObject truckPrefab = Resources.Load<GameObject>("Art/Models/FoodTruck_LoFi");
             if (truckPrefab != null)
@@ -2405,6 +2738,9 @@ namespace JogoIncremental
             }
             else
             {
+                Material truckBody = LoFiMaterialPalette.GetLit("FoodTruckBody", new Color(0.22f, 0.44f, 0.48f), 0.48f, 0.25f);
+                Material awning = LoFiMaterialPalette.GetLit("FoodTruckAwning", new Color(0.92f, 0.56f, 0.22f), 0.30f);
+                Material neonAmber = LoFiMaterialPalette.GetLit("PlazaNeonAmber", new Color(1.0f, 0.78f, 0.28f), 0.72f, 0.1f, new Color(0.85f, 0.52f, 0.10f));
                 LoFiMaterialPalette.CreateStyledPrimitive(
                     PrimitiveType.Cube, "FoodTruckCabin", _plazaGeometryRoot,
                     new Vector3(3.2f, 1.15f, 5.1f), new Vector3(3.8f, 2.1f, 1.8f), truckBody);
@@ -2415,13 +2751,6 @@ namespace JogoIncremental
                     PrimitiveType.Cube, "FoodTruckWindowGlow", _plazaGeometryRoot,
                     new Vector3(3.2f, 1.32f, 4.18f), new Vector3(2.4f, 0.72f, 0.08f), neonAmber);
             }
-            // Banco de praça + mesinha
-            LoFiMaterialPalette.CreateStyledPrimitive(
-                PrimitiveType.Cube, "PlazaBenchSeat", _plazaGeometryRoot,
-                new Vector3(1.5f, 0.36f, 2.2f), new Vector3(1.6f, 0.12f, 0.52f), benchWood);
-            LoFiMaterialPalette.CreateStyledPrimitive(
-                PrimitiveType.Cube, "PlazaTableTop", _plazaGeometryRoot,
-                new Vector3(4.8f, 0.65f, 2.3f), new Vector3(1.1f, 0.10f, 1.1f), benchWood);
 
             var plazaLightGo = new GameObject("PlazaWarmStringLight");
             plazaLightGo.transform.SetParent(_plazaGeometryRoot, false);
@@ -2446,13 +2775,101 @@ namespace JogoIncremental
             pc.height = 1.45f;
         }
 
+        void BuildHardwareShopDioramaGeometry()
+        {
+            _hardwareShopGeometryRoot = new GameObject("HardwareShopScreen3D").transform;
+            _hardwareShopGeometryRoot.SetParent(transform, false);
+            _hardwareShopGeometryRoot.position = new Vector3(157f, 0f, 0f);
+
+            if (!TryInstantiateDioramaFbx("Art/Models/LojaMoveis_Diorama", "LojaMoveis_DioramaMesh", _hardwareShopGeometryRoot))
+            {
+                Material floorWood = LoFiMaterialPalette.GetLit("HwFloorWood", new Color(0.45f, 0.30f, 0.19f), 0.34f);
+                Material wallBrick = LoFiMaterialPalette.GetLit("HwLightBrick", new Color(0.62f, 0.52f, 0.44f), 0.25f);
+                Material counterWood = LoFiMaterialPalette.GetLit("HwCounterWood", new Color(0.38f, 0.25f, 0.16f), 0.35f);
+                Material brassSign = LoFiMaterialPalette.GetLit("HwBrassSign", new Color(0.95f, 0.72f, 0.30f), 0.72f, 0.2f, new Color(0.65f, 0.42f, 0.12f));
+
+                LoFiMaterialPalette.CreateStyledPrimitive(
+                    PrimitiveType.Cube, "HardwareFloorSlab", _hardwareShopGeometryRoot,
+                    new Vector3(3f, -0.05f, 3f), new Vector3(7.0f, 0.10f, 6.2f), floorWood);
+                LoFiMaterialPalette.CreateStyledPrimitive(
+                    PrimitiveType.Cube, "HardwareBackWall", _hardwareShopGeometryRoot,
+                    new Vector3(3f, 1.50f, 5.95f), new Vector3(7.0f, 3.0f, 0.24f), wallBrick);
+                LoFiMaterialPalette.CreateStyledPrimitive(
+                    PrimitiveType.Cube, "HardwareCounter", _hardwareShopGeometryRoot,
+                    new Vector3(2.2f, 0.50f, 2.66f), new Vector3(2.2f, 1.00f, 0.76f), counterWood);
+                LoFiMaterialPalette.CreateStyledPrimitive(
+                    PrimitiveType.Cube, "HardwareSignGlow", _hardwareShopGeometryRoot,
+                    new Vector3(2.85f, 2.55f, 5.78f), new Vector3(2.2f, 0.32f, 0.08f), brassSign);
+            }
+
+            var clerkGo = new GameObject("HardwareShopClerkAvatar");
+            clerkGo.transform.SetParent(_hardwareShopGeometryRoot, false);
+            clerkGo.transform.localPosition = new Vector3(2.2f, 0f, 3.50f);
+            clerkGo.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            var clerk = clerkGo.AddComponent<AlchemistAvatarView>();
+            clerk.BuildVisuals(isOperatorHelper: true, operatorSlotIndex: 0);
+
+            var hwLightGo = new GameObject("HardwareWarmShowroomLight");
+            hwLightGo.transform.SetParent(_hardwareShopGeometryRoot, false);
+            hwLightGo.transform.localPosition = new Vector3(3.0f, 2.7f, 3.2f);
+            var hl = hwLightGo.AddComponent<Light>();
+            hl.type = LightType.Point;
+            hl.color = new Color(1.0f, 0.86f, 0.62f);
+            hl.intensity = 3.4f;
+            hl.range = 12f;
+        }
+
+        void BuildUndergroundShopDioramaGeometry()
+        {
+            _undergroundShopGeometryRoot = new GameObject("UndergroundShopScreen3D").transform;
+            _undergroundShopGeometryRoot.SetParent(transform, false);
+            _undergroundShopGeometryRoot.position = new Vector3(197f, 0f, 0f);
+
+            if (!TryInstantiateDioramaFbx("Art/Models/PontoUnderground_Diorama", "PontoUnderground_DioramaMesh", _undergroundShopGeometryRoot))
+            {
+                Material darkConcrete = LoFiMaterialPalette.GetLit("UgConcreteFloor", new Color(0.15f, 0.17f, 0.20f), 0.68f, 0.12f);
+                Material bunkerWall = LoFiMaterialPalette.GetLit("UgBunkerWall", new Color(0.12f, 0.14f, 0.17f), 0.25f);
+                Material steelCase = LoFiMaterialPalette.GetLit("UgSteelCase", new Color(0.18f, 0.21f, 0.26f), 0.55f, 0.65f);
+                Material emeraldNeon = LoFiMaterialPalette.GetLit("UgEmeraldNeon", new Color(0.28f, 0.95f, 0.58f), 0.78f, 0.1f, new Color(0.15f, 0.75f, 0.38f));
+
+                LoFiMaterialPalette.CreateStyledPrimitive(
+                    PrimitiveType.Cube, "UndergroundFloorSlab", _undergroundShopGeometryRoot,
+                    new Vector3(3f, -0.05f, 3f), new Vector3(7.0f, 0.10f, 6.2f), darkConcrete);
+                LoFiMaterialPalette.CreateStyledPrimitive(
+                    PrimitiveType.Cube, "UndergroundBackWall", _undergroundShopGeometryRoot,
+                    new Vector3(3f, 1.50f, 5.95f), new Vector3(7.0f, 3.0f, 0.24f), bunkerWall);
+                LoFiMaterialPalette.CreateStyledPrimitive(
+                    PrimitiveType.Cube, "UndergroundVitrineCounter", _undergroundShopGeometryRoot,
+                    new Vector3(3.0f, 0.45f, 2.82f), new Vector3(2.4f, 0.90f, 0.84f), steelCase);
+                LoFiMaterialPalette.CreateStyledPrimitive(
+                    PrimitiveType.Cube, "UndergroundEmeraldBar", _undergroundShopGeometryRoot,
+                    new Vector3(3.0f, 2.50f, 5.78f), new Vector3(2.0f, 0.14f, 0.08f), emeraldNeon);
+            }
+
+            var kaelGo = new GameObject("UndergroundContactKaelAvatar");
+            kaelGo.transform.SetParent(_undergroundShopGeometryRoot, false);
+            kaelGo.transform.localPosition = new Vector3(3.0f, 0f, 3.80f);
+            kaelGo.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            var kael = kaelGo.AddComponent<AlchemistAvatarView>();
+            kael.BuildVisuals(isOperatorHelper: true, operatorSlotIndex: 1);
+
+            var ugLightGo = new GameObject("UndergroundEmeraldPointLight");
+            ugLightGo.transform.SetParent(_undergroundShopGeometryRoot, false);
+            ugLightGo.transform.localPosition = new Vector3(3.0f, 2.6f, 3.2f);
+            var ul = ugLightGo.AddComponent<Light>();
+            ul.type = LightType.Point;
+            ul.color = new Color(0.52f, 0.94f, 0.72f);
+            ul.intensity = 3.5f;
+            ul.range = 12f;
+        }
+
         void RebuildCassetteTrophies()
         {
             if (_cassetteShelfRoot == null && _roomGeometryRoot != null)
             {
                 _cassetteShelfRoot = new GameObject("LoFiCassetteTrophyShelf").transform;
                 _cassetteShelfRoot.SetParent(_roomGeometryRoot, false);
-                _cassetteShelfRoot.localPosition = new Vector3(1.2f, 1.65f, 5.88f);
+                _cassetteShelfRoot.localPosition = new Vector3(1.2f, 1.65f, CurrentRoomDepth - 0.12f);
                 LoFiMaterialPalette.CreateStyledPrimitive(
                     PrimitiveType.Cube, "WoodShelf", _cassetteShelfRoot,
                     Vector3.zero, new Vector3(1.6f, 0.06f, 0.22f),
@@ -2554,17 +2971,16 @@ namespace JogoIncremental
             _world.Pots.Find(p => p.InstanceId == instanceId);
 
         int FindBatchIndexInStage(BatchStage stage) =>
-            _world.Batches.FindIndex(b => b.Stage == stage);
+            StorageShelfAndInventoryRules.FindBatchIndexWithGeneralPriority(
+                _world.Batches,
+                b => b.Stage == stage,
+                _ => 0f);
 
-        int FindBestPackableBatchIndex()
-        {
-            // Prefere embalar os mais refinados primeiro (Infused -> Cured -> RawHarvest)
-            int inf = FindBatchIndexInStage(BatchStage.Infused);
-            if (inf >= 0) return inf;
-            int cur = FindBatchIndexInStage(BatchStage.Cured);
-            if (cur >= 0) return cur;
-            return FindBatchIndexInStage(BatchStage.RawHarvest);
-        }
+        int FindBestPackableBatchIndex(int excludeBatchId = 0) =>
+            StorageShelfAndInventoryRules.FindBatchIndexWithGeneralPriority(
+                _world.Batches,
+                b => b.Stage != BatchStage.Packaged && (excludeBatchId == 0 || b.BatchId != excludeBatchId),
+                b => (float)b.Stage * 100f + b.QualityScore);
 
         public static Vector3 CellToWorldCenter(GridCoord c) =>
             new Vector3(c.X + 0.5f, 0f, c.Z + 0.5f);

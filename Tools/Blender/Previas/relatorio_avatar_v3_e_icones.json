@@ -1,0 +1,176 @@
+{
+  "avatar_v3": {
+    "fbx": "C:\\ProjetoGame\\JogoIncrimental\\JogoIncremental\\Assets\\_Game\\Resources\\Art\\Models\\AvatarAlquimista_LoFi.fbx",
+    "preview": "C:\\ProjetoGame\\JogoIncrimental\\JogoIncremental\\Tools\\Blender\\Previas\\AvatarV3_Closeups_e_Vistas.png",
+    "pre_export": {
+      "min_blender": [
+        -0.2775,
+        -0.1823,
+        0.0
+      ],
+      "max_blender": [
+        0.2775,
+        0.2016,
+        1.338
+      ],
+      "dims_m": [
+        0.555,
+        0.3839,
+        1.338
+      ],
+      "tris": 122868
+    },
+    "roundtrip": {
+      "imported_count": 6,
+      "expected_names_ok": true,
+      "stats_after_import": {
+        "min_blender": [
+          -0.2775,
+          -0.1823,
+          0.0
+        ],
+        "max_blender": [
+          0.2775,
+          0.2016,
+          1.338
+        ],
+        "dims_m": [
+          0.555,
+          0.3839,
+          1.338
+        ],
+        "tris": 122868
+      },
+      "parts": {
+        "Head": {
+          "loc": [
+            0.0,
+            0.0,
+            0.8703
+          ],
+          "rot_deg": [
+            90.0,
+            -0.0,
+            0.0
+          ],
+          "mats": [
+            "Mat_SkinWarm",
+            "Mat_EyeSclera",
+            "Mat_EyeIris",
+            "Mat_EyePupil",
+            "Mat_EyeHighlight",
+            "Mat_HairDark",
+            "Mat_MouthLine",
+            "Mat_BeanieTerracotta",
+            "Mat_TrimMustard",
+            "Mat_Headphones",
+            "Mat_HeadphonePad",
+            "Mat_Brass",
+            "Mat_HeadphoneGlow"
+          ]
+        },
+        "LeftArm": {
+          "loc": [
+            0.162,
+            0.004,
+            0.7953
+          ],
+          "rot_deg": [
+            90.0,
+            -0.0,
+            0.0
+          ],
+          "mats": [
+            "Mat_ClothHoodie",
+            "Mat_TrimMustard",
+            "Mat_SkinWarm"
+          ]
+        },
+        "LeftLeg": {
+          "loc": [
+            0.092,
+            0.0,
+            0.4803
+          ],
+          "rot_deg": [
+            90.0,
+            -0.0,
+            0.0
+          ],
+          "mats": [
+            "Mat_ClothPants",
+            "Mat_ClothPantsCuff",
+            "Mat_SockCream",
+            "Mat_SneakerSole",
+            "Mat_SneakerMain",
+            "Mat_SneakerAccent",
+            "Mat_SneakerLace"
+          ]
+        },
+        "RightArm": {
+          "loc": [
+            -0.162,
+            0.004,
+            0.7953
+          ],
+          "rot_deg": [
+            90.0,
+            -0.0,
+            0.0
+          ],
+          "mats": [
+            "Mat_ClothHoodie",
+            "Mat_TrimMustard",
+            "Mat_SkinWarm"
+          ]
+        },
+        "RightLeg": {
+          "loc": [
+            -0.092,
+            0.0,
+            0.4803
+          ],
+          "rot_deg": [
+            90.0,
+            -0.0,
+            0.0
+          ],
+          "mats": [
+            "Mat_ClothPants",
+            "Mat_ClothPantsCuff",
+            "Mat_SockCream",
+            "Mat_SneakerSole",
+            "Mat_SneakerMain",
+            "Mat_SneakerAccent",
+            "Mat_SneakerLace"
+          ]
+        },
+        "Torso": {
+          "loc": [
+            0.0,
+            0.0,
+            0.4803
+          ],
+          "rot_deg": [
+            90.0,
+            -0.0,
+            0.0
+          ],
+          "mats": [
+            "Mat_ClothHoodie",
+            "Mat_TrimMustard",
+            "Mat_HoodInner",
+            "Mat_LeatherApron",
+            "Mat_LeatherDark",
+            "Mat_Brass",
+            "Mat_NotebookCover",
+            "Mat_NotebookPaper",
+            "Mat_VialCyan",
+            "Mat_VialEmerald",
+            "Mat_Cork"
+          ]
+        }
+      }
+    }
+  }
+}

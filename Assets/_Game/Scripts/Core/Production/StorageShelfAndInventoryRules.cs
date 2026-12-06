@@ -8,6 +8,7 @@ namespace JogoIncremental.Core
         PrimaryInputs = 0,     // Terra, sementes (3 cepas), fertilizante, base de cozinha, saquinhos
         IntermediateStock = 1, // Brotos colhidos, curados, infusionados (em processo)
         ReadyToSell = 2,       // Pacotes ziplock embalados + brownies/comestíveis prontos
+        General = 3,           // Estante Geral (overflow de qualquer categoria, prioridade de consumo)
     }
 
     public enum PrimaryInputKind : byte
@@ -60,7 +61,7 @@ namespace JogoIncremental.Core
     }
 
     /// <summary>
-    /// Estado de estoque das 3 categorias (Insumos Primários / Em Processo / Prontos para Venda) + atribuições das estantes.
+    /// Estado de estoque das 4 categorias (Insumos Primários / Em Processo / Prontos para Venda / Estante Geral) + atribuições das estantes.
     /// </summary>
     public sealed class StorageInventoryState
     {
@@ -71,8 +72,32 @@ namespace JogoIncremental.Core
         public int FertilizerPacks { get; set; } = 1;
         public int KitchenBases { get; set; } = 1;
         public int EmptyZipPouches { get; set; } = 6;
+
+        // Parcela dos insumos primários armazenada na Estante Geral (mantendo os totais acima como Total = Dedicado + Geral).
+        public int GeneralSoilBags { get; set; }
+        public int GeneralSeedsBrisaVerde { get; set; }
+        public int GeneralSeedsNevoaRoxa { get; set; }
+        public int GeneralSeedsAmbarLoFi { get; set; }
+        public int GeneralFertilizerPacks { get; set; }
+        public int GeneralKitchenBases { get; set; }
+        public int GeneralEmptyZipPouches { get; set; }
+
         public CannabisStrainId SelectedPlantStrain { get; set; } = CannabisStrainId.BrisaVerde;
         public List<StorageShelfAssignment> Shelves { get; set; } = new List<StorageShelfAssignment>();
+        public Dictionary<string, int> OwnedFurnitureByItemId { get; set; } = new Dictionary<string, int>(StringComparer.Ordinal);
+
+        public int GetOwnedFurnitureCount(BasementItemKind kind)
+        {
+            string itemId = BasementCatalog.GetSpec(kind).ItemId;
+            return OwnedFurnitureByItemId.TryGetValue(itemId, out int c) ? Math.Max(0, c) : 0;
+        }
+
+        public void AddOwnedFurniture(BasementItemKind kind, int delta)
+        {
+            string itemId = BasementCatalog.GetSpec(kind).ItemId;
+            int next = Math.Max(0, GetOwnedFurnitureCount(kind) + delta);
+            OwnedFurnitureByItemId[itemId] = next;
+        }
 
         public int GetPrimaryCount(PrimaryInputKind kind)
         {
@@ -102,10 +127,54 @@ namespace JogoIncremental.Core
                 case PrimaryInputKind.KitchenBase: KitchenBases = clamped; break;
                 case PrimaryInputKind.EmptyZipPouch: EmptyZipPouches = clamped; break;
             }
+
+            if (GetGeneralPrimaryCount(kind) > clamped)
+                SetGeneralPrimaryCount(kind, clamped);
+        }
+
+        public int GetGeneralPrimaryCount(PrimaryInputKind kind)
+        {
+            int total = Math.Max(0, GetPrimaryCount(kind));
+            int raw = kind switch
+            {
+                PrimaryInputKind.SoilBag => GeneralSoilBags,
+                PrimaryInputKind.SeedBrisaVerde => GeneralSeedsBrisaVerde,
+                PrimaryInputKind.SeedNevoaRoxa => GeneralSeedsNevoaRoxa,
+                PrimaryInputKind.SeedAmbarLoFi => GeneralSeedsAmbarLoFi,
+                PrimaryInputKind.Fertilizer => GeneralFertilizerPacks,
+                PrimaryInputKind.KitchenBase => GeneralKitchenBases,
+                PrimaryInputKind.EmptyZipPouch => GeneralEmptyZipPouches,
+                _ => 0,
+            };
+            return Math.Clamp(raw, 0, total);
+        }
+
+        public void SetGeneralPrimaryCount(PrimaryInputKind kind, int value)
+        {
+            int clamped = Math.Clamp(value, 0, Math.Max(0, GetPrimaryCount(kind)));
+            switch (kind)
+            {
+                case PrimaryInputKind.SoilBag: GeneralSoilBags = clamped; break;
+                case PrimaryInputKind.SeedBrisaVerde: GeneralSeedsBrisaVerde = clamped; break;
+                case PrimaryInputKind.SeedNevoaRoxa: GeneralSeedsNevoaRoxa = clamped; break;
+                case PrimaryInputKind.SeedAmbarLoFi: GeneralSeedsAmbarLoFi = clamped; break;
+                case PrimaryInputKind.Fertilizer: GeneralFertilizerPacks = clamped; break;
+                case PrimaryInputKind.KitchenBase: GeneralKitchenBases = clamped; break;
+                case PrimaryInputKind.EmptyZipPouch: GeneralEmptyZipPouches = clamped; break;
+            }
         }
 
         public int TotalPrimaryInputsCount =>
             SoilBags + SeedsBrisaVerde + SeedsNevoaRoxa + SeedsAmbarLoFi + FertilizerPacks + KitchenBases + EmptyZipPouches;
+
+        public int TotalGeneralPrimaryInputsCount =>
+            GetGeneralPrimaryCount(PrimaryInputKind.SoilBag)
+            + GetGeneralPrimaryCount(PrimaryInputKind.SeedBrisaVerde)
+            + GetGeneralPrimaryCount(PrimaryInputKind.SeedNevoaRoxa)
+            + GetGeneralPrimaryCount(PrimaryInputKind.SeedAmbarLoFi)
+            + GetGeneralPrimaryCount(PrimaryInputKind.Fertilizer)
+            + GetGeneralPrimaryCount(PrimaryInputKind.KitchenBase)
+            + GetGeneralPrimaryCount(PrimaryInputKind.EmptyZipPouch);
     }
 
     /// <summary>
@@ -154,6 +223,7 @@ namespace JogoIncremental.Core
             {
                 StorageCategory.PrimaryInputs => "storage.cat.primary",
                 StorageCategory.IntermediateStock => "storage.cat.intermediate",
+                StorageCategory.General => "storage.cat.general",
                 _ => "storage.cat.ready",
             };
         }
@@ -180,7 +250,10 @@ namespace JogoIncremental.Core
             });
         }
 
-        public static void RemoveShelf(StorageInventoryState storage, int instanceId)
+        public static void RemoveShelf(StorageInventoryState storage, int instanceId) =>
+            RemoveShelf(storage, instanceId, null);
+
+        public static void RemoveShelf(StorageInventoryState storage, int instanceId, IList<ProductBatch> batches)
         {
             if (storage == null)
                 return;
@@ -189,9 +262,14 @@ namespace JogoIncremental.Core
                 if (storage.Shelves[i].InstanceId == instanceId)
                     storage.Shelves.RemoveAt(i);
             }
+
+            RebalanceStorageOverflow(storage, batches);
         }
 
-        public static StorageCategory CycleShelfCategory(StorageInventoryState storage, int instanceId)
+        public static StorageCategory CycleShelfCategory(StorageInventoryState storage, int instanceId) =>
+            CycleShelfCategory(storage, instanceId, null);
+
+        public static StorageCategory CycleShelfCategory(StorageInventoryState storage, int instanceId, IList<ProductBatch> batches)
         {
             if (storage == null)
                 return StorageCategory.PrimaryInputs;
@@ -200,14 +278,29 @@ namespace JogoIncremental.Core
             {
                 if (storage.Shelves[i].InstanceId == instanceId)
                 {
-                    StorageCategory next = (StorageCategory)(((int)storage.Shelves[i].Category + 1) % 3);
+                    StorageCategory next = (StorageCategory)(((int)storage.Shelves[i].Category + 1) % 4);
                     storage.Shelves[i].Category = next;
+                    RebalanceStorageOverflow(storage, batches);
                     return next;
                 }
             }
 
             RegisterOrAssignShelf(storage, instanceId, StorageCategory.IntermediateStock);
+            RebalanceStorageOverflow(storage, batches);
             return StorageCategory.IntermediateStock;
+        }
+
+        public static void SetShelfCategory(
+            StorageInventoryState storage,
+            int instanceId,
+            StorageCategory category,
+            IList<ProductBatch> batches = null)
+        {
+            if (storage == null || instanceId <= 0)
+                return;
+
+            RegisterOrAssignShelf(storage, instanceId, category);
+            RebalanceStorageOverflow(storage, batches);
         }
 
         public static StorageCategory GetShelfCategory(StorageInventoryState storage, int instanceId)
@@ -223,8 +316,11 @@ namespace JogoIncremental.Core
             return StorageCategory.PrimaryInputs;
         }
 
-        public static int GetCategoryCapacity(StorageInventoryState storage, StorageCategory category)
+        public static int GetDedicatedCategoryCapacity(StorageInventoryState storage, StorageCategory category)
         {
+            if (category == StorageCategory.General)
+                return 0;
+
             int cap = category switch
             {
                 StorageCategory.PrimaryInputs => BasePrimarySlots,
@@ -244,13 +340,43 @@ namespace JogoIncremental.Core
             return cap;
         }
 
-        public static int GetCategoryUsedCount(
+        public static int GetGeneralShelfCapacity(StorageInventoryState storage)
+        {
+            if (storage == null)
+                return 0;
+
+            int cap = 0;
+            for (int i = 0; i < storage.Shelves.Count; i++)
+            {
+                if (storage.Shelves[i].Category == StorageCategory.General)
+                    cap += Math.Max(1, storage.Shelves[i].CapacityBonusSlots);
+            }
+            return cap;
+        }
+
+        public static int GetDedicatedCategoryUsedCount(
             StorageInventoryState storage,
             IReadOnlyList<ProductBatch> batches,
             StorageCategory category)
         {
+            return GetDedicatedCategoryUsedCountInternal(storage, batches, category, excludeBatchId: 0);
+        }
+
+        static int GetDedicatedCategoryUsedCountInternal(
+            StorageInventoryState storage,
+            IReadOnlyList<ProductBatch> batches,
+            StorageCategory category,
+            int excludeBatchId)
+        {
+            if (category == StorageCategory.General)
+                return 0;
+
             if (category == StorageCategory.PrimaryInputs)
-                return storage != null ? storage.TotalPrimaryInputsCount : 0;
+            {
+                return storage != null
+                    ? Math.Max(0, storage.TotalPrimaryInputsCount - storage.TotalGeneralPrimaryInputsCount)
+                    : 0;
+            }
 
             if (batches == null)
                 return 0;
@@ -258,7 +384,13 @@ namespace JogoIncremental.Core
             int count = 0;
             for (int i = 0; i < batches.Count; i++)
             {
-                bool isReady = batches[i].Stage == BatchStage.Packaged;
+                ProductBatch b = batches[i];
+                if (excludeBatchId > 0 && b.BatchId == excludeBatchId)
+                    continue;
+                if (b.StoredInGeneralShelf)
+                    continue;
+
+                bool isReady = b.Stage == BatchStage.Packaged;
                 if (category == StorageCategory.ReadyToSell && isReady)
                     count++;
                 else if (category == StorageCategory.IntermediateStock && !isReady)
@@ -268,15 +400,190 @@ namespace JogoIncremental.Core
             return count;
         }
 
+        public static int GetGeneralShelfUsedCount(
+            StorageInventoryState storage,
+            IReadOnlyList<ProductBatch> batches)
+        {
+            return GetGeneralShelfUsedCountInternal(storage, batches, excludeBatchId: 0);
+        }
+
+        static int GetGeneralShelfUsedCountInternal(
+            StorageInventoryState storage,
+            IReadOnlyList<ProductBatch> batches,
+            int excludeBatchId)
+        {
+            int count = storage != null ? storage.TotalGeneralPrimaryInputsCount : 0;
+            if (batches != null)
+            {
+                for (int i = 0; i < batches.Count; i++)
+                {
+                    ProductBatch b = batches[i];
+                    if (excludeBatchId > 0 && b.BatchId == excludeBatchId)
+                        continue;
+                    if (b.StoredInGeneralShelf)
+                        count++;
+                }
+            }
+            return count;
+        }
+
+        public static int GetCategoryCapacity(StorageInventoryState storage, StorageCategory category)
+        {
+            return category == StorageCategory.General
+                ? GetGeneralShelfCapacity(storage)
+                : GetDedicatedCategoryCapacity(storage, category);
+        }
+
+        public static int GetCategoryUsedCount(
+            StorageInventoryState storage,
+            IReadOnlyList<ProductBatch> batches,
+            StorageCategory category)
+        {
+            return category == StorageCategory.General
+                ? GetGeneralShelfUsedCount(storage, batches)
+                : GetDedicatedCategoryUsedCount(storage, batches, category);
+        }
+
         public static bool HasRoomInCategory(
             StorageInventoryState storage,
             IReadOnlyList<ProductBatch> batches,
             StorageCategory category,
             int incomingCount = 1)
         {
-            int used = GetCategoryUsedCount(storage, batches, category);
-            int max = GetCategoryCapacity(storage, category);
-            return used + Math.Max(1, incomingCount) <= max;
+            int needed = Math.Max(1, incomingCount);
+            int generalCap = GetGeneralShelfCapacity(storage);
+            int generalUsed = GetGeneralShelfUsedCount(storage, batches);
+            int generalFree = Math.Max(0, generalCap - generalUsed);
+
+            if (category == StorageCategory.General)
+                return generalFree >= needed;
+
+            int dedicatedCap = GetDedicatedCategoryCapacity(storage, category);
+            int dedicatedUsed = GetDedicatedCategoryUsedCount(storage, batches, category);
+            int dedicatedFree = Math.Max(0, dedicatedCap - dedicatedUsed);
+            return dedicatedFree + generalFree >= needed;
+        }
+
+        public static bool HasRoomForStageTransition(
+            StorageInventoryState storage,
+            IReadOnlyList<ProductBatch> batches,
+            ProductBatch sourceBatch,
+            BatchStage nextStage)
+        {
+            StorageCategory targetCategory = nextStage == BatchStage.Packaged
+                ? StorageCategory.ReadyToSell
+                : StorageCategory.IntermediateStock;
+
+            int excludeId = sourceBatch.BatchId > 0 ? sourceBatch.BatchId : 0;
+            int dedicatedCap = GetDedicatedCategoryCapacity(storage, targetCategory);
+            int dedicatedUsed = GetDedicatedCategoryUsedCountInternal(storage, batches, targetCategory, excludeId);
+            int dedicatedFree = Math.Max(0, dedicatedCap - dedicatedUsed);
+
+            int generalCap = GetGeneralShelfCapacity(storage);
+            int generalUsed = GetGeneralShelfUsedCountInternal(storage, batches, excludeId);
+            int generalFree = Math.Max(0, generalCap - generalUsed);
+
+            return dedicatedFree + generalFree >= 1;
+        }
+
+        public static bool HasRoomForEdiblesCraft(
+            StorageInventoryState storage,
+            IReadOnlyList<ProductBatch> batches,
+            in ProductBatch budA,
+            in ProductBatch budB)
+        {
+            int dedicatedReadyFree = Math.Max(
+                0,
+                GetDedicatedCategoryCapacity(storage, StorageCategory.ReadyToSell)
+                - GetDedicatedCategoryUsedCount(storage, batches, StorageCategory.ReadyToSell));
+
+            int generalCap = GetGeneralShelfCapacity(storage);
+            int generalUsed = GetGeneralShelfUsedCount(storage, batches);
+
+            if (budA.StoredInGeneralShelf)
+                generalUsed = Math.Max(0, generalUsed - 1);
+            if (budB.StoredInGeneralShelf && budB.BatchId != budA.BatchId)
+                generalUsed = Math.Max(0, generalUsed - 1);
+            if (storage != null && storage.GeneralKitchenBases > 0)
+                generalUsed = Math.Max(0, generalUsed - 1);
+
+            int generalFree = Math.Max(0, generalCap - generalUsed);
+            return dedicatedReadyFree + generalFree >= 1;
+        }
+
+        public static bool TryBuyFurnitureToInventory(
+            StorageInventoryState storage,
+            BasementItemKind kind,
+            bool isBasementExpanded10x8,
+            ref int moneyDollars,
+            out string refusalReasonKey)
+        {
+            refusalReasonKey = string.Empty;
+            if (storage == null)
+                return false;
+
+            if (kind == BasementItemKind.EdiblesKitchen && !isBasementExpanded10x8)
+            {
+                refusalReasonKey = "expansion.locked_hint";
+                return false;
+            }
+
+            BasementItemSpec spec = BasementCatalog.GetSpec(kind);
+            if (moneyDollars < spec.CostDollars)
+            {
+                refusalReasonKey = "ui.not_enough_money";
+                return false;
+            }
+
+            moneyDollars -= spec.CostDollars;
+            storage.AddOwnedFurniture(kind, 1);
+            return true;
+        }
+
+        public static bool TryConsumeOwnedFurnitureForBuild(
+            StorageInventoryState storage,
+            BasementItemKind kind,
+            out string refusalReasonKey)
+        {
+            refusalReasonKey = string.Empty;
+            if (storage == null || storage.GetOwnedFurnitureCount(kind) <= 0)
+            {
+                refusalReasonKey = "build.err.none_in_inventory";
+                return false;
+            }
+
+            storage.AddOwnedFurniture(kind, -1);
+            return true;
+        }
+
+        public static bool TryAddPrimaryInputWithOverflow(
+            StorageInventoryState storage,
+            IReadOnlyList<ProductBatch> batches,
+            PrimaryInputKind kind,
+            int quantity,
+            out int storedDedicated,
+            out int storedGeneral)
+        {
+            storedDedicated = 0;
+            storedGeneral = 0;
+            if (storage == null || quantity <= 0)
+                return false;
+
+            if (!HasRoomInCategory(storage, batches, StorageCategory.PrimaryInputs, quantity))
+                return false;
+
+            int dedicatedCap = GetDedicatedCategoryCapacity(storage, StorageCategory.PrimaryInputs);
+            int dedicatedUsed = GetDedicatedCategoryUsedCount(storage, batches, StorageCategory.PrimaryInputs);
+            int dedicatedFree = Math.Max(0, dedicatedCap - dedicatedUsed);
+
+            storedDedicated = Math.Min(quantity, dedicatedFree);
+            storedGeneral = quantity - storedDedicated;
+
+            storage.SetPrimaryCount(kind, storage.GetPrimaryCount(kind) + quantity);
+            if (storedGeneral > 0)
+                storage.SetGeneralPrimaryCount(kind, storage.GetGeneralPrimaryCount(kind) + storedGeneral);
+
+            return true;
         }
 
         public static bool TryBuyPrimaryInputPack(
@@ -284,6 +591,16 @@ namespace JogoIncremental.Core
             PrimaryInputKind kind,
             ref int moneyDollars,
             out string refusalReasonKey)
+        {
+            return TryBuyPrimaryInputPack(storage, kind, ref moneyDollars, out refusalReasonKey, batches: null);
+        }
+
+        public static bool TryBuyPrimaryInputPack(
+            StorageInventoryState storage,
+            PrimaryInputKind kind,
+            ref int moneyDollars,
+            out string refusalReasonKey,
+            IReadOnlyList<ProductBatch> batches)
         {
             refusalReasonKey = string.Empty;
             if (storage == null)
@@ -299,22 +616,208 @@ namespace JogoIncremental.Core
                 return false;
             }
 
-            int used = storage.TotalPrimaryInputsCount;
-            int max = GetCategoryCapacity(storage, StorageCategory.PrimaryInputs);
-            if (used + spec.PackQuantity > max)
+            if (!TryAddPrimaryInputWithOverflow(storage, batches, kind, spec.PackQuantity, out _, out _))
             {
                 refusalReasonKey = "storage.err.full_primary";
                 return false;
             }
 
             moneyDollars -= spec.UnitCostDollars;
-            storage.SetPrimaryCount(kind, storage.GetPrimaryCount(kind) + spec.PackQuantity);
             return true;
+        }
+
+        public static bool AssignBatchSlotWithOverflow(
+            StorageInventoryState storage,
+            IReadOnlyList<ProductBatch> batches,
+            ref ProductBatch batch,
+            int replacingBatchId = 0)
+        {
+            if (storage == null)
+            {
+                batch.StoredInGeneralShelf = false;
+                return true;
+            }
+
+            StorageCategory targetCategory = batch.Stage == BatchStage.Packaged
+                ? StorageCategory.ReadyToSell
+                : StorageCategory.IntermediateStock;
+
+            int excludeId = replacingBatchId > 0 ? replacingBatchId : 0;
+            int dedicatedCap = GetDedicatedCategoryCapacity(storage, targetCategory);
+            int dedicatedUsed = GetDedicatedCategoryUsedCountInternal(storage, batches, targetCategory, excludeId);
+            int dedicatedFree = Math.Max(0, dedicatedCap - dedicatedUsed);
+
+            if (dedicatedFree > 0)
+            {
+                batch.StoredInGeneralShelf = false;
+                return true;
+            }
+
+            int generalCap = GetGeneralShelfCapacity(storage);
+            int generalUsed = GetGeneralShelfUsedCountInternal(storage, batches, excludeId);
+            int generalFree = Math.Max(0, generalCap - generalUsed);
+
+            if (generalFree > 0)
+            {
+                batch.StoredInGeneralShelf = true;
+                return true;
+            }
+
+            return false;
+        }
+
+        public static bool TryStoreBatchWithOverflow(
+            StorageInventoryState storage,
+            IList<ProductBatch> batches,
+            ProductBatch batch)
+        {
+            if (storage == null || batches == null)
+                return false;
+
+            IReadOnlyList<ProductBatch> ro = batches as IReadOnlyList<ProductBatch> ?? new List<ProductBatch>(batches);
+            if (!AssignBatchSlotWithOverflow(storage, ro, ref batch, replacingBatchId: 0))
+                return false;
+
+            batches.Add(batch);
+            return true;
+        }
+
+        public static void RebalanceStorageOverflow(StorageInventoryState storage, IList<ProductBatch> batches)
+        {
+            if (storage == null)
+                return;
+
+            // Garante consistência Total >= General antes de rebalancear.
+            for (int i = 0; i < Specs.Length; i++)
+            {
+                PrimaryInputKind kind = Specs[i].Kind;
+                int total = storage.GetPrimaryCount(kind);
+                int gen = storage.GetGeneralPrimaryCount(kind);
+                if (gen > total)
+                    storage.SetGeneralPrimaryCount(kind, total);
+            }
+
+            // 1) Traz insumos primários da Estante Geral de volta para slots dedicados livres.
+            int dedicatedPrimaryCap = GetDedicatedCategoryCapacity(storage, StorageCategory.PrimaryInputs);
+            int dedicatedPrimaryUsed = Math.Max(0, storage.TotalPrimaryInputsCount - storage.TotalGeneralPrimaryInputsCount);
+            int dedicatedPrimaryFree = Math.Max(0, dedicatedPrimaryCap - dedicatedPrimaryUsed);
+
+            if (dedicatedPrimaryFree > 0 && storage.TotalGeneralPrimaryInputsCount > 0)
+            {
+                for (int i = 0; i < Specs.Length && dedicatedPrimaryFree > 0; i++)
+                {
+                    PrimaryInputKind kind = Specs[i].Kind;
+                    int genCount = storage.GetGeneralPrimaryCount(kind);
+                    if (genCount <= 0)
+                        continue;
+
+                    int move = Math.Min(genCount, dedicatedPrimaryFree);
+                    storage.SetGeneralPrimaryCount(kind, genCount - move);
+                    dedicatedPrimaryFree -= move;
+                }
+            }
+
+            // 2) Traz lotes armazenados na Estante Geral de volta para slots dedicados livres.
+            if (batches == null || batches.Count == 0)
+                return;
+
+            int dedicatedIntermUsed = 0;
+            int dedicatedReadyUsed = 0;
+            for (int i = 0; i < batches.Count; i++)
+            {
+                ProductBatch b = batches[i];
+                if (b.StoredInGeneralShelf)
+                    continue;
+                if (b.Stage == BatchStage.Packaged)
+                    dedicatedReadyUsed++;
+                else
+                    dedicatedIntermUsed++;
+            }
+
+            int dedicatedIntermFree = Math.Max(0, GetDedicatedCategoryCapacity(storage, StorageCategory.IntermediateStock) - dedicatedIntermUsed);
+            int dedicatedReadyFree = Math.Max(0, GetDedicatedCategoryCapacity(storage, StorageCategory.ReadyToSell) - dedicatedReadyUsed);
+
+            for (int i = 0; i < batches.Count; i++)
+            {
+                ProductBatch b = batches[i];
+                if (!b.StoredInGeneralShelf)
+                    continue;
+
+                if (b.Stage == BatchStage.Packaged)
+                {
+                    if (dedicatedReadyFree > 0)
+                    {
+                        b.StoredInGeneralShelf = false;
+                        batches[i] = b;
+                        dedicatedReadyFree--;
+                    }
+                }
+                else
+                {
+                    if (dedicatedIntermFree > 0)
+                    {
+                        b.StoredInGeneralShelf = false;
+                        batches[i] = b;
+                        dedicatedIntermFree--;
+                    }
+                }
+            }
+        }
+
+        public static bool TryConsumePrimaryInputUnit(StorageInventoryState storage, PrimaryInputKind kind)
+        {
+            if (storage == null)
+                return false;
+
+            int total = storage.GetPrimaryCount(kind);
+            if (total <= 0)
+                return false;
+
+            int general = storage.GetGeneralPrimaryCount(kind);
+            if (general > 0)
+                storage.SetGeneralPrimaryCount(kind, general - 1);
+
+            storage.SetPrimaryCount(kind, total - 1);
+            return true;
+        }
+
+        public static bool TryConsumeKitchenBase(StorageInventoryState storage) =>
+            TryConsumePrimaryInputUnit(storage, PrimaryInputKind.KitchenBase);
+
+        public static bool TryConsumeEmptyZipPouch(StorageInventoryState storage) =>
+            TryConsumePrimaryInputUnit(storage, PrimaryInputKind.EmptyZipPouch);
+
+        public static int FindBatchIndexWithGeneralPriority(
+            IReadOnlyList<ProductBatch> batches,
+            Predicate<ProductBatch> match,
+            Func<ProductBatch, float> tieBreakScore = null)
+        {
+            if (batches == null || batches.Count == 0)
+                return -1;
+
+            int bestIdx = -1;
+            float bestScore = float.NegativeInfinity;
+            for (int i = 0; i < batches.Count; i++)
+            {
+                ProductBatch b = batches[i];
+                if (match != null && !match(b))
+                    continue;
+
+                float score = (b.StoredInGeneralShelf ? 100000f : 0f)
+                              + (tieBreakScore != null ? tieBreakScore(b) : 0f);
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    bestIdx = i;
+                }
+            }
+
+            return bestIdx;
         }
 
         /// <summary>
         /// Tenta consumir 1 semente da cepa selecionada (ou qualquer semente disponível se fallbackAllowed) + 1 terra.
-        /// Se o jogador estiver sem insumos, permite fallback opcional ou retorna false para avisar.
+        /// Consome sempre da Estante Geral primeiro antes da estante dedicada.
         /// </summary>
         public static bool TryConsumePlantingInputs(
             StorageInventoryState storage,
@@ -343,9 +846,8 @@ namespace JogoIncremental.Core
             if (storage.SoilBags <= 0)
                 return false;
 
-            storage.SetPrimaryCount(seedKind, storage.GetPrimaryCount(seedKind) - 1);
-            storage.SoilBags = Math.Max(0, storage.SoilBags - 1);
-            return true;
+            return TryConsumePrimaryInputUnit(storage, seedKind)
+                   && TryConsumePrimaryInputUnit(storage, PrimaryInputKind.SoilBag);
         }
 
         /// <summary>
@@ -388,8 +890,21 @@ namespace JogoIncremental.Core
             if (anyPotReady && !HasRoomInCategory(world.Storage, world.Batches, StorageCategory.IntermediateStock, 1))
                 return OperatorBlockReason.ShelfFullIntermediate;
 
-            bool hasUnpackedBud = GetCategoryUsedCount(world.Storage, world.Batches, StorageCategory.IntermediateStock) > 0;
-            if (hasUnpackedBud && !HasRoomInCategory(world.Storage, world.Batches, StorageCategory.ReadyToSell, 1))
+            bool hasUnpackedBud = false;
+            bool canPackAnyBud = HasRoomInCategory(world.Storage, world.Batches, StorageCategory.ReadyToSell, 1);
+            if (world.Batches != null)
+            {
+                for (int i = 0; i < world.Batches.Count; i++)
+                {
+                    if (world.Batches[i].Stage != BatchStage.Packaged)
+                    {
+                        hasUnpackedBud = true;
+                        if (!canPackAnyBud && HasRoomForStageTransition(world.Storage, world.Batches, world.Batches[i], BatchStage.Packaged))
+                            canPackAnyBud = true;
+                    }
+                }
+            }
+            if (hasUnpackedBud && !canPackAnyBud)
                 return OperatorBlockReason.ShelfFullReady;
 
             if (anyPotWithoutUv)

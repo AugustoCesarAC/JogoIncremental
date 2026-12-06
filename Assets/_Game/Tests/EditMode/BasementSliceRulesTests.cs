@@ -403,5 +403,122 @@ namespace JogoIncremental.Tests
 
             CollectionAssert.AreEquivalent(new[] { 1, 2, 3, 4 }, observedCounts);
         }
+
+        [Test]
+        public void DecideNextOperatorTask_PrioritizesGeneralShelfBatchesBeforeDedicated()
+        {
+            var placedItems = new List<PlacedFurnitureItem>
+            {
+                BasementCatalog.GetSpec(BasementItemKind.CuringRack).ToPlacedItem(100, new GridCoord(0, 0)),
+                BasementCatalog.GetSpec(BasementItemKind.PackingBench).ToPlacedItem(101, new GridCoord(3, 0)),
+            };
+            var pots = new List<PotStationState>();
+
+            // Lote dedicado tem qualidade maior (92), mas lote na Estante Geral (80) deve ser embalado primeiro!
+            var batches = new List<ProductBatch>
+            {
+                new ProductBatch
+                {
+                    BatchId = 301,
+                    QualityScore = 92f,
+                    Stage = BatchStage.Cured,
+                    StoredInGeneralShelf = false,
+                },
+                new ProductBatch
+                {
+                    BatchId = 302,
+                    QualityScore = 80f,
+                    Stage = BatchStage.Cured,
+                    StoredInGeneralShelf = true,
+                },
+                new ProductBatch
+                {
+                    BatchId = 303,
+                    QualityScore = 75f,
+                    Stage = BatchStage.RawHarvest,
+                    StoredInGeneralShelf = false,
+                },
+                new ProductBatch
+                {
+                    BatchId = 304,
+                    QualityScore = 65f,
+                    Stage = BatchStage.RawHarvest,
+                    StoredInGeneralShelf = true,
+                },
+            };
+
+            OperatorTaskDecision packGeneral = BasementSliceRules.DecideNextOperatorTask(placedItems, pots, batches);
+            Assert.AreEqual(OperatorTaskKind.PackBatch, packGeneral.Kind);
+            Assert.AreEqual(302, packGeneral.TargetBatchId);
+
+            // Remove lotes curados -> operador cura lote RawHarvest da Estante Geral (304) antes do dedicado (303)
+            batches.RemoveRange(0, 2);
+            OperatorTaskDecision cureGeneral = BasementSliceRules.DecideNextOperatorTask(placedItems, pots, batches);
+            Assert.AreEqual(OperatorTaskKind.CureBatch, cureGeneral.Kind);
+            Assert.AreEqual(304, cureGeneral.TargetBatchId);
+        }
+
+        [Test]
+        public void PhoneDealRules_CounterOffer_AcceptsRejectsAndLocksSingleAttempt()
+        {
+            // Probabilidade escala limpo: +10% ~= 0.85, +20% ~= 0.60
+            var baseOrder = new ClientPhoneOrder { OrderId = 1, BasePricePerPack = 60, RequiredCount = 2 };
+            Assert.AreEqual(0.85f, PhoneDealRules.ComputeCounterOfferAcceptChance01(baseOrder, 10, 0), 1e-4f);
+            Assert.AreEqual(0.60f, PhoneDealRules.ComputeCounterOfferAcceptChance01(baseOrder, 20, 0), 1e-4f);
+
+            // Determinismo: encontra seed que aceita e seed que rejeita para validar os dois fluxos + trava
+            uint acceptSeed = 0u;
+            bool foundAccept = false;
+            uint rejectSeed = 0u;
+            bool foundReject = false;
+
+            for (uint s = 1; s < 200; s++)
+            {
+                var probe = new ClientPhoneOrder { OrderId = 10, BasePricePerPack = 100, RequiredCount = 2 };
+                uint rng = s;
+                Assert.IsTrue(PhoneDealRules.TryEvaluateCounterOffer(probe, priceBoostPct: 20, extraPacks: 1, ref rng, out bool accepted));
+                if (accepted && !foundAccept)
+                {
+                    foundAccept = true;
+                    acceptSeed = s;
+                }
+                else if (!accepted && !foundReject)
+                {
+                    foundReject = true;
+                    rejectSeed = s;
+                }
+                if (foundAccept && foundReject)
+                    break;
+            }
+
+            Assert.IsTrue(foundAccept, "Deve haver seeds determinísticas em que o cliente aceita a contra-proposta.");
+            Assert.IsTrue(foundReject, "Deve haver seeds determinísticas em que o cliente rejeita a contra-proposta.");
+
+            // Caso aceito: atualiza BasePricePerPack, RequiredCount, CounterOfferBonusPct e trava contra spam
+            var acceptedOrder = new ClientPhoneOrder { OrderId = 11, BasePricePerPack = 100, RequiredCount = 2 };
+            uint rngA = acceptSeed;
+            Assert.IsTrue(PhoneDealRules.TryEvaluateCounterOffer(acceptedOrder, priceBoostPct: 20, extraPacks: 1, ref rngA, out bool wasAccepted));
+            Assert.IsTrue(wasAccepted);
+            Assert.IsTrue(acceptedOrder.CounterOfferAttempted);
+            Assert.IsTrue(acceptedOrder.CounterOfferAccepted);
+            Assert.AreEqual(20, acceptedOrder.CounterOfferBonusPct);
+            Assert.AreEqual(120, acceptedOrder.BasePricePerPack);
+            Assert.AreEqual(3, acceptedOrder.RequiredCount);
+
+            // Segunda tentativa na mesma ordem é bloqueada!
+            Assert.IsFalse(PhoneDealRules.TryEvaluateCounterOffer(acceptedOrder, priceBoostPct: 10, extraPacks: 0, ref rngA, out _));
+
+            // Caso rejeitado: preserva preço/quantidade originais e trava também
+            var rejectedOrder = new ClientPhoneOrder { OrderId = 12, BasePricePerPack = 100, RequiredCount = 2 };
+            uint rngR = rejectSeed;
+            Assert.IsTrue(PhoneDealRules.TryEvaluateCounterOffer(rejectedOrder, priceBoostPct: 20, extraPacks: 1, ref rngR, out bool wasAcceptedR));
+            Assert.IsFalse(wasAcceptedR);
+            Assert.IsTrue(rejectedOrder.CounterOfferAttempted);
+            Assert.IsFalse(rejectedOrder.CounterOfferAccepted);
+            Assert.AreEqual(0, rejectedOrder.CounterOfferBonusPct);
+            Assert.AreEqual(100, rejectedOrder.BasePricePerPack);
+            Assert.AreEqual(2, rejectedOrder.RequiredCount);
+            Assert.IsFalse(PhoneDealRules.TryEvaluateCounterOffer(rejectedOrder, priceBoostPct: 10, extraPacks: 0, ref rngR, out _));
+        }
     }
 }

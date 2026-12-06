@@ -266,6 +266,7 @@ namespace JogoIncremental.Core
         public BatchStage Stage;
         public CannabisStrainId Strain;
         public ProductKind Kind;
+        public bool StoredInGeneralShelf;
     }
 
     /// <summary>
@@ -438,6 +439,9 @@ namespace JogoIncremental.Core
         public bool RequiresExactStrain { get; set; }
         public bool WantsEdible { get; set; }
         public bool IsVipSubscription { get; set; }
+        public bool CounterOfferAttempted { get; set; }
+        public bool CounterOfferAccepted { get; set; }
+        public int CounterOfferBonusPct { get; set; }
     }
 
     public enum OperatorTaskKind : byte
@@ -595,6 +599,7 @@ namespace JogoIncremental.Core
                 Stage = BatchStage.Cured,
                 Strain = rawBatch.Strain,
                 Kind = rawBatch.Kind,
+                StoredInGeneralShelf = rawBatch.StoredInGeneralShelf,
             };
         }
 
@@ -619,6 +624,7 @@ namespace JogoIncremental.Core
                 Stage = BatchStage.Infused,
                 Strain = curedBatch.Strain,
                 Kind = curedBatch.Kind,
+                StoredInGeneralShelf = curedBatch.StoredInGeneralShelf,
             };
         }
 
@@ -638,6 +644,7 @@ namespace JogoIncremental.Core
                 Stage = BatchStage.Packaged,
                 Strain = inputBatch.Strain,
                 Kind = inputBatch.Kind,
+                StoredInGeneralShelf = inputBatch.StoredInGeneralShelf,
             };
         }
 
@@ -896,41 +903,40 @@ namespace JogoIncremental.Core
             bool hasCuringRack = curingRackId != 0;
             bool anyCuringRackExists = FindFirstStationInstanceId(placedItems, "curing_rack", 0) != 0;
 
-            // 1. PackBatch: prioriza embalar lotes já finalizados (ou crus se não houver Varal de Cura no cômodo).
+            // 1. PackBatch: prioriza lotes da Estante Geral primeiro, depois lotes já finalizados (ou crus se não houver Varal de Cura).
             if (hasPackingBench && batches != null)
             {
-                for (int i = 0; i < batches.Count; i++)
-                {
-                    ProductBatch batch = batches[i];
-                    if (batch.Stage == BatchStage.Packaged)
-                        continue;
+                int packIdx = StorageShelfAndInventoryRules.FindBatchIndexWithGeneralPriority(
+                    batches,
+                    b => b.Stage != BatchStage.Packaged
+                         && (b.Stage == BatchStage.Cured
+                             || b.Stage == BatchStage.Infused
+                             || (b.Stage == BatchStage.RawHarvest && !anyCuringRackExists)),
+                    b => (float)b.Stage * 100f + b.QualityScore);
 
-                    bool readyForPack = batch.Stage == BatchStage.Cured
-                                        || batch.Stage == BatchStage.Infused
-                                        || (batch.Stage == BatchStage.RawHarvest && !anyCuringRackExists);
-                    if (readyForPack)
-                    {
-                        return new OperatorTaskDecision(
-                            OperatorTaskKind.PackBatch,
-                            targetBatchId: batch.BatchId,
-                            targetStationInstanceId: packingBenchId);
-                    }
+                if (packIdx >= 0)
+                {
+                    return new OperatorTaskDecision(
+                        OperatorTaskKind.PackBatch,
+                        targetBatchId: batches[packIdx].BatchId,
+                        targetStationInstanceId: packingBenchId);
                 }
             }
 
-            // 2. CureBatch: se houver Varal de Cura livre no cômodo e lote RawHarvest esperando cura.
+            // 2. CureBatch: se houver Varal de Cura livre no cômodo e lote RawHarvest esperando cura (Estante Geral primeiro).
             if (hasCuringRack && batches != null)
             {
-                for (int i = 0; i < batches.Count; i++)
+                int cureIdx = StorageShelfAndInventoryRules.FindBatchIndexWithGeneralPriority(
+                    batches,
+                    b => b.Stage == BatchStage.RawHarvest,
+                    _ => 0f);
+
+                if (cureIdx >= 0)
                 {
-                    ProductBatch batch = batches[i];
-                    if (batch.Stage == BatchStage.RawHarvest)
-                    {
-                        return new OperatorTaskDecision(
-                            OperatorTaskKind.CureBatch,
-                            targetBatchId: batch.BatchId,
-                            targetStationInstanceId: curingRackId);
-                    }
+                    return new OperatorTaskDecision(
+                        OperatorTaskKind.CureBatch,
+                        targetBatchId: batches[cureIdx].BatchId,
+                        targetStationInstanceId: curingRackId);
                 }
             }
 
