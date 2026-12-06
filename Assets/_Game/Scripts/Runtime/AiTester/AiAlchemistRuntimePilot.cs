@@ -908,6 +908,25 @@ namespace JogoIncremental
             yield return CaptureTourScreenshotCoroutine("03b_conveniencia_24h.png");
             _room.SetConvenienceScreen(false);
 
+            // 3a2. Reforma 10x8 + Cozinha de Comestíveis Artesanais (Blender + 8º Mini-Game 3D!)
+            _room.World.MoneyDollars = 2800;
+            _room.TryPurchaseBasementExpansion();
+            PlaceTourItemWithFallback(BasementItemKind.EdiblesKitchen, new GridCoord(8, 2), 3);
+            int kitchenId = FindFirstStationId(_room.World.PlacedItems, "edibles_kitchen");
+            if (kitchenId > 0 && _room.InteractWithStationInstance(kitchenId))
+            {
+                yield return new WaitForSecondsRealtime(0.55f);
+                yield return CaptureTourScreenshotCoroutine("02d_modal_3d_cozinha_comestiveis.png");
+                if (_room.ModalStage != null && _room.ModalStage.IsOpen)
+                    _room.ModalStage.CloseModal();
+            }
+
+            // 3a3. Nova Tela 3D: Praça Noturna / Food-Truck (+45% à noite)
+            _room.SetPlazaScreen(true);
+            yield return new WaitForSecondsRealtime(0.95f);
+            yield return CaptureTourScreenshotCoroutine("03c_praca_noturna_foodtruck.png");
+            _room.SetPlazaScreen(false);
+
             // 3b. Beco Chuvoso 3D + Modal de Entrega Discreta
             _room.StartAlleyHandoffForOrder(0);
             yield return new WaitForSecondsRealtime(0.95f);

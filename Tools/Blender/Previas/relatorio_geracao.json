@@ -1,0 +1,617 @@
+{
+  "VasoBarro_LoFi": {
+    "fbx": "C:\\ProjetoGame\\JogoIncrimental\\JogoIncremental\\Assets\\_Game\\Resources\\Art\\Models\\VasoBarro_LoFi.fbx",
+    "stats_blender": {
+      "min_blender": [
+        -0.32,
+        -0.32,
+        0.0
+      ],
+      "max_blender": [
+        0.32,
+        0.32,
+        0.48
+      ],
+      "dims_m": [
+        0.64,
+        0.64,
+        0.48
+      ],
+      "tris": 2980
+    },
+    "roundtrip": {
+      "imported_count": 1,
+      "expected_names_ok": true,
+      "stats_after_import": {
+        "min_blender": [
+          -0.32,
+          -0.32,
+          -0.0
+        ],
+        "max_blender": [
+          0.32,
+          0.32,
+          0.48
+        ],
+        "dims_m": [
+          0.64,
+          0.64,
+          0.48
+        ],
+        "tris": 2980
+      },
+      "parts": {
+        "VasoBarro_LoFi": {
+          "loc": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rot_deg": [
+            90.0,
+            -0.0,
+            0.0
+          ],
+          "mats": [
+            "Mat_Terracotta",
+            "Mat_TerracottaDark",
+            "Mat_RichSoil",
+            "Mat_SoilPebble"
+          ]
+        }
+      }
+    }
+  },
+  "LuminariaUV_4Hastes": {
+    "fbx": "C:\\ProjetoGame\\JogoIncrimental\\JogoIncremental\\Assets\\_Game\\Resources\\Art\\Models\\LuminariaUV_4Hastes.fbx",
+    "stats_blender": {
+      "min_blender": [
+        -0.43,
+        -0.43,
+        0.0
+      ],
+      "max_blender": [
+        0.43,
+        0.43,
+        1.54
+      ],
+      "dims_m": [
+        0.86,
+        0.86,
+        1.54
+      ],
+      "tris": 7840
+    },
+    "roundtrip": {
+      "imported_count": 1,
+      "expected_names_ok": true,
+      "stats_after_import": {
+        "min_blender": [
+          -0.43,
+          -0.43,
+          -0.0
+        ],
+        "max_blender": [
+          0.43,
+          0.43,
+          1.54
+        ],
+        "dims_m": [
+          0.86,
+          0.86,
+          1.54
+        ],
+        "tris": 7840
+      },
+      "parts": {
+        "LuminariaUV_4Hastes": {
+          "loc": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rot_deg": [
+            90.0,
+            -0.0,
+            0.0
+          ],
+          "mats": [
+            "Mat_DarkSteel",
+            "Mat_Brass",
+            "Mat_UvHood",
+            "Mat_UvGlow",
+            "Mat_CyanScreen"
+          ]
+        }
+      }
+    }
+  },
+  "EstanteArmazenamento_LoFi": {
+    "fbx": "C:\\ProjetoGame\\JogoIncrimental\\JogoIncremental\\Assets\\_Game\\Resources\\Art\\Models\\EstanteArmazenamento_LoFi.fbx",
+    "stats_blender": {
+      "min_blender": [
+        -0.4396,
+        -0.266,
+        0.0
+      ],
+      "max_blender": [
+        0.4396,
+        0.2546,
+        1.52
+      ],
+      "dims_m": [
+        0.8791,
+        0.5206,
+        1.52
+      ],
+      "tris": 5560
+    },
+    "roundtrip": {
+      "imported_count": 1,
+      "expected_names_ok": true,
+      "stats_after_import": {
+        "min_blender": [
+          -0.4396,
+          -0.266,
+          -0.0
+        ],
+        "max_blender": [
+          0.4396,
+          0.2546,
+          1.52
+        ],
+        "dims_m": [
+          0.8791,
+          0.5206,
+          1.52
+        ],
+        "tris": 5560
+      },
+      "parts": {
+        "EstanteArmazenamento_LoFi": {
+          "loc": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rot_deg": [
+            90.0,
+            -0.0,
+            0.0
+          ],
+          "mats": [
+            "Mat_DarkSteel",
+            "Mat_WarmWood",
+            "Mat_DarkWood",
+            "Mat_Brass",
+            "Mat_CreamCeramic",
+            "Mat_AmberGlass"
+          ]
+        }
+      }
+    }
+  },
+  "BancadaEmbalagem_LoFi": {
+    "fbx": "C:\\ProjetoGame\\JogoIncrimental\\JogoIncremental\\Assets\\_Game\\Resources\\Art\\Models\\BancadaEmbalagem_LoFi.fbx",
+    "stats_blender": {
+      "min_blender": [
+        -0.9,
+        -0.41,
+        0.0
+      ],
+      "max_blender": [
+        0.9,
+        0.41,
+        0.9037
+      ],
+      "dims_m": [
+        1.8,
+        0.82,
+        0.9037
+      ],
+      "tris": 3600
+    },
+    "roundtrip": {
+      "imported_count": 1,
+      "expected_names_ok": true,
+      "stats_after_import": {
+        "min_blender": [
+          -0.9,
+          -0.41,
+          -0.0
+        ],
+        "max_blender": [
+          0.9,
+          0.41,
+          0.9037
+        ],
+        "dims_m": [
+          1.8,
+          0.82,
+          0.9037
+        ],
+        "tris": 3600
+      },
+      "parts": {
+        "BancadaEmbalagem_LoFi": {
+          "loc": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rot_deg": [
+            90.0,
+            -0.0,
+            0.0
+          ],
+          "mats": [
+            "Mat_WarmWood",
+            "Mat_DarkWood",
+            "Mat_Brass",
+            "Mat_DarkSteel",
+            "Mat_BrushedSteel",
+            "Mat_MatRubber",
+            "Mat_CyanScreen",
+            "Mat_KraftPouch"
+          ]
+        }
+      }
+    }
+  },
+  "CozinhaComestiveis_LoFi": {
+    "fbx": "C:\\ProjetoGame\\JogoIncrimental\\JogoIncremental\\Assets\\_Game\\Resources\\Art\\Models\\CozinhaComestiveis_LoFi.fbx",
+    "stats_blender": {
+      "min_blender": [
+        -0.9,
+        -0.4298,
+        0.0
+      ],
+      "max_blender": [
+        0.9,
+        0.41,
+        1.0399
+      ],
+      "dims_m": [
+        1.8,
+        0.8398,
+        1.0399
+      ],
+      "tris": 6076
+    },
+    "roundtrip": {
+      "imported_count": 1,
+      "expected_names_ok": true,
+      "stats_after_import": {
+        "min_blender": [
+          -0.9,
+          -0.4298,
+          -0.0
+        ],
+        "max_blender": [
+          0.9,
+          0.41,
+          1.0399
+        ],
+        "dims_m": [
+          1.8,
+          0.8398,
+          1.0399
+        ],
+        "tris": 6076
+      },
+      "parts": {
+        "CozinhaComestiveis_LoFi": {
+          "loc": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rot_deg": [
+            90.0,
+            -0.0,
+            0.0
+          ],
+          "mats": [
+            "Mat_WarmWood",
+            "Mat_DarkWood",
+            "Mat_SlateStone",
+            "Mat_DarkSteel",
+            "Mat_BrushedSteel",
+            "Mat_Brass",
+            "Mat_Copper",
+            "Mat_AmberGlow",
+            "Mat_ButterGold",
+            "Mat_Brownie",
+            "Mat_LightWood"
+          ]
+        }
+      }
+    }
+  },
+  "VaralCura_LoFi": {
+    "fbx": "C:\\ProjetoGame\\JogoIncrimental\\JogoIncremental\\Assets\\_Game\\Resources\\Art\\Models\\VaralCura_LoFi.fbx",
+    "stats_blender": {
+      "min_blender": [
+        -0.88,
+        -0.34,
+        0.0
+      ],
+      "max_blender": [
+        0.88,
+        0.34,
+        1.38
+      ],
+      "dims_m": [
+        1.76,
+        0.68,
+        1.38
+      ],
+      "tris": 5236
+    },
+    "roundtrip": {
+      "imported_count": 1,
+      "expected_names_ok": true,
+      "stats_after_import": {
+        "min_blender": [
+          -0.88,
+          -0.34,
+          -0.0
+        ],
+        "max_blender": [
+          0.88,
+          0.34,
+          1.38
+        ],
+        "dims_m": [
+          1.76,
+          0.68,
+          1.38
+        ],
+        "tris": 5236
+      },
+      "parts": {
+        "VaralCura_LoFi": {
+          "loc": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rot_deg": [
+            90.0,
+            -0.0,
+            0.0
+          ],
+          "mats": [
+            "Mat_WarmWood",
+            "Mat_DarkWood",
+            "Mat_Brass",
+            "Mat_DarkSteel",
+            "Mat_BrushedSteel"
+          ]
+        }
+      }
+    }
+  },
+  "InfusorTerpenos_LoFi": {
+    "fbx": "C:\\ProjetoGame\\JogoIncrimental\\JogoIncremental\\Assets\\_Game\\Resources\\Art\\Models\\InfusorTerpenos_LoFi.fbx",
+    "stats_blender": {
+      "min_blender": [
+        -0.88,
+        -0.39,
+        0.0
+      ],
+      "max_blender": [
+        0.88,
+        0.39,
+        1.28
+      ],
+      "dims_m": [
+        1.76,
+        0.78,
+        1.28
+      ],
+      "tris": 8128
+    },
+    "roundtrip": {
+      "imported_count": 1,
+      "expected_names_ok": true,
+      "stats_after_import": {
+        "min_blender": [
+          -0.88,
+          -0.39,
+          -0.0
+        ],
+        "max_blender": [
+          0.88,
+          0.39,
+          1.28
+        ],
+        "dims_m": [
+          1.76,
+          0.78,
+          1.28
+        ],
+        "tris": 8128
+      },
+      "parts": {
+        "InfusorTerpenos_LoFi": {
+          "loc": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rot_deg": [
+            90.0,
+            -0.0,
+            0.0
+          ],
+          "mats": [
+            "Mat_DarkSteel",
+            "Mat_SlateStone",
+            "Mat_Copper",
+            "Mat_Brass",
+            "Mat_AmberGlass",
+            "Mat_DarkWood",
+            "Mat_VialCyan",
+            "Mat_VialViolet",
+            "Mat_VialEmerald",
+            "Mat_CyanScreen"
+          ]
+        }
+      }
+    }
+  },
+  "AvatarAlquimista_LoFi": {
+    "fbx": "C:\\ProjetoGame\\JogoIncrimental\\JogoIncremental\\Assets\\_Game\\Resources\\Art\\Models\\AvatarAlquimista_LoFi.fbx",
+    "stats_blender": {
+      "min_blender": [
+        -0.294,
+        -0.1868,
+        0.0
+      ],
+      "max_blender": [
+        0.294,
+        0.2049,
+        1.28
+      ],
+      "dims_m": [
+        0.588,
+        0.3916,
+        1.28
+      ],
+      "tris": 12168
+    },
+    "roundtrip": {
+      "imported_count": 6,
+      "expected_names_ok": true,
+      "stats_after_import": {
+        "min_blender": [
+          -0.294,
+          -0.1868,
+          -0.0
+        ],
+        "max_blender": [
+          0.294,
+          0.2049,
+          1.28
+        ],
+        "dims_m": [
+          0.588,
+          0.3916,
+          1.28
+        ],
+        "tris": 12168
+      },
+      "parts": {
+        "Head": {
+          "loc": [
+            0.0,
+            0.0,
+            0.86
+          ],
+          "rot_deg": [
+            90.0,
+            -0.0,
+            0.0
+          ],
+          "mats": [
+            "Mat_SkinWarm",
+            "Mat_BeanieTerracotta",
+            "Mat_EyesDark",
+            "Mat_ClothHoodieTrim"
+          ]
+        },
+        "LeftArm": {
+          "loc": [
+            0.188,
+            0.0,
+            0.775
+          ],
+          "rot_deg": [
+            90.0,
+            -0.0,
+            0.0
+          ],
+          "mats": [
+            "Mat_ClothHoodie",
+            "Mat_ClothHoodieTrim",
+            "Mat_SkinWarm"
+          ]
+        },
+        "LeftLeg": {
+          "loc": [
+            0.095,
+            0.0,
+            0.44
+          ],
+          "rot_deg": [
+            90.0,
+            -0.0,
+            0.0
+          ],
+          "mats": [
+            "Mat_ClothPants",
+            "Mat_LeatherBoots",
+            "Mat_BootSole",
+            "Mat_Brass"
+          ]
+        },
+        "RightArm": {
+          "loc": [
+            -0.188,
+            0.0,
+            0.775
+          ],
+          "rot_deg": [
+            90.0,
+            -0.0,
+            0.0
+          ],
+          "mats": [
+            "Mat_ClothHoodie",
+            "Mat_ClothHoodieTrim",
+            "Mat_SkinWarm"
+          ]
+        },
+        "RightLeg": {
+          "loc": [
+            -0.095,
+            0.0,
+            0.44
+          ],
+          "rot_deg": [
+            90.0,
+            -0.0,
+            0.0
+          ],
+          "mats": [
+            "Mat_ClothPants",
+            "Mat_LeatherBoots",
+            "Mat_BootSole",
+            "Mat_Brass"
+          ]
+        },
+        "Torso": {
+          "loc": [
+            0.0,
+            0.0,
+            0.44
+          ],
+          "rot_deg": [
+            90.0,
+            -0.0,
+            0.0
+          ],
+          "mats": [
+            "Mat_ClothHoodie",
+            "Mat_ClothHoodieTrim",
+            "Mat_LeatherApron",
+            "Mat_Brass",
+            "Mat_VialCyan",
+            "Mat_AmberGlass"
+          ]
+        }
+      }
+    }
+  }
+}

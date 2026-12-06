@@ -17,6 +17,7 @@ namespace JogoIncremental
         TerpeneInfuser = 5,
         PackingBench = 6,
         AlleyHandoff = 7,
+        EdiblesKitchen = 8,
     }
 
     /// <summary>
@@ -28,6 +29,7 @@ namespace JogoIncremental
     public sealed class MiniSceneModalStage : MonoBehaviour
     {
         enum PlantSubPhase : byte { SnipBag = 0, PourSoil = 1, SowAndCover = 2 }
+        enum KitchenSubPhase : byte { StirButter = 0, AddBuds = 1, BakeOven = 2 }
 
         Camera _stageCamera;
         RenderTexture _renderTexture;
@@ -112,6 +114,20 @@ namespace JogoIncremental
         Transform _packOutputTray;
         readonly List<Transform> _alleyBills = new List<Transform>();
         Transform _alleyPouch;
+
+        // 8º Mini-Game: Cozinha de Comestíveis Artesanais (Infundir manteiga -> Misturar 2 brotos -> Assar no ponto dourado)
+        KitchenSubPhase _kitchenSubPhase;
+        float _kitchenButterStir01;
+        int _kitchenBudsAdded;
+        float _kitchenOvenTemp01;
+        float _kitchenOvenDir = 1f;
+        float _kitchenAccuracyAcc;
+        Transform _kitchenSpoonPivot;
+        Renderer _kitchenButterRenderer;
+        readonly List<Transform> _kitchenBuds = new List<Transform>();
+        Transform _kitchenOvenNeedle;
+        Renderer _kitchenBrownieTrayRenderer;
+        CannabisStrainId _activeModalStrain = CannabisStrainId.BrisaVerde;
 
         readonly List<Transform> _dropletPool = new List<Transform>();
         int _nextDropletIdx;
@@ -220,10 +236,12 @@ namespace JogoIncremental
             Action<float> onCompletedWithAccuracy01,
             bool isInitialSeedWatering = false,
             int budsOnTableCount = 3,
-            Action<float> onSinglePackCompleted = null)
+            Action<float> onSinglePackCompleted = null,
+            CannabisStrainId strain = CannabisStrainId.BrisaVerde)
         {
             ClearProps();
             _activeMode = mode;
+            _activeModalStrain = strain;
             _previewCeilingGrade = ceilingGrade;
             _onCompletedWithAccuracy01 = onCompletedWithAccuracy01;
             _onSinglePackCompleted = onSinglePackCompleted;
@@ -263,6 +281,10 @@ namespace JogoIncremental
                 case ModalMiniGameMode.AlleyHandoff:
                     SetStageCameraPose(new Vector3(0f, 1.60f, -1.75f), pitchDeg: 36f, fovDeg: 34f);
                     SetupAlleyHandoffScene();
+                    break;
+                case ModalMiniGameMode.EdiblesKitchen:
+                    SetStageCameraPose(new Vector3(0f, 1.72f, -1.62f), pitchDeg: 42f, fovDeg: 34f);
+                    SetupEdiblesKitchenScene();
                     break;
             }
         }
@@ -393,6 +415,9 @@ namespace JogoIncremental
                     break;
                 case ModalMiniGameMode.AlleyHandoff:
                     TickAlleyHandoff(ray, pointerUv, leftDown, leftHeld);
+                    break;
+                case ModalMiniGameMode.EdiblesKitchen:
+                    TickEdiblesKitchen(ray, pointerUv, leftDown, leftHeld, kb, dt);
                     break;
             }
         }
@@ -1335,7 +1360,8 @@ namespace JogoIncremental
                     uniformScale: 0.145f,
                     variantSeed: i,
                     addCollider: true,
-                    colliderRadius: 0.82f);
+                    colliderRadius: 0.82f,
+                    strain: _activeModalStrain);
                 bud.localRotation = homeRot;
                 _packBuds.Add(bud);
                 _packBudHomePositions.Add(homePos);
@@ -1731,6 +1757,180 @@ namespace JogoIncremental
         }
 
         // =====================================================================
+        // 8. COZINHA DE COMESTÍVEIS ARTESANAIS (MANTEIGA -> 2 BROTOS -> FORNO DOURADO!)
+        // =====================================================================
+        void SetupEdiblesKitchenScene()
+        {
+            _kitchenSubPhase = KitchenSubPhase.StirButter;
+            _kitchenButterStir01 = 0f;
+            _kitchenBudsAdded = 0;
+            _kitchenOvenTemp01 = 0.15f;
+            _kitchenOvenDir = 1f;
+            _kitchenAccuracyAcc = 0f;
+            CurrentTitleKey = "modal.kitchen.title";
+            CurrentHintKey = "modal.kitchen.hint_butter";
+
+            Material copperMat = LoFiMaterialPalette.GetLit("ModalCopperPan", new Color(0.82f, 0.48f, 0.25f), 0.70f, 0.65f);
+            Material woodSpoonMat = LoFiMaterialPalette.GetLit("ModalWoodSpoon", new Color(0.68f, 0.48f, 0.26f), 0.32f);
+            Material butterMat = LoFiMaterialPalette.CreateUniqueLit("ModalInfuseButter", new Color(0.96f, 0.86f, 0.42f), 0.65f);
+            Material trayMat = LoFiMaterialPalette.GetLit("ModalBakingTray", new Color(0.24f, 0.26f, 0.30f), 0.58f, 0.60f);
+            Material batterMat = LoFiMaterialPalette.CreateUniqueLit("ModalBrownieBatter", new Color(0.26f, 0.15f, 0.09f), 0.45f);
+            Material barBgMat = LoFiMaterialPalette.GetLit("OvenBarBg", new Color(0.16f, 0.16f, 0.20f), 0.25f);
+            Material sweetMat = LoFiMaterialPalette.GetLit("OvenSweetGold", new Color(0.98f, 0.78f, 0.22f), 0.55f, 0.05f, new Color(0.40f, 0.25f, 0.04f));
+
+            LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Cylinder, "CopperSaucepan", _propsRoot,
+                new Vector3(-0.34f, 0.14f, -0.02f), new Vector3(0.50f, 0.12f, 0.50f), copperMat);
+            GameObject butterDisc = LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Cylinder, "ButterSurface", _propsRoot,
+                new Vector3(-0.34f, 0.24f, -0.02f), new Vector3(0.42f, 0.025f, 0.42f), butterMat);
+            _kitchenButterRenderer = butterDisc.GetComponent<Renderer>();
+
+            _kitchenSpoonPivot = new GameObject("WoodenSpoonPivot").transform;
+            _kitchenSpoonPivot.SetParent(_propsRoot, false);
+            _kitchenSpoonPivot.localPosition = new Vector3(-0.34f, 0.26f, -0.02f);
+            GameObject spoon = LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Cylinder, "WoodenSpoonHandle", _kitchenSpoonPivot,
+                new Vector3(0.10f, 0.18f, 0f), new Vector3(0.036f, 0.22f, 0.036f), woodSpoonMat);
+            spoon.transform.localRotation = Quaternion.Euler(0f, 0f, -22f);
+
+            LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Cube, "BrowniePanFrame", _propsRoot,
+                new Vector3(0.38f, 0.08f, -0.02f), new Vector3(0.56f, 0.08f, 0.46f), trayMat);
+            GameObject batter = LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Cube, "BrownieBatter", _propsRoot,
+                new Vector3(0.38f, 0.125f, -0.02f), new Vector3(0.50f, 0.04f, 0.40f), batterMat);
+            _kitchenBrownieTrayRenderer = batter.GetComponent<Renderer>();
+
+            _kitchenBuds.Clear();
+            for (int i = 0; i < 2; i++)
+            {
+                Transform b = CannabisBudVisualBuilder.CreateDetailedBud(
+                    "KitchenBud_" + i,
+                    _propsRoot,
+                    new Vector3(-0.12f + i * 0.24f, 0.10f, -0.34f),
+                    uniformScale: 0.14f,
+                    variantSeed: i + 1,
+                    addCollider: true,
+                    colliderRadius: 0.85f,
+                    strain: _activeModalStrain);
+                b.localRotation = Quaternion.Euler(68f, -20f + i * 38f, 0f);
+                _kitchenBuds.Add(b);
+            }
+
+            LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Cube, "OvenTempBarBg", _propsRoot,
+                new Vector3(0f, 0.34f, 0.44f), new Vector3(0.92f, 0.07f, 0.06f), barBgMat);
+            LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Cube, "OvenSweetZone", _propsRoot,
+                new Vector3(0.15f, 0.345f, 0.42f), new Vector3(0.22f, 0.085f, 0.07f), sweetMat);
+            _kitchenOvenNeedle = LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Sphere, "OvenNeedleOrb", _propsRoot,
+                new Vector3(-0.34f, 0.35f, 0.39f), Vector3.one * 0.11f, copperMat).transform;
+        }
+
+        void TickEdiblesKitchen(Ray ray, Vector2 pointerUv, bool leftDown, bool leftHeld, Keyboard kb, float dt)
+        {
+            if (_kitchenSubPhase == KitchenSubPhase.StirButter)
+            {
+                CurrentHintKey = "modal.kitchen.hint_butter";
+                bool stirring = leftHeld || (kb != null && (kb.aKey.isPressed || kb.dKey.isPressed || kb.spaceKey.isPressed));
+                if (stirring)
+                {
+                    _kitchenButterStir01 = Mathf.Clamp01(_kitchenButterStir01 + dt * 0.62f);
+                    if (_kitchenSpoonPivot != null)
+                        _kitchenSpoonPivot.Rotate(0f, 280f * dt, 0f, Space.Self);
+                    if (_kitchenButterRenderer != null)
+                        _kitchenButterRenderer.material.color = Color.Lerp(
+                            new Color(0.96f, 0.86f, 0.42f),
+                            new Color(0.46f, 0.74f, 0.30f),
+                            _kitchenButterStir01);
+                    _onMicroActionPulse?.Invoke();
+                }
+
+                if (_kitchenButterStir01 >= 1f)
+                {
+                    _kitchenAccuracyAcc += 0.35f;
+                    _kitchenSubPhase = KitchenSubPhase.AddBuds;
+                    CurrentHintKey = "modal.kitchen.hint_mix";
+                }
+                return;
+            }
+
+            if (_kitchenSubPhase == KitchenSubPhase.AddBuds)
+            {
+                CurrentHintKey = "modal.kitchen.hint_mix";
+                if (leftDown || (kb != null && kb.spaceKey.wasPressedThisFrame))
+                {
+                    int hitIdx = -1;
+                    if (leftDown && Physics.Raycast(ray, out RaycastHit hit, 8f))
+                    {
+                        for (int i = 0; i < _kitchenBuds.Count; i++)
+                        {
+                            if (_kitchenBuds[i] != null && _kitchenBuds[i].gameObject.activeSelf && hitMatches(hit.transform, _kitchenBuds[i]))
+                            {
+                                hitIdx = i;
+                                break;
+                            }
+                        }
+                    }
+
+                    if (hitIdx < 0)
+                    {
+                        for (int i = 0; i < _kitchenBuds.Count; i++)
+                        {
+                            if (_kitchenBuds[i] != null && _kitchenBuds[i].gameObject.activeSelf)
+                            {
+                                hitIdx = i;
+                                break;
+                            }
+                        }
+                    }
+
+                    if (hitIdx >= 0)
+                    {
+                        SpawnBurstParticle(_kitchenBuds[hitIdx].position, new Color(0.42f, 0.82f, 0.38f));
+                        _kitchenBuds[hitIdx].gameObject.SetActive(false);
+                        _kitchenBudsAdded++;
+                        _onMicroActionPulse?.Invoke();
+                        if (_kitchenBrownieTrayRenderer != null)
+                            _kitchenBrownieTrayRenderer.material.color = Color.Lerp(
+                                new Color(0.26f, 0.15f, 0.09f),
+                                new Color(0.38f, 0.24f, 0.12f),
+                                _kitchenBudsAdded * 0.5f);
+                    }
+                }
+
+                if (_kitchenBudsAdded >= 2)
+                {
+                    _kitchenAccuracyAcc += 0.30f;
+                    _kitchenSubPhase = KitchenSubPhase.BakeOven;
+                    CurrentHintKey = "modal.kitchen.hint_bake";
+                }
+                return;
+            }
+
+            CurrentHintKey = "modal.kitchen.hint_bake";
+            _kitchenOvenTemp01 += _kitchenOvenDir * dt * 0.82f;
+            if (_kitchenOvenTemp01 >= 1f) { _kitchenOvenTemp01 = 1f; _kitchenOvenDir = -1f; }
+            else if (_kitchenOvenTemp01 <= 0f) { _kitchenOvenTemp01 = 0f; _kitchenOvenDir = 1f; }
+
+            if (_kitchenOvenNeedle != null)
+                _kitchenOvenNeedle.localPosition = new Vector3(Mathf.Lerp(-0.42f, 0.42f, _kitchenOvenTemp01), 0.35f, 0.39f);
+
+            float distFromIdeal = Mathf.Abs(_kitchenOvenTemp01 - 0.66f);
+            float bakeScore01 = Mathf.Clamp01(1f - Mathf.Max(0f, distFromIdeal - 0.09f) * 2.2f);
+            CurrentLiveAccuracy01 = Mathf.Clamp01(_kitchenAccuracyAcc + bakeScore01 * 0.35f);
+
+            if (leftDown || (kb != null && kb.spaceKey.wasPressedThisFrame))
+            {
+                SpawnBurstParticle(_stageRoot.TransformPoint(new Vector3(0.38f, 0.24f, 0f)), new Color(0.98f, 0.78f, 0.24f));
+                _onMicroActionPulse?.Invoke();
+                CompleteCurrentMiniGame(CurrentLiveAccuracy01);
+            }
+        }
+
+        // =====================================================================
         // UTILITÁRIOS DO PALCO 3D & MALHAS PROCEDURAIS (VASO OCO REAL + ANÉIS 3D)
         // =====================================================================
         void BuildClayPotOnWorkbench(float initialSoilFill01, bool showTargetBand)
@@ -2044,6 +2244,7 @@ namespace JogoIncremental
             _pouchFrontWallPivot = null;
             _zipSealedProgressBar = null;
             _alleyBills.Clear();
+            _kitchenBuds.Clear();
 
             if (_propsRoot == null)
                 return;

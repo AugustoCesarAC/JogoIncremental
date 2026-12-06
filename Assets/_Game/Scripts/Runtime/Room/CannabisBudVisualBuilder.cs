@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using JogoIncremental.Core;
 using UnityEngine;
 
 namespace JogoIncremental
@@ -38,7 +39,8 @@ namespace JogoIncremental
             float colliderRadius = 0.72f,
             bool useUniqueCalyxMaterial = false,
             List<Renderer> tintableCalyxRenderers = null,
-            Material overrideAllMaterial = null)
+            Material overrideAllMaterial = null,
+            CannabisStrainId strain = CannabisStrainId.BrisaVerde)
         {
             var root = new GameObject(name).transform;
             root.SetParent(parent, false);
@@ -47,22 +49,25 @@ namespace JogoIncremental
 
             Material Pick(Material realMat) => overrideAllMaterial != null ? overrideAllMaterial : realMat;
 
+            GetStrainBudColors(strain, out Color primaryCol, out Color hiCol, out Color pistilCol);
+
+            string strainKey = strain.ToString();
             Material calyxPrimary = overrideAllMaterial != null
                 ? overrideAllMaterial
                 : (useUniqueCalyxMaterial
-                    ? LoFiMaterialPalette.CreateUniqueLit("BudCalyxDyn_" + name, new Color(0.32f, 0.64f, 0.27f), 0.30f)
-                    : LoFiMaterialPalette.GetLit("BudCalyxPrimary_" + (variantSeed & 3),
-                        Color.Lerp(new Color(0.30f, 0.62f, 0.25f), new Color(0.38f, 0.70f, 0.29f), (variantSeed & 3) / 3f),
-                        0.30f, 0.04f, new Color(0.05f, 0.14f, 0.04f)));
+                    ? LoFiMaterialPalette.CreateUniqueLit("BudCalyxDyn_" + name, primaryCol, 0.30f)
+                    : LoFiMaterialPalette.GetLit("BudCalyxPrimary_" + strainKey + "_" + (variantSeed & 3),
+                        Color.Lerp(primaryCol, hiCol, (variantSeed & 3) * 0.18f),
+                        0.30f, 0.04f, primaryCol * 0.16f));
 
             Material calyxHighlight = overrideAllMaterial != null
                 ? overrideAllMaterial
                 : (useUniqueCalyxMaterial
-                    ? LoFiMaterialPalette.CreateUniqueLit("BudCalyxHiDyn_" + name, new Color(0.45f, 0.76f, 0.34f), 0.38f)
-                    : LoFiMaterialPalette.GetLit("BudCalyxHighlight", new Color(0.46f, 0.78f, 0.35f), 0.38f, 0.04f, new Color(0.08f, 0.18f, 0.06f)));
+                    ? LoFiMaterialPalette.CreateUniqueLit("BudCalyxHiDyn_" + name, hiCol, 0.38f)
+                    : LoFiMaterialPalette.GetLit("BudCalyxHighlight_" + strainKey, hiCol, 0.38f, 0.04f, hiCol * 0.20f));
 
             Material sugarLeafMat = Pick(LoFiMaterialPalette.GetLit("BudSugarLeaf", new Color(0.18f, 0.43f, 0.19f), 0.26f));
-            Material pistilMat = Pick(LoFiMaterialPalette.GetLit("BudOrangePistil", new Color(0.88f, 0.43f, 0.13f), 0.22f, 0.02f, new Color(0.24f, 0.09f, 0.01f)));
+            Material pistilMat = Pick(LoFiMaterialPalette.GetLit("BudPistil_" + strainKey, pistilCol, 0.22f, 0.02f, pistilCol * 0.26f));
             Material stemMat = Pick(LoFiMaterialPalette.GetLit("BudWoodyStem", new Color(0.34f, 0.40f, 0.20f), 0.20f));
             Material trichomeMat = Pick(LoFiMaterialPalette.GetLit("BudTrichomeFrost", new Color(0.84f, 0.94f, 0.78f), 0.78f, 0.05f, new Color(0.18f, 0.24f, 0.14f)));
 
@@ -190,6 +195,28 @@ namespace JogoIncremental
             }
 
             return leafRoot;
+        }
+
+        static void GetStrainBudColors(CannabisStrainId strain, out Color primary, out Color highlight, out Color pistil)
+        {
+            switch (strain)
+            {
+                case CannabisStrainId.NevoaRoxa:
+                    primary = new Color(0.40f, 0.28f, 0.56f);
+                    highlight = new Color(0.56f, 0.38f, 0.74f);
+                    pistil = new Color(0.95f, 0.52f, 0.20f);
+                    break;
+                case CannabisStrainId.AmbarLoFi:
+                    primary = new Color(0.48f, 0.62f, 0.22f);
+                    highlight = new Color(0.76f, 0.72f, 0.26f);
+                    pistil = new Color(0.98f, 0.66f, 0.14f);
+                    break;
+                default: // BrisaVerde
+                    primary = new Color(0.30f, 0.62f, 0.25f);
+                    highlight = new Color(0.46f, 0.78f, 0.35f);
+                    pistil = new Color(0.88f, 0.43f, 0.13f);
+                    break;
+            }
         }
 
         static Renderer CreateMeshPart(

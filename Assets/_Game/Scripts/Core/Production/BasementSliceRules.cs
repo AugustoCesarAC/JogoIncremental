@@ -16,6 +16,8 @@ namespace JogoIncremental.Core
         Bed = 8,
         Sofa = 9,
         TvStand = 10,
+        StorageShelf = 11,
+        EdiblesKitchen = 12,
     }
 
     public readonly struct BasementItemSpec
@@ -187,6 +189,26 @@ namespace JogoIncremental.Core
                 requiresFrontInteractionCell: false,
                 wattsDelta: 40f,
                 smellDelta: 0f),
+            new BasementItemSpec(
+                BasementItemKind.StorageShelf,
+                "storage_shelf",
+                costDollars: 60,
+                baseWidth: 1,
+                baseDepth: 1,
+                layer: GridLayer.Floor,
+                requiresFrontInteractionCell: true,
+                wattsDelta: 0f,
+                smellDelta: 0f),
+            new BasementItemSpec(
+                BasementItemKind.EdiblesKitchen,
+                "edibles_kitchen",
+                costDollars: 260,
+                baseWidth: 2,
+                baseDepth: 1,
+                layer: GridLayer.Floor,
+                requiresFrontInteractionCell: true,
+                wattsDelta: 190f,
+                smellDelta: 18f),
         };
 
         public static IReadOnlyList<BasementItemSpec> AllSpecs => Specs;
@@ -242,6 +264,8 @@ namespace JogoIncremental.Core
         public CraftGrade AllowedCeiling;
         public CraftGrade Grade;
         public BatchStage Stage;
+        public CannabisStrainId Strain;
+        public ProductKind Kind;
     }
 
     /// <summary>
@@ -260,12 +284,13 @@ namespace JogoIncremental.Core
         public float WaterMiniGameScore01 { get; set; }
         public int WateringsCompletedCount { get; set; }
         public PotPhase Phase { get; set; }
+        public CannabisStrainId PlantedStrain { get; set; } = CannabisStrainId.BrisaVerde;
 
         public bool IsWaitingForWater =>
             Phase == PotPhase.NeedsInitialWater
             || (Phase == PotPhase.GrowingNeedWater && GrowthProgress01 >= WaterGateProgress01 - 1e-4f);
 
-        public bool ApplyPlanting(float plantScore01)
+        public bool ApplyPlanting(float plantScore01, CannabisStrainId strain = CannabisStrainId.BrisaVerde)
         {
             if (Phase != PotPhase.Empty)
                 return false;
@@ -275,6 +300,7 @@ namespace JogoIncremental.Core
             WaterMiniGameScore01 = 0f;
             WateringsCompletedCount = 0;
             GrowthProgress01 = 0f;
+            PlantedStrain = strain;
             Phase = PotPhase.NeedsInitialWater;
             return true;
         }
@@ -291,7 +317,8 @@ namespace JogoIncremental.Core
             if (!hasOverheadUvLamp)
                 return;
 
-            float speedMultiplier = hasExtraUvBoost ? UvLampSpeedMultiplier : 1.15f;
+            float strainSpeed = EdiblesAndStrainsRules.GetStrain(PlantedStrain).GrowthSpeedMultiplier;
+            float speedMultiplier = (hasExtraUvBoost ? UvLampSpeedMultiplier : 1.15f) * strainSpeed;
             float deltaProgress = (dtSeconds / BaseTotalGrowthSeconds) * speedMultiplier;
 
             if (Phase == PotPhase.GrowingNeedWater)
@@ -373,6 +400,8 @@ namespace JogoIncremental.Core
                 AllowedCeiling = CraftGrade.B,
                 Grade = GrimoirePrestigeRules.ScoreToGrade(rawScore, CraftGrade.B),
                 Stage = BatchStage.RawHarvest,
+                Strain = PlantedStrain,
+                Kind = ProductKind.FlowerPack,
             };
 
             Phase = PotPhase.Empty;
@@ -405,6 +434,10 @@ namespace JogoIncremental.Core
         public int RequiredCount { get; set; } = 1;
         public CraftGrade MinGrade { get; set; } = CraftGrade.C;
         public int BasePricePerPack { get; set; } = 55;
+        public CannabisStrainId PreferredStrain { get; set; } = CannabisStrainId.BrisaVerde;
+        public bool RequiresExactStrain { get; set; }
+        public bool WantsEdible { get; set; }
+        public bool IsVipSubscription { get; set; }
     }
 
     public enum OperatorTaskKind : byte
@@ -449,14 +482,27 @@ namespace JogoIncremental.Core
         public int PrestigeCount { get; set; }
         public int AlchemySeals { get; set; }
         public HashSet<string> UnlockedTalents { get; set; } = new HashSet<string>(StringComparer.Ordinal);
-        public bool HasHiredOperator { get; set; }
+        public HashSet<CannabisStrainId> UnlockedStrains { get; set; } = new HashSet<CannabisStrainId> { CannabisStrainId.BrisaVerde };
+        public bool IsBasementExpanded10x8 { get; set; }
+        public int HiredOperatorsCount { get; set; }
+        public bool HasHiredOperator
+        {
+            get => HiredOperatorsCount > 0;
+            set => HiredOperatorsCount = value ? Math.Max(1, HiredOperatorsCount) : 0;
+        }
         public float StreetHeat01 { get; set; }
+        public int TotalOrdersDelivered { get; set; }
+        public DayCycleState DayCycle { get; set; } = new DayCycleState();
+        public StorageInventoryState Storage { get; set; } = new StorageInventoryState();
+        public LandlordAndPlazaState Landlord { get; set; } = new LandlordAndPlazaState();
         public PlayerNeedsState PlayerNeeds { get; set; } = new PlayerNeedsState();
         public List<PlacedFurnitureItem> PlacedItems { get; set; } = new List<PlacedFurnitureItem>();
         public List<PotStationState> Pots { get; set; } = new List<PotStationState>();
         public List<RefinementSlotState> RefinementSlots { get; set; } = new List<RefinementSlotState>();
         public List<ProductBatch> Batches { get; set; } = new List<ProductBatch>();
         public List<ClientPhoneOrder> ActiveOrders { get; set; } = new List<ClientPhoneOrder>();
+
+        public int MaxOperatorsAllowed => EdiblesAndStrainsRules.GetMaxOperatorsForBasement(IsBasementExpanded10x8);
 
         public bool HasDirectOverheadUvLamp(GridCoord potOrigin) =>
             BasementSliceRules.HasDirectOverheadUvLamp(potOrigin, PlacedItems);
@@ -547,6 +593,8 @@ namespace JogoIncremental.Core
                 AllowedCeiling = CraftGrade.A,
                 Grade = GrimoirePrestigeRules.ScoreToGrade(score, CraftGrade.A),
                 Stage = BatchStage.Cured,
+                Strain = rawBatch.Strain,
+                Kind = rawBatch.Kind,
             };
         }
 
@@ -569,6 +617,8 @@ namespace JogoIncremental.Core
                 AllowedCeiling = ceiling,
                 Grade = GrimoirePrestigeRules.ScoreToGrade(score, ceiling),
                 Stage = BatchStage.Infused,
+                Strain = curedBatch.Strain,
+                Kind = curedBatch.Kind,
             };
         }
 
@@ -586,7 +636,118 @@ namespace JogoIncremental.Core
                 AllowedCeiling = inputBatch.AllowedCeiling,
                 Grade = GrimoirePrestigeRules.ScoreToGrade(score, inputBatch.AllowedCeiling),
                 Stage = BatchStage.Packaged,
+                Strain = inputBatch.Strain,
+                Kind = inputBatch.Kind,
             };
+        }
+
+        public const float SellRefundMultiplier = 0.70f;
+
+        /// <summary>
+        /// Move um móvel já colocado para uma nova célula/rotação garantindo zero colisão e porta/corredor livres.
+        /// </summary>
+        public static bool TryMovePlacedItem(
+            int roomWidth,
+            int roomDepth,
+            GridCoord doorCell,
+            IList<PlacedFurnitureItem> placedItems,
+            int instanceId,
+            GridCoord newOrigin,
+            int newQuarterTurns,
+            out string refusalReasonKey)
+        {
+            refusalReasonKey = string.Empty;
+            if (placedItems == null)
+                return false;
+
+            int idx = -1;
+            for (int i = 0; i < placedItems.Count; i++)
+            {
+                if (placedItems[i].InstanceId == instanceId)
+                {
+                    idx = i;
+                    break;
+                }
+            }
+            if (idx < 0)
+            {
+                refusalReasonKey = "grid.err.not_found";
+                return false;
+            }
+
+            PlacedFurnitureItem original = placedItems[idx];
+            var candidate = original;
+            candidate.Origin = newOrigin;
+            candidate.QuarterTurnsClockwise = ((newQuarterTurns % 4) + 4) % 4;
+
+            var others = new List<PlacedFurnitureItem>(placedItems.Count - 1);
+            for (int i = 0; i < placedItems.Count; i++)
+            {
+                if (i != idx)
+                    others.Add(placedItems[i]);
+            }
+
+            if (!RoomGridRules.CanPlaceItem(roomWidth, roomDepth, doorCell, in candidate, others, out refusalReasonKey))
+                return false;
+
+            placedItems[idx] = candidate;
+            return true;
+        }
+
+        /// <summary>
+        /// Vende um móvel colocado reembolsando 70% do preço de catálogo. Protege o último Vaso e a última Bancada de Embalagem.
+        /// </summary>
+        public static bool TrySellPlacedItem(
+            IList<PlacedFurnitureItem> placedItems,
+            int instanceId,
+            ref int moneyDollars,
+            out int refundDollars,
+            out string refusalReasonKey)
+        {
+            refundDollars = 0;
+            refusalReasonKey = string.Empty;
+            if (placedItems == null)
+                return false;
+
+            int idx = -1;
+            for (int i = 0; i < placedItems.Count; i++)
+            {
+                if (placedItems[i].InstanceId == instanceId)
+                {
+                    idx = i;
+                    break;
+                }
+            }
+            if (idx < 0)
+            {
+                refusalReasonKey = "grid.err.not_found";
+                return false;
+            }
+
+            string itemId = placedItems[idx].ItemId;
+            if (string.Equals(itemId, "pot_clay", StringComparison.Ordinal)
+                || string.Equals(itemId, "packing_bench", StringComparison.Ordinal))
+            {
+                int sameCount = 0;
+                for (int i = 0; i < placedItems.Count; i++)
+                {
+                    if (string.Equals(placedItems[i].ItemId, itemId, StringComparison.Ordinal))
+                        sameCount++;
+                }
+                if (sameCount <= 1)
+                {
+                    refusalReasonKey = "grid.err.cannot_sell_last_core";
+                    return false;
+                }
+            }
+
+            int baseCost = BasementCatalog.TryGetSpecByItemId(itemId, out BasementItemSpec spec)
+                ? spec.CostDollars
+                : 40;
+            refundDollars = Math.Max(5, (int)Math.Round(baseCost * SellRefundMultiplier));
+            moneyDollars += refundDollars;
+            placedItems.RemoveAt(idx);
+            return true;
         }
 
         /// <summary>

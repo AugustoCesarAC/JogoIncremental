@@ -10,6 +10,8 @@ namespace JogoIncremental
         public Renderer StatusBadgeRenderer;
         public Renderer TvScreenRenderer;
         public Light TvGlowLight;
+        public Renderer ShelfCategoryBadgeRenderer;
+        public readonly List<GameObject> ShelfStockVisuals = new List<GameObject>();
         public readonly List<Renderer> AllRenderers = new List<Renderer>();
     }
 
@@ -50,6 +52,9 @@ namespace JogoIncremental
                 return go;
             }
 
+            // Se o modelo Blender 4.5 (.fbx em Resources/Art/Models/) já estiver presente, instancia o asset 3D herói!
+            bool loadedBlenderModel = TryInstantiateBlenderModel(parent, kind, isGhostPreview, ghostOverrideMaterial, coll, result);
+
             switch (kind)
             {
                 case BasementItemKind.ClayPot:
@@ -59,11 +64,14 @@ namespace JogoIncremental
                     Material soil = LoFiMaterialPalette.GetLit("RoomPotSoil", new Color(0.22f, 0.15f, 0.10f), 0.10f);
                     Material green = LoFiMaterialPalette.GetLit("RoomPlantFoliage", new Color(0.34f, 0.74f, 0.38f), 0.32f);
 
-                    // Base de pratinho + corpo do vaso + borda saliente + terra recuada
-                    AddPrim(PrimitiveType.Cylinder, "PotSaucer", new Vector3(0f, 0.03f, 0f), new Vector3(0.64f, 0.03f, 0.64f), clayDark);
-                    AddPrim(PrimitiveType.Cylinder, "PotColliderBody", new Vector3(0f, 0.24f, 0f), new Vector3(0.56f, 0.21f, 0.56f), clay, keepCollider: true);
-                    AddPrim(PrimitiveType.Cylinder, "PotRimCollar", new Vector3(0f, 0.44f, 0f), new Vector3(0.64f, 0.045f, 0.64f), clay);
-                    AddPrim(PrimitiveType.Cylinder, "SoilTop", new Vector3(0f, 0.455f, 0f), new Vector3(0.52f, 0.025f, 0.52f), soil);
+                    if (!loadedBlenderModel)
+                    {
+                        // Base de pratinho + corpo do vaso + borda saliente + terra recuada
+                        AddPrim(PrimitiveType.Cylinder, "PotSaucer", new Vector3(0f, 0.03f, 0f), new Vector3(0.64f, 0.03f, 0.64f), clayDark);
+                        AddPrim(PrimitiveType.Cylinder, "PotColliderBody", new Vector3(0f, 0.24f, 0f), new Vector3(0.56f, 0.21f, 0.56f), clay, keepCollider: true);
+                        AddPrim(PrimitiveType.Cylinder, "PotRimCollar", new Vector3(0f, 0.44f, 0f), new Vector3(0.64f, 0.045f, 0.64f), clay);
+                        AddPrim(PrimitiveType.Cylinder, "SoilTop", new Vector3(0f, 0.455f, 0f), new Vector3(0.52f, 0.025f, 0.52f), soil);
+                    }
 
                     if (!isGhostPreview)
                     {
@@ -106,30 +114,30 @@ namespace JogoIncremental
 
                 case BasementItemKind.UvGrowLamp:
                 {
-                    // ESTRUTURA EM GAIOLA COM 4 SUPORTES UM EM CADA PONTA DO QUADRADO (para ficar exatamente EM CIMA do vaso!)
-                    Material steel = LoFiMaterialPalette.GetLit("LampSteelFrame", new Color(0.20f, 0.21f, 0.26f), 0.52f, 0.65f);
-                    Material hood = LoFiMaterialPalette.GetLit("LampHoodOuter", new Color(0.28f, 0.26f, 0.36f), 0.45f, 0.45f);
-                    Material uvTube = LoFiMaterialPalette.GetLit("UvLedTube", new Color(0.82f, 0.46f, 1.0f), 0.75f, 0.1f, new Color(0.62f, 0.24f, 0.94f));
-
-                    float c = 0.42f;
-                    // 4 hastes finas nos 4 cantos do quadrado + 4 sapatas no piso
-                    Vector2[] corners = { new Vector2(-c, -c), new Vector2(c, -c), new Vector2(-c, c), new Vector2(c, c) };
-                    for (int i = 0; i < 4; i++)
+                    if (!loadedBlenderModel)
                     {
-                        AddPrim(PrimitiveType.Cylinder, "CornerPost_" + i, new Vector3(corners[i].x, 0.74f, corners[i].y), new Vector3(0.048f, 0.74f, 0.048f), steel);
-                        AddPrim(PrimitiveType.Cube, "CornerFoot_" + i, new Vector3(corners[i].x, 0.025f, corners[i].y), new Vector3(0.11f, 0.05f, 0.11f), steel);
+                        // ESTRUTURA EM GAIOLA COM 4 SUPORTES UM EM CADA PONTA DO QUADRADO (para ficar exatamente EM CIMA do vaso!)
+                        Material steel = LoFiMaterialPalette.GetLit("LampSteelFrame", new Color(0.20f, 0.21f, 0.26f), 0.52f, 0.65f);
+                        Material hood = LoFiMaterialPalette.GetLit("LampHoodOuter", new Color(0.28f, 0.26f, 0.36f), 0.45f, 0.45f);
+                        Material uvTube = LoFiMaterialPalette.GetLit("UvLedTube", new Color(0.82f, 0.46f, 1.0f), 0.75f, 0.1f, new Color(0.62f, 0.24f, 0.94f));
+
+                        float c = 0.42f;
+                        Vector2[] corners = { new Vector2(-c, -c), new Vector2(c, -c), new Vector2(-c, c), new Vector2(c, c) };
+                        for (int i = 0; i < 4; i++)
+                        {
+                            AddPrim(PrimitiveType.Cylinder, "CornerPost_" + i, new Vector3(corners[i].x, 0.74f, corners[i].y), new Vector3(0.048f, 0.74f, 0.048f), steel);
+                            AddPrim(PrimitiveType.Cube, "CornerFoot_" + i, new Vector3(corners[i].x, 0.025f, corners[i].y), new Vector3(0.11f, 0.05f, 0.11f), steel);
+                        }
+
+                        AddPrim(PrimitiveType.Cube, "TopBarN", new Vector3(0f, 1.48f, c), new Vector3(0.88f, 0.045f, 0.045f), steel);
+                        AddPrim(PrimitiveType.Cube, "TopBarS", new Vector3(0f, 1.48f, -c), new Vector3(0.88f, 0.045f, 0.045f), steel);
+                        AddPrim(PrimitiveType.Cube, "TopBarW", new Vector3(-c, 1.48f, 0f), new Vector3(0.045f, 0.045f, 0.88f), steel);
+                        AddPrim(PrimitiveType.Cube, "TopBarE", new Vector3(c, 1.48f, 0f), new Vector3(0.045f, 0.045f, 0.88f), steel);
+
+                        AddPrim(PrimitiveType.Cube, "UvHoodBody", new Vector3(0f, 1.50f, 0f), new Vector3(0.58f, 0.07f, 0.58f), hood, keepCollider: false);
+                        AddPrim(PrimitiveType.Cube, "UvTubeA", new Vector3(0f, 1.455f, -0.14f), new Vector3(0.50f, 0.03f, 0.07f), uvTube);
+                        AddPrim(PrimitiveType.Cube, "UvTubeB", new Vector3(0f, 1.455f, 0.14f), new Vector3(0.50f, 0.03f, 0.07f), uvTube);
                     }
-
-                    // Moldura superior ligando os 4 suportes no topo (Y = 1.48)
-                    AddPrim(PrimitiveType.Cube, "TopBarN", new Vector3(0f, 1.48f, c), new Vector3(0.88f, 0.045f, 0.045f), steel);
-                    AddPrim(PrimitiveType.Cube, "TopBarS", new Vector3(0f, 1.48f, -c), new Vector3(0.88f, 0.045f, 0.045f), steel);
-                    AddPrim(PrimitiveType.Cube, "TopBarW", new Vector3(-c, 1.48f, 0f), new Vector3(0.045f, 0.045f, 0.88f), steel);
-                    AddPrim(PrimitiveType.Cube, "TopBarE", new Vector3(c, 1.48f, 0f), new Vector3(0.045f, 0.045f, 0.88f), steel);
-
-                    // Refletor central + 2 barras LED UV brilhantes viradas para baixo (sem collider para nunca bloquear o clique no vaso embaixo!)
-                    AddPrim(PrimitiveType.Cube, "UvHoodBody", new Vector3(0f, 1.50f, 0f), new Vector3(0.58f, 0.07f, 0.58f), hood, keepCollider: false);
-                    AddPrim(PrimitiveType.Cube, "UvTubeA", new Vector3(0f, 1.455f, -0.14f), new Vector3(0.50f, 0.03f, 0.07f), uvTube);
-                    AddPrim(PrimitiveType.Cube, "UvTubeB", new Vector3(0f, 1.455f, 0.14f), new Vector3(0.50f, 0.03f, 0.07f), uvTube);
 
                     if (!isGhostPreview)
                     {
@@ -147,16 +155,19 @@ namespace JogoIncremental
 
                 case BasementItemKind.CuringRack:
                 {
-                    Material wood = LoFiMaterialPalette.GetLit("CureFrameWood", new Color(0.48f, 0.33f, 0.21f), 0.28f);
-                    Material brass = LoFiMaterialPalette.GetLit("CureRodBrass", new Color(0.82f, 0.66f, 0.30f), 0.65f, 0.6f);
-                    Material fanMat = LoFiMaterialPalette.GetLit("CureFanSteel", new Color(0.28f, 0.32f, 0.38f), 0.5f, 0.5f);
+                    if (!loadedBlenderModel)
+                    {
+                        Material wood = LoFiMaterialPalette.GetLit("CureFrameWood", new Color(0.48f, 0.33f, 0.21f), 0.28f);
+                        Material brass = LoFiMaterialPalette.GetLit("CureRodBrass", new Color(0.82f, 0.66f, 0.30f), 0.65f, 0.6f);
+                        Material fanMat = LoFiMaterialPalette.GetLit("CureFanSteel", new Color(0.28f, 0.32f, 0.38f), 0.5f, 0.5f);
 
-                    // Base de madeira + 2 colunas laterais em cavalete + barra superior de latão + 3 ramos pendurados + mini-ventilador
-                    AddPrim(PrimitiveType.Cube, "RackBase", new Vector3(0f, 0.06f, 0f), new Vector3(1.76f, 0.12f, 0.68f), wood, keepCollider: true);
-                    AddPrim(PrimitiveType.Cube, "PostL", new Vector3(-0.78f, 0.68f, 0f), new Vector3(0.10f, 1.24f, 0.12f), wood, keepCollider: true);
-                    AddPrim(PrimitiveType.Cube, "PostR", new Vector3(0.78f, 0.68f, 0f), new Vector3(0.10f, 1.24f, 0.12f), wood, keepCollider: true);
-                    AddPrim(PrimitiveType.Cube, "TopBeam", new Vector3(0f, 1.32f, 0f), new Vector3(1.76f, 0.08f, 0.16f), wood);
-                    AddPrim(PrimitiveType.Cylinder, "BrassRod", new Vector3(0f, 1.18f, 0f), new Vector3(0.045f, 0.76f, 0.045f), brass, euler: new Vector3(0f, 0f, 90f));
+                        AddPrim(PrimitiveType.Cube, "RackBase", new Vector3(0f, 0.06f, 0f), new Vector3(1.76f, 0.12f, 0.68f), wood, keepCollider: true);
+                        AddPrim(PrimitiveType.Cube, "PostL", new Vector3(-0.78f, 0.68f, 0f), new Vector3(0.10f, 1.24f, 0.12f), wood, keepCollider: true);
+                        AddPrim(PrimitiveType.Cube, "PostR", new Vector3(0.78f, 0.68f, 0f), new Vector3(0.10f, 1.24f, 0.12f), wood, keepCollider: true);
+                        AddPrim(PrimitiveType.Cube, "TopBeam", new Vector3(0f, 1.32f, 0f), new Vector3(1.76f, 0.08f, 0.16f), wood);
+                        AddPrim(PrimitiveType.Cylinder, "BrassRod", new Vector3(0f, 1.18f, 0f), new Vector3(0.045f, 0.76f, 0.045f), brass, euler: new Vector3(0f, 0f, 90f));
+                        AddPrim(PrimitiveType.Cylinder, "SideAirFan", new Vector3(0.60f, 0.30f, 0f), new Vector3(0.32f, 0.14f, 0.32f), fanMat, euler: new Vector3(0f, 0f, 90f));
+                    }
                     for (int i = -1; i <= 1; i++)
                     {
                         Transform sprig = CannabisBudVisualBuilder.CreateDetailedBud(
@@ -169,48 +180,51 @@ namespace JogoIncremental
                         sprig.localRotation = Quaternion.Euler(180f, i * 28f, 0f);
                         result.AllRenderers.AddRange(sprig.GetComponentsInChildren<Renderer>());
                     }
-                    AddPrim(PrimitiveType.Cylinder, "SideAirFan", new Vector3(0.60f, 0.30f, 0f), new Vector3(0.32f, 0.14f, 0.32f), fanMat, euler: new Vector3(0f, 0f, 90f));
                     break;
                 }
 
                 case BasementItemKind.TerpeneInfuser:
                 {
-                    Material labMetal = LoFiMaterialPalette.GetLit("InfuserMetal", new Color(0.22f, 0.27f, 0.33f), 0.62f, 0.45f);
-                    Material benchTop = LoFiMaterialPalette.GetLit("InfuserSlate", new Color(0.15f, 0.18f, 0.23f), 0.70f, 0.25f);
-                    Material amber = LoFiMaterialPalette.GetLit("InfuserAmberDome", new Color(0.98f, 0.74f, 0.22f), 0.85f, 0.1f, new Color(0.42f, 0.26f, 0.04f));
-                    Material copper = LoFiMaterialPalette.GetLit("InfuserCopper", new Color(0.80f, 0.48f, 0.28f), 0.68f, 0.65f);
-                    Material vialCyan = LoFiMaterialPalette.GetLit("TerpVialCyan", new Color(0.28f, 0.86f, 0.82f), 0.75f);
-                    Material vialViolet = LoFiMaterialPalette.GetLit("TerpVialViolet", new Color(0.76f, 0.42f, 0.96f), 0.75f);
-                    Material vialGreen = LoFiMaterialPalette.GetLit("TerpVialGreen", new Color(0.36f, 0.88f, 0.48f), 0.75f);
+                    if (!loadedBlenderModel)
+                    {
+                        Material labMetal = LoFiMaterialPalette.GetLit("InfuserMetal", new Color(0.22f, 0.27f, 0.33f), 0.62f, 0.45f);
+                        Material benchTop = LoFiMaterialPalette.GetLit("InfuserSlate", new Color(0.15f, 0.18f, 0.23f), 0.70f, 0.25f);
+                        Material amber = LoFiMaterialPalette.GetLit("InfuserAmberDome", new Color(0.98f, 0.74f, 0.22f), 0.85f, 0.1f, new Color(0.42f, 0.26f, 0.04f));
+                        Material copper = LoFiMaterialPalette.GetLit("InfuserCopper", new Color(0.80f, 0.48f, 0.28f), 0.68f, 0.65f);
+                        Material vialCyan = LoFiMaterialPalette.GetLit("TerpVialCyan", new Color(0.28f, 0.86f, 0.82f), 0.75f);
+                        Material vialViolet = LoFiMaterialPalette.GetLit("TerpVialViolet", new Color(0.76f, 0.42f, 0.96f), 0.75f);
+                        Material vialGreen = LoFiMaterialPalette.GetLit("TerpVialGreen", new Color(0.36f, 0.88f, 0.48f), 0.75f);
 
-                    // 4 pernas + tampo metálico + prateleira inferior + cúpula alambique + serpentina cobre + 3 frascos de terpeno
-                    AddPrim(PrimitiveType.Cube, "InfuserTop", new Vector3(0f, 0.82f, 0f), new Vector3(1.76f, 0.09f, 0.78f), benchTop, keepCollider: true);
-                    AddPrim(PrimitiveType.Cube, "InfuserShelf", new Vector3(0f, 0.28f, 0f), new Vector3(1.60f, 0.06f, 0.64f), labMetal);
-                    AddFourLegs(AddPrim, 0.78f, 0.30f, 0.80f, 0.07f, labMetal, keepCollider: true);
-
-                    AddPrim(PrimitiveType.Cylinder, "DishPad", new Vector3(-0.18f, 0.90f, 0f), new Vector3(0.48f, 0.05f, 0.48f), copper);
-                    AddPrim(PrimitiveType.Sphere, "AlembicDome", new Vector3(-0.18f, 1.12f, 0f), new Vector3(0.38f, 0.40f, 0.38f), amber);
-                    AddPrim(PrimitiveType.Cylinder, "CopperNeck", new Vector3(0.14f, 1.16f, 0f), new Vector3(0.05f, 0.22f, 0.05f), copper, euler: new Vector3(0f, 0f, -45f));
-                    AddPrim(PrimitiveType.Cylinder, "Vial1", new Vector3(0.38f, 0.98f, -0.14f), new Vector3(0.11f, 0.13f, 0.11f), vialCyan);
-                    AddPrim(PrimitiveType.Cylinder, "Vial2", new Vector3(0.54f, 0.98f, 0.02f), new Vector3(0.11f, 0.13f, 0.11f), vialViolet);
-                    AddPrim(PrimitiveType.Cylinder, "Vial3", new Vector3(0.38f, 0.98f, 0.16f), new Vector3(0.11f, 0.13f, 0.11f), vialGreen);
+                        AddPrim(PrimitiveType.Cube, "InfuserTop", new Vector3(0f, 0.82f, 0f), new Vector3(1.76f, 0.09f, 0.78f), benchTop, keepCollider: true);
+                        AddPrim(PrimitiveType.Cube, "InfuserShelf", new Vector3(0f, 0.28f, 0f), new Vector3(1.60f, 0.06f, 0.64f), labMetal);
+                        AddFourLegs(AddPrim, 0.78f, 0.30f, 0.80f, 0.07f, labMetal, keepCollider: true);
+                        AddPrim(PrimitiveType.Cylinder, "DishPad", new Vector3(-0.18f, 0.90f, 0f), new Vector3(0.48f, 0.05f, 0.48f), copper);
+                        AddPrim(PrimitiveType.Sphere, "AlembicDome", new Vector3(-0.18f, 1.12f, 0f), new Vector3(0.38f, 0.40f, 0.38f), amber);
+                        AddPrim(PrimitiveType.Cylinder, "CopperNeck", new Vector3(0.14f, 1.16f, 0f), new Vector3(0.05f, 0.22f, 0.05f), copper, euler: new Vector3(0f, 0f, -45f));
+                        AddPrim(PrimitiveType.Cylinder, "Vial1", new Vector3(0.38f, 0.98f, -0.14f), new Vector3(0.11f, 0.13f, 0.11f), vialCyan);
+                        AddPrim(PrimitiveType.Cylinder, "Vial2", new Vector3(0.54f, 0.98f, 0.02f), new Vector3(0.11f, 0.13f, 0.11f), vialViolet);
+                        AddPrim(PrimitiveType.Cylinder, "Vial3", new Vector3(0.38f, 0.98f, 0.16f), new Vector3(0.11f, 0.13f, 0.11f), vialGreen);
+                    }
                     break;
                 }
 
                 case BasementItemKind.PackingBench:
                 {
-                    Material wood = LoFiMaterialPalette.GetLit("PackTableWood", new Color(0.44f, 0.31f, 0.20f), 0.32f);
-                    Material legWood = LoFiMaterialPalette.GetLit("PackTableLegs", new Color(0.28f, 0.20f, 0.14f), 0.24f);
-                    Material scale = LoFiMaterialPalette.GetLit("PackScale", new Color(0.24f, 0.80f, 0.90f), 0.62f);
-                    Material tray = LoFiMaterialPalette.GetLit("PackBrassTray", new Color(0.76f, 0.58f, 0.28f), 0.58f, 0.45f);
-                    Material pouch = LoFiMaterialPalette.GetLit("PackPouchRoll", new Color(0.62f, 0.78f, 0.88f), 0.72f);
+                    if (!loadedBlenderModel)
+                    {
+                        Material wood = LoFiMaterialPalette.GetLit("PackTableWood", new Color(0.44f, 0.31f, 0.20f), 0.32f);
+                        Material legWood = LoFiMaterialPalette.GetLit("PackTableLegs", new Color(0.28f, 0.20f, 0.14f), 0.24f);
+                        Material scale = LoFiMaterialPalette.GetLit("PackScale", new Color(0.24f, 0.80f, 0.90f), 0.62f);
+                        Material tray = LoFiMaterialPalette.GetLit("PackBrassTray", new Color(0.76f, 0.58f, 0.28f), 0.58f, 0.45f);
+                        Material pouch = LoFiMaterialPalette.GetLit("PackPouchRoll", new Color(0.62f, 0.78f, 0.88f), 0.72f);
 
-                    AddPrim(PrimitiveType.Cube, "BenchTop", new Vector3(0f, 0.80f, 0f), new Vector3(1.80f, 0.09f, 0.82f), wood, keepCollider: true);
-                    AddPrim(PrimitiveType.Cube, "BenchLowerShelf", new Vector3(0f, 0.24f, 0f), new Vector3(1.62f, 0.05f, 0.66f), legWood);
-                    AddFourLegs(AddPrim, 0.80f, 0.32f, 0.78f, 0.08f, legWood, keepCollider: true);
-                    AddPrim(PrimitiveType.Cube, "DigitalScale", new Vector3(-0.48f, 0.88f, -0.06f), new Vector3(0.32f, 0.06f, 0.28f), scale);
-                    AddPrim(PrimitiveType.Cube, "PouchStack", new Vector3(0.02f, 0.87f, 0.08f), new Vector3(0.28f, 0.05f, 0.32f), pouch);
-                    AddPrim(PrimitiveType.Cube, "OutputTray", new Vector3(0.54f, 0.88f, 0f), new Vector3(0.46f, 0.06f, 0.52f), tray);
+                        AddPrim(PrimitiveType.Cube, "BenchTop", new Vector3(0f, 0.80f, 0f), new Vector3(1.80f, 0.09f, 0.82f), wood, keepCollider: true);
+                        AddPrim(PrimitiveType.Cube, "BenchLowerShelf", new Vector3(0f, 0.24f, 0f), new Vector3(1.62f, 0.05f, 0.66f), legWood);
+                        AddFourLegs(AddPrim, 0.80f, 0.32f, 0.78f, 0.08f, legWood, keepCollider: true);
+                        AddPrim(PrimitiveType.Cube, "DigitalScale", new Vector3(-0.48f, 0.88f, -0.06f), new Vector3(0.32f, 0.06f, 0.28f), scale);
+                        AddPrim(PrimitiveType.Cube, "PouchStack", new Vector3(0.02f, 0.87f, 0.08f), new Vector3(0.28f, 0.05f, 0.32f), pouch);
+                        AddPrim(PrimitiveType.Cube, "OutputTray", new Vector3(0.54f, 0.88f, 0f), new Vector3(0.46f, 0.06f, 0.52f), tray);
+                    }
                     break;
                 }
 
@@ -317,6 +331,65 @@ namespace JogoIncremental
                     }
                     break;
                 }
+
+                case BasementItemKind.StorageShelf:
+                {
+                    if (!loadedBlenderModel)
+                    {
+                        Material steel = LoFiMaterialPalette.GetLit("ShelfSteel", new Color(0.18f, 0.20f, 0.25f), 0.55f, 0.65f);
+                        Material plank = LoFiMaterialPalette.GetLit("ShelfPlankWood", new Color(0.48f, 0.34f, 0.22f), 0.30f);
+
+                        // 4 postes finos + 3 prateleiras de madeira (Y=0.22, 0.78, 1.32)
+                        AddFourLegs(AddPrim, 0.40f, 0.22f, 1.48f, 0.05f, steel, keepCollider: true);
+                        AddPrim(PrimitiveType.Cube, "ShelfPlank0", new Vector3(0f, 0.22f, 0f), new Vector3(0.84f, 0.05f, 0.48f), plank, keepCollider: true);
+                        AddPrim(PrimitiveType.Cube, "ShelfPlank1", new Vector3(0f, 0.78f, 0f), new Vector3(0.84f, 0.05f, 0.48f), plank, keepCollider: true);
+                        AddPrim(PrimitiveType.Cube, "ShelfPlank2", new Vector3(0f, 1.32f, 0f), new Vector3(0.84f, 0.05f, 0.48f), plank);
+                    }
+
+                    if (!isGhostPreview)
+                    {
+                        // Placa luminosa no topo mostrando a cor da Categoria (Âmbar=Insumos, Verde=Em Processo, Ciano=Prontos)
+                        Material badgeMat = LoFiMaterialPalette.CreateUniqueLit("ShelfCatBadge_" + instanceId, new Color(0.95f, 0.72f, 0.26f), 0.55f);
+                        GameObject sign = LoFiMaterialPalette.CreateStyledPrimitive(
+                            PrimitiveType.Cube, "ShelfCategorySign", parent,
+                            new Vector3(0f, 1.56f, 0.20f), new Vector3(0.52f, 0.14f, 0.04f), badgeMat);
+                        result.ShelfCategoryBadgeRenderer = sign.GetComponent<Renderer>();
+
+                        // 6 caixinhas/potes 3D nas prateleiras que acendem conforme o estoque real!
+                        Material stockBoxMat = LoFiMaterialPalette.GetLit("ShelfStockProp", new Color(0.76f, 0.62f, 0.38f), 0.32f);
+                        float[] ys = { 0.36f, 0.92f, 1.44f };
+                        for (int s = 0; s < 6; s++)
+                        {
+                            float y = ys[s / 2];
+                            float x = (s % 2 == 0) ? -0.20f : 0.20f;
+                            GameObject prop = LoFiMaterialPalette.CreateStyledPrimitive(
+                                PrimitiveType.Cube, "ShelfStockProp_" + s, parent,
+                                new Vector3(x, y, 0.02f), new Vector3(0.26f, 0.20f, 0.28f), stockBoxMat);
+                            prop.SetActive(false);
+                            result.ShelfStockVisuals.Add(prop);
+                        }
+                    }
+                    break;
+                }
+
+                case BasementItemKind.EdiblesKitchen:
+                {
+                    if (!loadedBlenderModel)
+                    {
+                        Material counter = LoFiMaterialPalette.GetLit("KitchenCounter", new Color(0.24f, 0.25f, 0.30f), 0.55f, 0.35f);
+                        Material granite = LoFiMaterialPalette.GetLit("KitchenTop", new Color(0.16f, 0.18f, 0.22f), 0.75f, 0.20f);
+                        Material ovenGlow = LoFiMaterialPalette.GetLit("KitchenOvenGlow", new Color(1.0f, 0.58f, 0.18f), 0.75f, 0.05f, new Color(0.72f, 0.34f, 0.05f));
+                        Material copper = LoFiMaterialPalette.GetLit("KitchenCopperPot", new Color(0.82f, 0.48f, 0.26f), 0.68f, 0.65f);
+                        Material brownie = LoFiMaterialPalette.GetLit("KitchenBrowniePan", new Color(0.32f, 0.19f, 0.12f), 0.35f);
+
+                        AddPrim(PrimitiveType.Cube, "KitchenCabinet", new Vector3(0f, 0.42f, 0f), new Vector3(1.78f, 0.84f, 0.78f), counter, keepCollider: true);
+                        AddPrim(PrimitiveType.Cube, "KitchenCounterTop", new Vector3(0f, 0.86f, 0f), new Vector3(1.84f, 0.07f, 0.84f), granite, keepCollider: true);
+                        AddPrim(PrimitiveType.Cube, "OvenGlassWindow", new Vector3(-0.32f, 0.46f, 0.40f), new Vector3(0.62f, 0.42f, 0.03f), ovenGlow);
+                        AddPrim(PrimitiveType.Cylinder, "CopperButterPot", new Vector3(-0.36f, 0.99f, -0.06f), new Vector3(0.30f, 0.11f, 0.30f), copper);
+                        AddPrim(PrimitiveType.Cube, "BrownieTray", new Vector3(0.46f, 0.92f, 0.02f), new Vector3(0.46f, 0.06f, 0.38f), brownie);
+                    }
+                    break;
+                }
             }
 
             // No Modo Construção, desenha seta direcional discreta na frente (+Z) para o jogador enxergar para onde o móvel aponta!
@@ -332,6 +405,65 @@ namespace JogoIncremental
             }
 
             return result;
+        }
+
+        static bool TryInstantiateBlenderModel(
+            Transform parent,
+            BasementItemKind kind,
+            bool isGhostPreview,
+            Material ghostOverrideMaterial,
+            bool addClickCollider,
+            DetailedFurnitureBuildResult result)
+        {
+            string resourceName = kind switch
+            {
+                BasementItemKind.ClayPot => "Art/Models/VasoBarro_LoFi",
+                BasementItemKind.UvGrowLamp => "Art/Models/LuminariaUV_4Hastes",
+                BasementItemKind.StorageShelf => "Art/Models/EstanteArmazenamento_LoFi",
+                BasementItemKind.PackingBench => "Art/Models/BancadaEmbalagem_LoFi",
+                BasementItemKind.EdiblesKitchen => "Art/Models/CozinhaComestiveis_LoFi",
+                BasementItemKind.CuringRack => "Art/Models/VaralCura_LoFi",
+                BasementItemKind.TerpeneInfuser => "Art/Models/InfusorTerpenos_LoFi",
+                _ => null,
+            };
+
+            if (string.IsNullOrEmpty(resourceName))
+                return false;
+
+            GameObject prefab = Resources.Load<GameObject>(resourceName);
+            if (prefab == null)
+                return false;
+
+            GameObject instance = Object.Instantiate(prefab, parent, false);
+            instance.name = "BlenderModel_" + kind;
+            instance.transform.localPosition = Vector3.zero;
+            instance.transform.localRotation = Quaternion.identity;
+
+            Renderer[] renderers = instance.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Renderer r = renderers[i];
+                if (isGhostPreview && ghostOverrideMaterial != null)
+                {
+                    Material[] mats = new Material[r.sharedMaterials.Length];
+                    for (int m = 0; m < mats.Length; m++)
+                        mats[m] = ghostOverrideMaterial;
+                    r.sharedMaterials = mats;
+                }
+                result.AllRenderers.Add(r);
+            }
+
+            // Luminária UV não recebe collider para o clique passar direto para o Vaso embaixo!
+            if (addClickCollider && kind != BasementItemKind.UvGrowLamp)
+            {
+                var box = instance.AddComponent<BoxCollider>();
+                BasementItemSpec spec = BasementCatalog.GetSpec(kind);
+                float h = kind == BasementItemKind.ClayPot ? 0.48f : (kind == BasementItemKind.StorageShelf ? 1.48f : 0.96f);
+                box.center = new Vector3(0f, h * 0.5f, 0f);
+                box.size = new Vector3(spec.BaseWidth * 0.88f, h, spec.BaseDepth * 0.82f);
+            }
+
+            return true;
         }
 
         static void AddFourLegs(

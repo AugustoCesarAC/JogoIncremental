@@ -27,6 +27,11 @@ namespace JogoIncremental
         Transform _head;
         Transform _leftHand;
         Transform _rightHand;
+        Transform _leftLeg;
+        Transform _rightLeg;
+        bool _usesBlenderRig;
+        Vector3 _headRestPos;
+        Vector3 _torsoRestPos;
 
         Vector3 _targetWorldPos;
         Vector3 _lookTargetWorldPos;
@@ -42,8 +47,13 @@ namespace JogoIncremental
         public bool IsMoving => _hasMoveTarget;
         public AvatarWorkPose CurrentPose => _hasMoveTarget ? AvatarWorkPose.None : _desiredPose;
 
-        public void BuildVisuals(bool isOperatorHelper)
+        public bool IsOperatorHelper { get; private set; }
+        public int OperatorSlotIndex { get; private set; }
+
+        public void BuildVisuals(bool isOperatorHelper, int operatorSlotIndex = 0)
         {
+            IsOperatorHelper = isOperatorHelper;
+            OperatorSlotIndex = operatorSlotIndex;
             for (int i = transform.childCount - 1; i >= 0; i--)
             {
                 if (Application.isPlaying)
@@ -53,15 +63,15 @@ namespace JogoIncremental
             }
 
             Color coatColor = isOperatorHelper
-                ? new Color(0.24f, 0.48f, 0.36f)   // Avental verde botânico do Operador
+                ? (operatorSlotIndex == 0 ? new Color(0.24f, 0.48f, 0.36f) : new Color(0.24f, 0.38f, 0.56f))
                 : new Color(0.26f, 0.24f, 0.34f);  // Moletom noturno roxo-acinzentado do Alquimista
             Color beanieColor = isOperatorHelper
-                ? new Color(0.85f, 0.68f, 0.26f)   // Boné mostarda do Operador
+                ? (operatorSlotIndex == 0 ? new Color(0.85f, 0.68f, 0.26f) : new Color(0.32f, 0.80f, 0.74f))
                 : new Color(0.78f, 0.34f, 0.24f);  // Gorro terracota Lo-Fi do Jogador
             Color skinColor = new Color(0.88f, 0.73f, 0.60f);
 
-            Material coatMat = LoFiMaterialPalette.GetLit(isOperatorHelper ? "OpCoat" : "PlayerCoat", coatColor, 0.22f);
-            Material hatMat = LoFiMaterialPalette.GetLit(isOperatorHelper ? "OpHat" : "PlayerHat", beanieColor, 0.20f);
+            Material coatMat = LoFiMaterialPalette.GetLit(isOperatorHelper ? ("OpCoat_" + operatorSlotIndex) : "PlayerCoat", coatColor, 0.22f);
+            Material hatMat = LoFiMaterialPalette.GetLit(isOperatorHelper ? ("OpHat_" + operatorSlotIndex) : "PlayerHat", beanieColor, 0.20f);
             Material skinMat = LoFiMaterialPalette.GetLit("AvatarSkin", skinColor, 0.30f);
             Material shadowMat = LoFiMaterialPalette.GetLit("AvatarShadow", new Color(0.06f, 0.06f, 0.08f), 0.05f);
 
@@ -73,30 +83,117 @@ namespace JogoIncremental
                 PrimitiveType.Cylinder, "ContactShadow", transform,
                 new Vector3(0f, 0.015f, 0f), new Vector3(0.52f, 0.01f, 0.52f), shadowMat);
 
-            _torso = LoFiMaterialPalette.CreateStyledPrimitive(
-                PrimitiveType.Capsule, "Torso", _visualRoot,
-                new Vector3(0f, 0.58f, 0f), new Vector3(0.42f, 0.44f, 0.34f), coatMat).transform;
+            // Tenta carregar modelo Blender 4.5 (AvatarAlquimista_LoFi.fbx) em Resources/Art/Models/
+            GameObject blenderAvatarPrefab = Resources.Load<GameObject>("Art/Models/AvatarAlquimista_LoFi");
+            bool loadedBlender = false;
+            if (blenderAvatarPrefab != null)
+            {
+                GameObject inst = Instantiate(blenderAvatarPrefab, _visualRoot, false);
+                inst.name = "BlenderAvatarMesh";
+                Transform tTorso = FindDeepChild(inst.transform, "Torso");
+                Transform tHead = FindDeepChild(inst.transform, "Head");
+                Transform tLeft = FindDeepChild(inst.transform, "LeftArm");
+                Transform tRight = FindDeepChild(inst.transform, "RightArm");
+                Transform tLeftLeg = FindDeepChild(inst.transform, "LeftLeg");
+                Transform tRightLeg = FindDeepChild(inst.transform, "RightLeg");
+                if (tTorso != null && tHead != null && tLeft != null && tRight != null)
+                {
+                    _torso = tTorso;
+                    _head = tHead;
+                    _leftHand = tLeft;
+                    _rightHand = tRight;
+                    _leftLeg = tLeftLeg;
+                    _rightLeg = tRightLeg;
+                    _headRestPos = _head.localPosition;
+                    _torsoRestPos = _torso.localPosition;
+                    _usesBlenderRig = true;
+                    loadedBlender = true;
 
-            _head = LoFiMaterialPalette.CreateStyledPrimitive(
-                PrimitiveType.Sphere, "Head", _visualRoot,
-                new Vector3(0f, 1.16f, 0f), new Vector3(0.34f, 0.34f, 0.34f), skinMat).transform;
+                    // Diferencia visualmente Operadores (verde botânico / azul-noite + gorro mostarda/ciano) do Jogador!
+                    if (isOperatorHelper)
+                    {
+                        Renderer[] rends = inst.GetComponentsInChildren<Renderer>(true);
+                        for (int r = 0; r < rends.Length; r++)
+                        {
+                            Material[] mats = rends[r].sharedMaterials;
+                            bool changed = false;
+                            for (int m = 0; m < mats.Length; m++)
+                            {
+                                if (mats[m] == null) continue;
+                                string mn = mats[m].name;
+                                if (mn.IndexOf("ClothHoodie", StringComparison.OrdinalIgnoreCase) >= 0)
+                                {
+                                    mats[m] = coatMat;
+                                    changed = true;
+                                }
+                                else if (mn.IndexOf("Beanie", StringComparison.OrdinalIgnoreCase) >= 0)
+                                {
+                                    mats[m] = hatMat;
+                                    changed = true;
+                                }
+                            }
+                            if (changed)
+                                rends[r].sharedMaterials = mats;
+                        }
+                    }
+                }
+                else
+                {
+                    Destroy(inst);
+                }
+            }
 
-            // Gorro / Boné Lo-Fi
-            LoFiMaterialPalette.CreateStyledPrimitive(
-                PrimitiveType.Sphere, "Beanie", _head,
-                new Vector3(0f, 0.18f, -0.04f), new Vector3(1.06f, 0.72f, 1.08f), hatMat);
+            if (!loadedBlender)
+            {
+                _usesBlenderRig = false;
+                _leftLeg = null;
+                _rightLeg = null;
+                _torso = LoFiMaterialPalette.CreateStyledPrimitive(
+                    PrimitiveType.Capsule, "Torso", _visualRoot,
+                    new Vector3(0f, 0.58f, 0f), new Vector3(0.42f, 0.44f, 0.34f), coatMat).transform;
 
-            // Duas mãos flutuantes expressivas (estilo Overcooked / Schedule I simplificado)
-            _leftHand = LoFiMaterialPalette.CreateStyledPrimitive(
-                PrimitiveType.Sphere, "LeftHand", _visualRoot,
-                new Vector3(-0.26f, 0.62f, 0.16f), new Vector3(0.14f, 0.14f, 0.14f), skinMat).transform;
+                _head = LoFiMaterialPalette.CreateStyledPrimitive(
+                    PrimitiveType.Sphere, "Head", _visualRoot,
+                    new Vector3(0f, 1.16f, 0f), new Vector3(0.34f, 0.34f, 0.34f), skinMat).transform;
 
-            _rightHand = LoFiMaterialPalette.CreateStyledPrimitive(
-                PrimitiveType.Sphere, "RightHand", _visualRoot,
-                new Vector3(0.26f, 0.62f, 0.16f), new Vector3(0.14f, 0.14f, 0.14f), skinMat).transform;
+                // Gorro / Boné Lo-Fi
+                LoFiMaterialPalette.CreateStyledPrimitive(
+                    PrimitiveType.Sphere, "Beanie", _head,
+                    new Vector3(0f, 0.18f, -0.04f), new Vector3(1.06f, 0.72f, 1.08f), hatMat);
+
+                // Duas mãos flutuantes expressivas
+                _leftHand = LoFiMaterialPalette.CreateStyledPrimitive(
+                    PrimitiveType.Sphere, "LeftHand", _visualRoot,
+                    new Vector3(-0.26f, 0.62f, 0.16f), new Vector3(0.14f, 0.14f, 0.14f), skinMat).transform;
+
+                _rightHand = LoFiMaterialPalette.CreateStyledPrimitive(
+                    PrimitiveType.Sphere, "RightHand", _visualRoot,
+                    new Vector3(0.26f, 0.62f, 0.16f), new Vector3(0.14f, 0.14f, 0.14f), skinMat).transform;
+            }
+
+            // Collider clicável nos Operadores para abrir o Chat ("O que está travando o turno?")!
+            if (isOperatorHelper && !TryGetComponent(out CapsuleCollider _))
+            {
+                var cap = gameObject.AddComponent<CapsuleCollider>();
+                cap.center = new Vector3(0f, 0.72f, 0f);
+                cap.radius = 0.32f;
+                cap.height = 1.44f;
+            }
 
             _targetWorldPos = transform.position;
             _lookTargetWorldPos = transform.position + Vector3.forward;
+        }
+
+        static Transform FindDeepChild(Transform root, string exactName)
+        {
+            if (root == null) return null;
+            if (string.Equals(root.name, exactName, StringComparison.OrdinalIgnoreCase)) return root;
+            for (int i = 0; i < root.childCount; i++)
+            {
+                Transform found = FindDeepChild(root.GetChild(i), exactName);
+                if (found != null) return found;
+            }
+            return null;
         }
 
         public void SetSpeedBoost(bool radioBoostActive, float needsMultiplier = 1.0f)
@@ -203,6 +300,12 @@ namespace JogoIncremental
         void AnimateBodyParts(float dt)
         {
             float lerpT = Mathf.Clamp01(dt * 12f);
+
+            if (_usesBlenderRig)
+            {
+                AnimateBlenderRigParts(lerpT);
+                return;
+            }
 
             if (_hasMoveTarget)
             {
@@ -321,6 +424,141 @@ namespace JogoIncremental
                     _head.localPosition = Vector3.Lerp(_head.localPosition, new Vector3(0f, 1.16f, 0f), lerpT);
                     _leftHand.localPosition = Vector3.Lerp(_leftHand.localPosition, new Vector3(-0.26f, 0.62f, 0.14f), lerpT);
                     _rightHand.localPosition = Vector3.Lerp(_rightHand.localPosition, new Vector3(0.26f, 0.62f, 0.14f), lerpT);
+                    break;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Anima o rig articulado do Blender 4.5 (AvatarAlquimista_LoFi.fbx) preservando os pivôs exatos
+        /// de pescoço, ombros e quadris — zero cabeça flutuando!
+        /// </summary>
+        void AnimateBlenderRigParts(float lerpT)
+        {
+            if (_head != null)
+                _head.localPosition = Vector3.Lerp(_head.localPosition, _headRestPos, lerpT);
+            if (_torso != null)
+                _torso.localPosition = Vector3.Lerp(_torso.localPosition, _torsoRestPos, lerpT);
+
+            if (_hasMoveTarget)
+            {
+                float bob = Mathf.Abs(Mathf.Sin(_animPhase)) * 0.045f;
+                float swingDeg = Mathf.Sin(_animPhase) * 28f;
+                _visualRoot.localPosition = Vector3.Lerp(_visualRoot.localPosition, new Vector3(0f, bob, 0f), lerpT);
+                _visualRoot.localRotation = Quaternion.Slerp(_visualRoot.localRotation, Quaternion.Euler(6f, 0f, 0f), lerpT);
+                _torso.localRotation = Quaternion.Slerp(_torso.localRotation, Quaternion.identity, lerpT);
+                _head.localRotation = Quaternion.Slerp(_head.localRotation, Quaternion.identity, lerpT);
+                _leftHand.localRotation = Quaternion.Slerp(_leftHand.localRotation, Quaternion.Euler(swingDeg, 0f, 0f), lerpT);
+                _rightHand.localRotation = Quaternion.Slerp(_rightHand.localRotation, Quaternion.Euler(-swingDeg, 0f, 0f), lerpT);
+                if (_leftLeg != null) _leftLeg.localRotation = Quaternion.Slerp(_leftLeg.localRotation, Quaternion.Euler(-swingDeg * 0.85f, 0f, 0f), lerpT);
+                if (_rightLeg != null) _rightLeg.localRotation = Quaternion.Slerp(_rightLeg.localRotation, Quaternion.Euler(swingDeg * 0.85f, 0f, 0f), lerpT);
+                return;
+            }
+
+            float pulseDeg = _actionPulse01 * 18f;
+            if (_leftLeg != null) _leftLeg.localRotation = Quaternion.Slerp(_leftLeg.localRotation, Quaternion.identity, lerpT);
+            if (_rightLeg != null) _rightLeg.localRotation = Quaternion.Slerp(_rightLeg.localRotation, Quaternion.identity, lerpT);
+
+            switch (_desiredPose)
+            {
+                case AvatarWorkPose.CrouchingLowPot:
+                {
+                    float workL = Mathf.Sin(_animPhase * 1.4f) * 14f + pulseDeg;
+                    float workR = Mathf.Cos(_animPhase * 1.4f) * 14f + pulseDeg;
+                    _visualRoot.localPosition = Vector3.Lerp(_visualRoot.localPosition, new Vector3(0f, -0.18f, 0.05f), lerpT);
+                    _visualRoot.localRotation = Quaternion.Slerp(_visualRoot.localRotation, Quaternion.Euler(18f, 0f, 0f), lerpT);
+                    _torso.localRotation = Quaternion.Slerp(_torso.localRotation, Quaternion.identity, lerpT);
+                    _head.localRotation = Quaternion.Slerp(_head.localRotation, Quaternion.Euler(16f, 0f, 0f), lerpT);
+                    _leftHand.localRotation = Quaternion.Slerp(_leftHand.localRotation, Quaternion.Euler(-58f - workL, 0f, -10f), lerpT);
+                    _rightHand.localRotation = Quaternion.Slerp(_rightHand.localRotation, Quaternion.Euler(-58f - workR, 0f, 10f), lerpT);
+                    break;
+                }
+
+                case AvatarWorkPose.StandingBench:
+                {
+                    float workL = Mathf.Sin(_animPhase * 1.6f) * 12f + pulseDeg;
+                    float workR = Mathf.Cos(_animPhase * 1.5f) * 12f + pulseDeg;
+                    _visualRoot.localPosition = Vector3.Lerp(_visualRoot.localPosition, Vector3.zero, lerpT);
+                    _visualRoot.localRotation = Quaternion.Slerp(_visualRoot.localRotation, Quaternion.Euler(8f, 0f, 0f), lerpT);
+                    _torso.localRotation = Quaternion.Slerp(_torso.localRotation, Quaternion.identity, lerpT);
+                    _head.localRotation = Quaternion.Slerp(_head.localRotation, Quaternion.Euler(10f, 0f, 0f), lerpT);
+                    _leftHand.localRotation = Quaternion.Slerp(_leftHand.localRotation, Quaternion.Euler(-52f - workL, 0f, -8f), lerpT);
+                    _rightHand.localRotation = Quaternion.Slerp(_rightHand.localRotation, Quaternion.Euler(-52f - workR, 0f, 8f), lerpT);
+                    break;
+                }
+
+                case AvatarWorkPose.SittingSofa:
+                {
+                    float sway = Mathf.Sin(_animPhase * 0.55f) * 4f;
+                    _visualRoot.localPosition = Vector3.Lerp(_visualRoot.localPosition, new Vector3(0f, -0.22f, -0.06f), lerpT);
+                    _visualRoot.localRotation = Quaternion.Slerp(_visualRoot.localRotation, Quaternion.Euler(-8f, 0f, sway), lerpT);
+                    _torso.localRotation = Quaternion.Slerp(_torso.localRotation, Quaternion.identity, lerpT);
+                    _head.localRotation = Quaternion.Slerp(_head.localRotation, Quaternion.Euler(4f, sway * 1.5f, 0f), lerpT);
+                    _leftHand.localRotation = Quaternion.Slerp(_leftHand.localRotation, Quaternion.Euler(-18f, 0f, -8f), lerpT);
+                    _rightHand.localRotation = Quaternion.Slerp(_rightHand.localRotation, Quaternion.Euler(-18f, 0f, 8f), lerpT);
+                    if (_leftLeg != null) _leftLeg.localRotation = Quaternion.Slerp(_leftLeg.localRotation, Quaternion.Euler(-70f, 0f, 0f), lerpT);
+                    if (_rightLeg != null) _rightLeg.localRotation = Quaternion.Slerp(_rightLeg.localRotation, Quaternion.Euler(-70f, 0f, 0f), lerpT);
+                    break;
+                }
+
+                case AvatarWorkPose.SleepingBed:
+                {
+                    float breath = Mathf.Sin(_animPhase * 0.45f) * 0.02f;
+                    _visualRoot.localPosition = Vector3.Lerp(_visualRoot.localPosition, new Vector3(0f, 0.44f + breath, 0.40f), lerpT);
+                    _visualRoot.localRotation = Quaternion.Slerp(_visualRoot.localRotation, Quaternion.Euler(0f, 0f, 90f), lerpT);
+                    _torso.localRotation = Quaternion.Slerp(_torso.localRotation, Quaternion.identity, lerpT);
+                    _head.localRotation = Quaternion.Slerp(_head.localRotation, Quaternion.identity, lerpT);
+                    _leftHand.localRotation = Quaternion.Slerp(_leftHand.localRotation, Quaternion.Euler(-10f, 0f, 0f), lerpT);
+                    _rightHand.localRotation = Quaternion.Slerp(_rightHand.localRotation, Quaternion.Euler(-10f, 0f, 0f), lerpT);
+                    break;
+                }
+
+                case AvatarWorkPose.EatingFridge:
+                {
+                    float chew = Mathf.Abs(Mathf.Sin(_animPhase * 1.15f)) * 42f;
+                    _visualRoot.localPosition = Vector3.Lerp(_visualRoot.localPosition, Vector3.zero, lerpT);
+                    _visualRoot.localRotation = Quaternion.Slerp(_visualRoot.localRotation, Quaternion.identity, lerpT);
+                    _torso.localRotation = Quaternion.Slerp(_torso.localRotation, Quaternion.identity, lerpT);
+                    _head.localRotation = Quaternion.Slerp(_head.localRotation, Quaternion.Euler(Mathf.Sin(_animPhase * 2.3f) * 5f, 0f, 0f), lerpT);
+                    _leftHand.localRotation = Quaternion.Slerp(_leftHand.localRotation, Quaternion.Euler(-22f, 0f, 0f), lerpT);
+                    _rightHand.localRotation = Quaternion.Slerp(_rightHand.localRotation, Quaternion.Euler(-65f - chew, 0f, 12f), lerpT);
+                    break;
+                }
+
+                case AvatarWorkPose.VibingRadio:
+                {
+                    float beat = Mathf.Abs(Mathf.Sin(_animPhase * 1.1f));
+                    float sway = Mathf.Sin(_animPhase * 0.55f) * 9f;
+                    _visualRoot.localPosition = Vector3.Lerp(_visualRoot.localPosition, new Vector3(0f, beat * 0.035f, 0f), lerpT);
+                    _visualRoot.localRotation = Quaternion.Slerp(_visualRoot.localRotation, Quaternion.Euler(0f, sway, sway * 0.4f), lerpT);
+                    _torso.localRotation = Quaternion.Slerp(_torso.localRotation, Quaternion.identity, lerpT);
+                    _head.localRotation = Quaternion.Slerp(_head.localRotation, Quaternion.Euler(beat * 12f, 0f, 0f), lerpT);
+                    _leftHand.localRotation = Quaternion.Slerp(_leftHand.localRotation, Quaternion.Euler(-30f - beat * 16f, 0f, -10f), lerpT);
+                    _rightHand.localRotation = Quaternion.Slerp(_rightHand.localRotation, Quaternion.Euler(-30f - beat * 16f, 0f, 10f), lerpT);
+                    break;
+                }
+
+                case AvatarWorkPose.IdleLookAround:
+                {
+                    float stretch = (Mathf.Sin(_animPhase * 0.42f) + 1f) * 0.5f;
+                    _visualRoot.localPosition = Vector3.Lerp(_visualRoot.localPosition, new Vector3(0f, stretch * 0.025f, 0f), lerpT);
+                    _visualRoot.localRotation = Quaternion.Slerp(_visualRoot.localRotation, Quaternion.Euler(0f, Mathf.Sin(_animPhase * 0.3f) * 14f, 0f), lerpT);
+                    _torso.localRotation = Quaternion.Slerp(_torso.localRotation, Quaternion.identity, lerpT);
+                    _head.localRotation = Quaternion.Slerp(_head.localRotation, Quaternion.Euler(-6f * stretch, Mathf.Sin(_animPhase * 0.4f) * 16f, 0f), lerpT);
+                    _leftHand.localRotation = Quaternion.Slerp(_leftHand.localRotation, Quaternion.Euler(-110f * stretch, 0f, -18f * stretch), lerpT);
+                    _rightHand.localRotation = Quaternion.Slerp(_rightHand.localRotation, Quaternion.Euler(-110f * stretch, 0f, 18f * stretch), lerpT);
+                    break;
+                }
+
+                default:
+                {
+                    float breath = Mathf.Sin(_animPhase * 0.45f) * 0.015f;
+                    _visualRoot.localPosition = Vector3.Lerp(_visualRoot.localPosition, new Vector3(0f, breath, 0f), lerpT);
+                    _visualRoot.localRotation = Quaternion.Slerp(_visualRoot.localRotation, Quaternion.identity, lerpT);
+                    _torso.localRotation = Quaternion.Slerp(_torso.localRotation, Quaternion.identity, lerpT);
+                    _head.localRotation = Quaternion.Slerp(_head.localRotation, Quaternion.identity, lerpT);
+                    _leftHand.localRotation = Quaternion.Slerp(_leftHand.localRotation, Quaternion.Euler(-6f, 0f, 0f), lerpT);
+                    _rightHand.localRotation = Quaternion.Slerp(_rightHand.localRotation, Quaternion.Euler(-6f, 0f, 0f), lerpT);
                     break;
                 }
             }

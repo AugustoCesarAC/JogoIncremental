@@ -151,3 +151,110 @@ mood.balanced,Ritmo Tranquilo,Cozy Pace,Ritmo Tranquilo,节奏舒适
 mood.need_energy,Cansado — cochile na Cama,Tired — take a nap on the Bed,Cansado — echa una siesta en la Cama,疲惫 — 去床上小睡一会
 mood.need_food,Com fome — lanche na Geladeira,Hungry — grab a snack from the Fridge,Con hambre — toma algo de la Nevera,饥饿 — 去冰箱拿点零食
 mood.need_fun,Entediado — relaxe no Sofá/TV,Bored — relax on the Sofa/TV,Aburrido — relájate en el Sofá/TV,无聊 — 去沙发/电视旁放松一下
+time.phase.evening,Entardecer,Evening,Atardecer,傍晚
+time.phase.rainy_night,Noite Chuvosa,Rainy Night,Noche Lluviosa,雨夜
+time.phase.late_night,Madrugada,Late Night,Madrugada,深夜
+time.phase.dawn,Amanhecer,Dawn,Amanecer,黎明
+time.day_clock,Dia {0} • {1} ({2}),Day {0} • {1} ({2}),Día {0} • {1} ({2}),第 {0} 天 • {1} ({2})
+time.bills_paid,Fim do Dia {0}: luz e equipe pagos (-${1}).,End of Day {0}: power and crew paid (-${1}).,Fin del Día {0}: luz y equipo pagados (-${1}).,第 {0} 天结束：已支付电费与团队薪资 (-${1})。
+time.bills_shortfall,Fim do Dia {0}: caixa curto (-${1}). Equipe em ritmo reduzido até quitar.,End of Day {0}: cash short (-${1}). Crew at reduced pace until settled.,Fin del Día {0}: falta caja (-${1}). Equipo a ritmo reducido hasta saldar.,第 {0} 天结束：资金不足 (-${1})。结清前团队将以较低节奏工作。
+bed.sleep_night_btn,Dormir até a Noite,Sleep Until Night,Dormir hasta la Noche,睡到夜晚
+strain.brisa_verde.name,Brisa Verde,Green Breeze,Brisa Verde,青风
+strain.nevoa_roxa.name,Névoa Roxa,Purple Haze,Niebla Púrpura,紫雾
+strain.ambar_lofi.name,Âmbar Lo-Fi,Lo-Fi Amber,Ámbar Lo-Fi,琥珀低保真
+strain.selector.label,Cepa p/ Plantar,Strain to Plant,Cepa a Plantar,种植品种
+phone.order.prefers_strain,Prefere: {0} (+35%),Prefers: {0} (+35%),Prefiere: {0} (+35%),偏好：{0} (+35%)
+phone.order.requires_strain,Exige VIP: {0},VIP Requires: {0},Exige VIP: {0},贵宾指定：{0}
+phone.order.wants_edible,Pede Comestível: Brownie Lo-Fi (Zero Aroma),Requests Edible: Lo-Fi Brownie (Zero Odor),Pide Comestible: Brownie Lo-Fi (Cero Olor),需求烘焙品：低保真布朗尼（零气味）
+phone.order.vip_badge,VIP,VIP,VIP,贵宾
+product.flower,Flor Embalada,Packed Flower,Flor Empacada,包装花苞
+product.brownie,Brownie Artesanal,Artisan Brownie,Brownie Artesanal,手工布朗尼
+item.storage_shelf.name,Estante de Estoque,Storage Shelf,Estantería,储物架
+item.edibles_kitchen.name,Cozinha de Comestíveis,Edibles Kitchen,Cocina de Comestibles,烘焙厨房
+storage.cat.primary,Insumos,Inputs,Insumos,原料
+storage.cat.intermediate,Em Processo,In Progress,En Proceso,半成品
+storage.cat.ready,Prontos,Ready,Listos,成品
+storage.shelf.cycle_toast,Estante definida para: {0} (+12 espaços),Shelf set to: {0} (+12 slots),Estantería asignada a: {0} (+12 espacios),储物架已设为：{0}（+12 格位）
+storage.err.full_primary,Estante de Insumos cheia! Compre outra estante.,Inputs shelf is full! Buy another storage shelf.,¡Estantería de Insumos llena! Compra otra estantería.,原料储物架已满！请再购买一个储物架。
+storage.err.full_intermediate,Estante Em Processo cheia! Embale brotos ou compre outra estante.,In Progress shelf is full! Pack buds or buy another shelf.,¡Estantería En Proceso llena! Empaca brotes o compra otra.,半成品储物架已满！请打包花苞或再购买一个储物架。
+storage.err.full_ready,Estante de Prontos cheia! Entregue pedidos ou compre outra estante.,Ready shelf is full! Deliver orders or buy another shelf.,¡Estantería de Listos llena! Entrega pedidos o compra otra.,成品储物架已满！请交付订单或再购买一个储物架。
+storage.popover.title,Detalhes — {0} ({1}/{2}),Details — {0} ({1}/{2}),Detalles — {0} ({1}/{2}),详情 — {0} ({1}/{2})
+input.soil_bag.name,Saco de Terra (x3),Soil Bag (x3),Bolsa de Tierra (x3),营养土袋 (x3)
+input.seed_brisa.name,Semente Brisa Verde (x2),Green Breeze Seed (x2),Semilla Brisa Verde (x2),青风种子 (x2)
+input.seed_nevoa.name,Semente Névoa Roxa (x2),Purple Haze Seed (x2),Semilla Niebla Púrpura (x2),紫雾种子 (x2)
+input.seed_ambar.name,Semente Âmbar Lo-Fi (x2),Lo-Fi Amber Seed (x2),Semilla Ámbar Lo-Fi (x2),琥珀低保真种子 (x2)
+input.fertilizer.name,Fertilizante Orgânico (x2),Organic Fertilizer (x2),Fertilizante Orgánico (x2),有机肥料 (x2)
+input.kitchen_base.name,Base Manteiga/Cacau (x2),Butter/Cocoa Base (x2),Base Mantequilla/Cacao (x2),黄油可可基底 (x2)
+input.zip_pouch.name,Pacotinhos Ziplock (x6),Ziplock Pouches (x6),Bolsitas Ziplock (x6),密封小袋 (x6)
+input.buy_btn,Comprar ${0},Buy ${0},Comprar ${0},购买 ${0}
+op.chat.title,Conversa com o Operador ({0}),Chat with Operator ({0}),Charla con el Operador ({0}),与操作员对话 ({0})
+op.chat.ask_why,O que está travando o turno?,What's holding up the shift?,¿Qué está frenando el turno?,是什么卡住了工作？
+op.chat.ask_status,Como está seu ritmo hoje?,How's your pace today?,¿Cómo va tu ritmo hoy?,今天进度怎么样？
+op.chat.close,Fechar,Close,Cerrar,关闭
+op.chat.reply.shelf_intermediate_full,"Tô travado, chefe — a estante Em Processo bateu o teto. Embala alguns brotos ou coloca outra estante!","I'm stuck, boss — the In Progress shelf hit capacity. Pack some buds or place another shelf!","Estoy trabado, jefe — la estantería En Proceso llegó al tope. ¡Empaca unos brotes o pon otra estantería!",老板，我卡住了——半成品储物架装满了。去打包一些花苞，或者再摆一个储物架吧！
+op.chat.reply.shelf_ready_full,"As estantes de Prontos lotaram, chefe! Entrega uns pedidos no celular ou monta outra prateleira.","The Ready shelves are packed, boss! Deliver some phone orders or set up another shelf.","¡Las estanterías de Listos se llenaron, jefe! Entrega pedidos en el celular o monta otro estante.",成品储物架全满了，老板！用手机交付几个订单，或者再搭一个架子吧。
+op.chat.reply.missing_inputs,"Faltou terra ou semente nas estantes de Insumos, chefe. Dá uma passada na aba Insumos!","We ran out of soil or seeds on the Inputs shelves, boss. Check the Inputs tab!","Faltó tierra o semilla en las estanterías de Insumos, jefe. ¡Pásate por la pestaña Insumos!",原料架上缺土或缺种子了，老板。去原料标签页补点货吧！
+op.chat.reply.missing_uv,"Tem vaso parado sem Luminária UV em cima, chefe — sem luz UV a planta não cresce.","There's a pot sitting without a UV Lamp above it, boss — without UV light the plant won't grow.","Hay una maceta parada sin Lámpara UV encima, jefe — sin luz UV la planta no crece.",老板，有个花盆上方没装紫外生长灯而停滞了——没有紫外光照植物长不起来。
+op.chat.reply.breaker_tripped,"O disjuntor caiu, chefe! Religa a chave na parede que eu já retomo o turno.","The breaker tripped, boss! Flip the wall switch back on and I'll resume the shift.","¡Saltó el disyuntor, jefe! Vuelve a subir la llave de la pared y retomo el turno.",跳闸了，老板！把墙上的电闸扳回去，我马上继续干活。
+op.chat.reply.unpaid_wages,"Tô trabalhando mais devagar porque o salário atrasou no fechamento do dia, chefe.","I'm moving slower because wages were missed at day close, boss.","Estoy trabajando más lento porque se atrasó el pago al cierre del día, jefe.",老板，昨天结账时工资拖欠了，我现在干活节奏比较慢。
+op.chat.reply.landlord_pause,Dei uma segurada no cultivo por causa do acordo com o Síndico — logo voltamos!,I held off on growing because of the deal with the Landlord — we'll be back at it soon!,Frené el cultivo por el acuerdo con el Casero — ¡en seguida volvemos!,因为和房东讲好了条件，我先把培育暂停了一下——很快恢复！
+op.chat.reply.waiting_growth,"Tudo em dia por aqui, chefe! Só aguardando os vasos crescerem no tempo certo.","Everything's caught up here, boss! Just waiting for the pots to grow in their own time.","¡Todo al día por aquí, jefe! Solo esperando que las macetas crezcan a su ritmo.",这边一切都安排妥当了，老板！只等花盆里的植物慢慢长大。
+op.chat.reply.working_fine,"Tudo rodando liso, chefe! Sigo cuidando do porão enquanto você foca nas receitas especiais.","Everything's running smooth, boss! I'll keep tending the basement while you focus on special recipes.","¡Todo marcha sobre ruedas, jefe! Sigo cuidando el sótano mientras tú te enfocas en recetas especiales.",一切运转顺畅，老板！你专心做特制配方，地下室我来照看。
+op.chat.status_body,Equipe no Porão: {0}/{1} • Teto automático: {2}. Rádio Lo-Fi e conforto aceleram meu passo!,Basement Crew: {0}/{1} • Auto cap: {2}. Lo-Fi Radio and comfort speed up my pace!,Equipo en Sótano: {0}/{1} • Tope automático: {2}. ¡Radio Lo-Fi y confort aceleran mi paso!,地下室团队：{0}/{1} • 自动上限：{2}。低保真收音机和舒适度能加快我的效率！
+op.limit.reached,Limite de funcionários atingido neste imóvel ({0}/{1}). Reforme o Porão (10x8) para +1 vaga!,Staff limit reached for this space ({0}/{1}). Expand Basement (10x8) for +1 slot!,Límite de personal alcanzado en este espacio ({0}/{1}). ¡Amplía el Sótano (10x8) para +1 cupo!,当前场地人员已达上限 ({0}/{1})。扩建地下室 (10x8) 可解锁 +1 名额！
+expansion.btn_buy,Reformar Porão 10×8 (${0}),Expand Basement 10×8 (${0}),Ampliar Sótano 10×8 (${0}),扩建地下室 10×8 (${0})
+expansion.done_toast,Porão reformado para 10×8! Cozinha de Comestíveis e +1 vaga de operador liberadas.,Basement expanded to 10×8! Edibles Kitchen and +1 operator slot unlocked.,¡Sótano ampliado a 10×8! Cocina de Comestibles y +1 cupo de operador desbloqueados.,地下室已扩建至 10×8！已解锁烘焙厨房与 +1 操作员名额。
+expansion.locked_hint,Requer Reforma do Porão 10×8,Requires 10×8 Basement Expansion,Requiere Ampliación de Sótano 10×8,需要扩建 10×8 地下室
+modal.kitchen.title,Cozinha de Comestíveis Artesanais,Artisan Edibles Kitchen,Cocina de Comestibles,手工烘焙厨房
+modal.kitchen.hint_butter,Passo 1/3: Mexa a panela em círculos para infundir a manteiga botânica!,Step 1/3: Stir the pot in circles to infuse the botanical butter!,Paso 1/3: ¡Revuelve la olla en círculos para infusionar la mantequilla botánica!,第 1/3 步：画圈搅拌锅中的黄油，充分萃取植物精华！
+modal.kitchen.hint_mix,Passo 2/3: Clique nos 2 brotos e misture na massa de cacau!,Step 2/3: Click the 2 buds and fold them into the cocoa batter!,Paso 2/3: ¡Haz clic en los 2 brotes y mézclalos en la masa de cacao!,第 2/3 步：点击 2 颗花苞并拌入可可面糊中！
+modal.kitchen.hint_bake,Passo 3/3: Clique (ou Espaço) quando o forno atingir a faixa dourada!,Step 3/3: Click (or Space) when the oven hits the golden zone!,Paso 3/3: ¡Haz clic (o Espacio) cuando el horno alcance la zona dorada!,第 3/3 步：当烤箱指针进入金色区间时点击（或按空格）！
+kitchen.err.need_buds,Precisa de pelo menos 2 brotos colhidos/curados para fazer Brownies!,Need at least 2 harvested/cured buds to bake Brownies!,¡Necesitas al menos 2 brotes cosechados/curados para hacer Brownies!,至少需要 2 颗鲜采/醇化花苞才能制作布朗尼！
+kitchen.err.need_base,Falta Base Manteiga/Cacau! Compre na Conveniência 24h ou aba Insumos.,Missing Butter/Cocoa Base! Buy it at the 24h Mart or Inputs tab.,¡Falta Base Mantequilla/Cacao! Cómprala en la Tienda 24h o pestaña Insumos.,缺少黄油可可基底！请在24小时便利店或原料标签页购买。
+build.mode.buy,Comprar,Buy,Comprar,购买
+build.mode.move,Mover,Move,Mover,移动
+build.mode.sell,Vender (70%),Sell (70%),Vender (70%),出售 (70%)
+build.move.pick_hint,Clique em um móvel no porão para reposicionar,Click a piece of furniture in the basement to reposition,Haz clic en un mueble del sótano para reubicarlo,点击地下室中的一件家具以重新摆放
+build.move.place_hint,"Escolha o novo quadrado (R gira, clique posiciona)","Pick the new tile (R rotates, click places)","Elige la nueva casilla (R gira, clic coloca)",选择新位置格子（R 旋转，点击放置）
+build.sell.hint,Clique em um móvel para vender por 70% do valor,Click a piece of furniture to sell for 70% of its value,Haz clic en un mueble para venderlo por el 70% de su valor,点击一件家具按原价的 70% 出售
+build.sell.refund_toast,Móvel vendido! +${0} no caixa.,Furniture sold! +${0} added to cash.,¡Mueble vendido! +${0} en caja.,家具已售出！资金 +${0}。
+grid.err.not_found,Móvel não encontrado na grade.,Furniture not found on the grid.,Mueble no encontrado en la cuadrícula.,在网格中未找到该家具。
+grid.err.cannot_sell_last_core,Mantenha pelo menos 1 Vaso e 1 Bancada de Embalagem!,Keep at least 1 Pot and 1 Packing Workbench!,¡Conserva al menos 1 Maceta y 1 Mesa de Empaque!,请至少保留 1 个花盆和 1 张包装工作台！
+landlord.intercom.title,Interfone — Síndico na Portaria,Intercom — Landlord Calling,Interfono — El Casero,门禁对讲 — 房东来电
+landlord.intercom.body,'Tá subindo um cheiro forte do porão... Como vamos resolver isso de boa?','There's a strong scent drifting up from the basement... How are we smoothing this over?','Sube un olor fuerte desde el sótano... ¿Cómo lo arreglamos por las buenas?',“地下室飘上来一股浓味……咱们怎么和平解决这事？”
+landlord.choice.tip,Passar gorjeta ($65) — Resolve na hora,Slip a tip ($65) — Settles it right away,Dar propina ($65) — Se arregla al instante,塞点小费 ($65) — 立刻摆平
+landlord.choice.sample,Dar 1 amostra pronta — Vira parceiro (2 min),Give 1 ready sample — Turns chill (2 min),Dar 1 muestra lista — Queda aliado (2 min),送 1 份成品试样 — 化干戈为玉帛（2分钟）
+landlord.choice.pause,Pausar cultivo 45s (Grátis) — Ventilar,Pause growing 45s (Free) — Air out,Pausar cultivo 45s (Gratis) — Ventilar,暂停培育 45 秒（免费）— 通风散味
+landlord.res.tip,Síndico satisfeito! Cheiro aliviado por 90s.,Landlord satisfied! Odor heat eased for 90s.,¡Casero satisfecho! Olor aliviado por 90s.,房东满意了！气味隐患缓解 90 秒。
+landlord.res.sample,Síndico adorou a amostra! Tranquilidade por 2 minutos.,Landlord loved the sample! Smooth sailing for 2 minutes.,¡Al casero le encantó la muestra! Tranquilidad por 2 minutos.,房东对试样赞不绝口！未来 2 分钟风平浪静。
+landlord.res.pause,Cultivo pausado por 45s para ventilar o porão.,Growing paused for 45s to air out the basement.,Cultivo pausado por 45s para ventilar el sótano.,培育已暂停 45 秒以给地下室通风。
+landlord.err.no_sample,Você precisa de 1 produto pronto para oferecer amostra!,You need 1 ready product to offer a sample!,¡Necesitas 1 producto listo para ofrecer una muestra!,你需要 1 份成品才能送出试样！
+nav.plaza_btn,Praça (P),Plaza (P),Plaza (P),夜市广场 (P)
+plaza.screen.title,Praça Noturna — Food-Truck (+45% à noite),Night Plaza — Food-Truck (+45% at night),Plaza Nocturna — Food-Truck (+45% de noche),夜市广场 — 餐车据点（夜间 +45%）
+plaza.screen.desc,Alternar entregas entre o Beco e a Praça reduz a Suspeita na rua!,Alternating deliveries between the Alley and Plaza lowers street heat!,¡Alternar entregas entre el Callejón y la Plaza reduce la sospecha callejera!,在雨巷与夜市广场之间轮换交货可降低街头警戒度！
+plaza.cooldown_toast,Ponto esfriando ({0}s). Alterne com o outro ponto de entrega!,Spot cooling down ({0}s). Switch to the other delivery point!,Punto enfriándose ({0}s). ¡Alterna con el otro punto de entrega!,该交货点正在降温（{0}秒），请先切换到另一个交货点！
+phone.deliver_plaza_btn,Vender na Praça (+45%),Sell at Plaza (+45%),Vender en la Plaza (+45%),去夜市广场交货 (+45%)
+phone.deliver_alley_btn,Vender no Beco (+30%),Sell in Alley (+30%),Vender en el Callejón (+30%),去雨巷当面交货 (+30%)
+menu.title,Alquimista Urbano Lo-Fi,Urban Lo-Fi Alchemist,Alquimista Urbano Lo-Fi,都市低保真炼金师
+menu.subtitle,"Cultivo artesanal, mini-cenas táteis e noites chuvosas","Artisanal growing, tactile mini-scenes, and rainy nights","Cultivo artesanal, minijuegos táctiles y noches lluviosas",手工培育、触感迷你工序与绵绵雨夜
+menu.continue,Continuar Porão,Continue Basement,Continuar Sótano,继续游戏
+menu.new_game,Novo Porão,New Basement,Nuevo Sótano,新游戏
+menu.pause_title,Pausa & Opções,Pause & Options,Pausa y Opciones,暂停与设置
+menu.resume,Voltar ao Porão,Resume,Volver,继续
+menu.save_now,Salvar Agora,Save Now,Guardar Ahora,立即保存
+menu.saved_toast,Progresso salvo!,Progress saved!,¡Progreso guardado!,进度已保存！
+menu.loaded_toast,Save carregado!,Save loaded!,¡Partida cargada!,存档已读取！
+menu.language,Idioma,Language,Idioma,语言
+menu.volume_master,Volume Geral,Master Volume,Volumen General,主音量
+menu.volume_music,Fita Lo-Fi,Lo-Fi Tape,Música Lo-Fi,低保真音乐
+menu.volume_sfx,Efeitos & Chuva,SFX & Rain,Efectos y Lluvia,音效与雨声
+menu.radio_tape,Fita no Rádio,Radio Tape,Cinta de Radio,收音机磁带
+menu.tape.1,Fita 1: Chuva no Porão,Tape 1: Basement Rain,Cinta 1: Lluvia en el Sótano,磁带1：地下室细雨
+menu.tape.2,Fita 2: Jazz-Hop Madrugada,Tape 2: Late Jazz-Hop,Cinta 2: Jazz-Hop Nocturno,磁带2：深夜爵士
+menu.tape.3,Fita 3: Neon Sintético,Tape 3: Synthetic Neon,Cinta 3: Neón Sintético,磁带3：合成霓虹
+item.storage_shelf.desc,"Adiciona +12 espaços na categoria escolhida (clique na estante para alternar Insumos / Em Processo / Prontos).","Adds +12 slots to the chosen category (click shelf to cycle Inputs / In Progress / Ready).","Añade +12 espacios a la categoría elegida (clic en la estantería para alternar Insumos / En Proceso / Listos).",为选定分类增加 +12 格位（点击储物架切换原料/半成品/成品）。
+item.edibles_kitchen.desc,"Prepara Brownies artesanais com 2 brotos + base de cozinha (~2,65x valor e Zero Aroma na entrega).","Bakes artisan Brownies from 2 buds + kitchen base (~2.65x value and Zero Odor on delivery).","Hornea Brownies artesanales con 2 brotes + base de cocina (~2,65x valor y Cero Olor al entregar).",用 2 颗花苞与厨房基底烘焙手工布朗尼（约 2.65 倍售价且交货零气味）。
+nav.plaza_back_basement,Porão (P),Basement (P),Sótano (P),地下室 (P)
+menu.btn,Menu (Esc),Menu (Esc),Menú (Esc),菜单 (Esc)
+menu.load_save,Carregar Save,Load Save,Cargar Partida,读取存档
+op.chat.open_btn,Conversar com Operador,Talk to Operator,Hablar con Operador,与操作员对话

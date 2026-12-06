@@ -1,0 +1,359 @@
+using System;
+using System.Collections.Generic;
+
+namespace JogoIncremental.Core
+{
+    [Serializable]
+    public sealed class SavedFurnitureDto
+    {
+        public int InstanceId;
+        public string ItemId = string.Empty;
+        public int OriginX;
+        public int OriginZ;
+        public int BaseWidth;
+        public int BaseDepth;
+        public int QuarterTurns;
+        public int Layer;
+        public bool RequiresFront;
+    }
+
+    [Serializable]
+    public sealed class SavedPotDto
+    {
+        public int InstanceId;
+        public float GrowthProgress01;
+        public float PlantScore01;
+        public float FirstWaterScore01;
+        public float WaterScore01;
+        public int WateringsCompleted;
+        public int Phase;
+        public int Strain;
+    }
+
+    [Serializable]
+    public sealed class SavedBatchDto
+    {
+        public int BatchId;
+        public float QualityScore;
+        public int AllowedCeiling;
+        public int Grade;
+        public int Stage;
+        public int Strain;
+        public int Kind;
+    }
+
+    [Serializable]
+    public sealed class SavedShelfDto
+    {
+        public int InstanceId;
+        public int Category;
+        public int CapacityBonusSlots;
+    }
+
+    [Serializable]
+    public sealed class GameSaveSnapshot
+    {
+        public int SchemaVersion = GameSaveRules.CurrentSchemaVersion;
+        public string SavedAtUtc = string.Empty;
+        public string LanguageCode = "pt-BR";
+        public float MasterVolume01 = 0.75f;
+        public float MusicVolume01 = 0.65f;
+        public float SfxVolume01 = 0.85f;
+        public int SelectedTapeIndex;
+
+        public int MoneyDollars;
+        public long RunNetWorthEarnedDollars;
+        public int PrestigeCount;
+        public int AlchemySeals;
+        public bool IsBasementExpanded10x8;
+        public int HiredOperatorsCount;
+        public float StreetHeat01;
+
+        public int DayNumber = 1;
+        public float TimeOfDay01 = 0.22f;
+        public int UnpaidWagesDays;
+
+        public float Energy01 = 1f;
+        public float Hunger01 = 1f;
+        public float Fun01 = 1f;
+        public List<int> FridgeSnacks = new List<int>();
+
+        public int SoilBags = 4;
+        public int SeedsBrisaVerde = 4;
+        public int SeedsNevoaRoxa = 1;
+        public int SeedsAmbarLoFi;
+        public int FertilizerPacks = 1;
+        public int KitchenBases = 1;
+        public int EmptyZipPouches = 6;
+        public int SelectedPlantStrain;
+
+        public List<string> UnlockedTalents = new List<string>();
+        public List<SavedFurnitureDto> PlacedItems = new List<SavedFurnitureDto>();
+        public List<SavedPotDto> Pots = new List<SavedPotDto>();
+        public List<SavedBatchDto> Batches = new List<SavedBatchDto>();
+        public List<SavedShelfDto> Shelves = new List<SavedShelfDto>();
+    }
+
+    /// <summary>
+    /// Regras puras de conversão WorldState <-> Snapshot versionado de Save/Load (compatível com Unity JsonUtility e testes puros).
+    /// </summary>
+    public static class GameSaveRules
+    {
+        public const int CurrentSchemaVersion = 1;
+
+        public static GameSaveSnapshot CaptureSnapshot(
+            BasementWorldState world,
+            string languageCode = "pt-BR",
+            float masterVolume01 = 0.75f,
+            float musicVolume01 = 0.65f,
+            float sfxVolume01 = 0.85f,
+            int selectedTapeIndex = 0)
+        {
+            var snap = new GameSaveSnapshot
+            {
+                SchemaVersion = CurrentSchemaVersion,
+                SavedAtUtc = DateTime.UtcNow.ToString("O"),
+                LanguageCode = string.IsNullOrWhiteSpace(languageCode) ? "pt-BR" : languageCode,
+                MasterVolume01 = Math.Clamp(masterVolume01, 0f, 1f),
+                MusicVolume01 = Math.Clamp(musicVolume01, 0f, 1f),
+                SfxVolume01 = Math.Clamp(sfxVolume01, 0f, 1f),
+                SelectedTapeIndex = Math.Max(0, selectedTapeIndex),
+            };
+
+            if (world == null)
+                return snap;
+
+            snap.MoneyDollars = world.MoneyDollars;
+            snap.RunNetWorthEarnedDollars = world.RunNetWorthEarnedDollars;
+            snap.PrestigeCount = world.PrestigeCount;
+            snap.AlchemySeals = world.AlchemySeals;
+            snap.IsBasementExpanded10x8 = world.IsBasementExpanded10x8;
+            snap.HiredOperatorsCount = world.HiredOperatorsCount;
+            snap.StreetHeat01 = world.StreetHeat01;
+
+            if (world.DayCycle != null)
+            {
+                snap.DayNumber = world.DayCycle.DayNumber;
+                snap.TimeOfDay01 = world.DayCycle.TimeOfDay01;
+                snap.UnpaidWagesDays = world.DayCycle.UnpaidWagesDays;
+            }
+
+            if (world.PlayerNeeds != null)
+            {
+                snap.Energy01 = world.PlayerNeeds.Energy01;
+                snap.Hunger01 = world.PlayerNeeds.Hunger01;
+                snap.Fun01 = world.PlayerNeeds.Fun01;
+                if (world.PlayerNeeds.FridgeSnacks != null)
+                {
+                    for (int i = 0; i < world.PlayerNeeds.FridgeSnacks.Count; i++)
+                        snap.FridgeSnacks.Add((int)world.PlayerNeeds.FridgeSnacks[i]);
+                }
+            }
+
+            if (world.Storage != null)
+            {
+                snap.SoilBags = world.Storage.SoilBags;
+                snap.SeedsBrisaVerde = world.Storage.SeedsBrisaVerde;
+                snap.SeedsNevoaRoxa = world.Storage.SeedsNevoaRoxa;
+                snap.SeedsAmbarLoFi = world.Storage.SeedsAmbarLoFi;
+                snap.FertilizerPacks = world.Storage.FertilizerPacks;
+                snap.KitchenBases = world.Storage.KitchenBases;
+                snap.EmptyZipPouches = world.Storage.EmptyZipPouches;
+                snap.SelectedPlantStrain = (int)world.Storage.SelectedPlantStrain;
+
+                for (int i = 0; i < world.Storage.Shelves.Count; i++)
+                {
+                    StorageShelfAssignment sh = world.Storage.Shelves[i];
+                    snap.Shelves.Add(new SavedShelfDto
+                    {
+                        InstanceId = sh.InstanceId,
+                        Category = (int)sh.Category,
+                        CapacityBonusSlots = sh.CapacityBonusSlots,
+                    });
+                }
+            }
+
+            foreach (string t in world.UnlockedTalents)
+                snap.UnlockedTalents.Add(t);
+
+            for (int i = 0; i < world.PlacedItems.Count; i++)
+            {
+                PlacedFurnitureItem item = world.PlacedItems[i];
+                snap.PlacedItems.Add(new SavedFurnitureDto
+                {
+                    InstanceId = item.InstanceId,
+                    ItemId = item.ItemId,
+                    OriginX = item.Origin.X,
+                    OriginZ = item.Origin.Z,
+                    BaseWidth = item.BaseWidth,
+                    BaseDepth = item.BaseDepth,
+                    QuarterTurns = item.QuarterTurnsClockwise,
+                    Layer = (int)item.Layer,
+                    RequiresFront = item.RequiresFrontInteractionCell,
+                });
+            }
+
+            for (int i = 0; i < world.Pots.Count; i++)
+            {
+                PotStationState pot = world.Pots[i];
+                snap.Pots.Add(new SavedPotDto
+                {
+                    InstanceId = pot.InstanceId,
+                    GrowthProgress01 = pot.GrowthProgress01,
+                    PlantScore01 = pot.PlantMiniGameScore01,
+                    FirstWaterScore01 = pot.FirstWaterScore01,
+                    WaterScore01 = pot.WaterMiniGameScore01,
+                    WateringsCompleted = pot.WateringsCompletedCount,
+                    Phase = (int)pot.Phase,
+                    Strain = (int)pot.PlantedStrain,
+                });
+            }
+
+            for (int i = 0; i < world.Batches.Count; i++)
+            {
+                ProductBatch b = world.Batches[i];
+                snap.Batches.Add(new SavedBatchDto
+                {
+                    BatchId = b.BatchId,
+                    QualityScore = b.QualityScore,
+                    AllowedCeiling = (int)b.AllowedCeiling,
+                    Grade = (int)b.Grade,
+                    Stage = (int)b.Stage,
+                    Strain = (int)b.Strain,
+                    Kind = (int)b.Kind,
+                });
+            }
+
+            return snap;
+        }
+
+        public static bool ApplySnapshotToWorld(GameSaveSnapshot snap, BasementWorldState target)
+        {
+            if (snap == null || target == null || snap.SchemaVersion <= 0 || snap.SchemaVersion > CurrentSchemaVersion)
+                return false;
+
+            target.MoneyDollars = Math.Max(0, snap.MoneyDollars);
+            target.RunNetWorthEarnedDollars = Math.Max(0, snap.RunNetWorthEarnedDollars);
+            target.PrestigeCount = Math.Max(0, snap.PrestigeCount);
+            target.AlchemySeals = Math.Max(0, snap.AlchemySeals);
+            target.IsBasementExpanded10x8 = snap.IsBasementExpanded10x8;
+            target.HiredOperatorsCount = Math.Clamp(
+                snap.HiredOperatorsCount,
+                0,
+                EdiblesAndStrainsRules.GetMaxOperatorsForBasement(snap.IsBasementExpanded10x8));
+            target.StreetHeat01 = Math.Clamp(snap.StreetHeat01, 0f, 1f);
+
+            target.DayCycle ??= new DayCycleState();
+            target.DayCycle.DayNumber = Math.Max(1, snap.DayNumber);
+            target.DayCycle.TimeOfDay01 = Math.Clamp(snap.TimeOfDay01, 0f, 0.999f);
+            target.DayCycle.UnpaidWagesDays = Math.Max(0, snap.UnpaidWagesDays);
+
+            target.PlayerNeeds ??= new PlayerNeedsState();
+            target.PlayerNeeds.Energy01 = Math.Clamp(snap.Energy01, 0f, 1f);
+            target.PlayerNeeds.Hunger01 = Math.Clamp(snap.Hunger01, 0f, 1f);
+            target.PlayerNeeds.Fun01 = Math.Clamp(snap.Fun01, 0f, 1f);
+            target.PlayerNeeds.FridgeSnacks ??= new List<ConvenienceSnackKind>();
+            target.PlayerNeeds.FridgeSnacks.Clear();
+            if (snap.FridgeSnacks != null)
+            {
+                for (int i = 0; i < snap.FridgeSnacks.Count; i++)
+                    target.PlayerNeeds.FridgeSnacks.Add((ConvenienceSnackKind)Math.Clamp(snap.FridgeSnacks[i], 0, 3));
+            }
+
+            target.Storage ??= new StorageInventoryState();
+            target.Storage.SoilBags = Math.Max(0, snap.SoilBags);
+            target.Storage.SeedsBrisaVerde = Math.Max(0, snap.SeedsBrisaVerde);
+            target.Storage.SeedsNevoaRoxa = Math.Max(0, snap.SeedsNevoaRoxa);
+            target.Storage.SeedsAmbarLoFi = Math.Max(0, snap.SeedsAmbarLoFi);
+            target.Storage.FertilizerPacks = Math.Max(0, snap.FertilizerPacks);
+            target.Storage.KitchenBases = Math.Max(0, snap.KitchenBases);
+            target.Storage.EmptyZipPouches = Math.Max(0, snap.EmptyZipPouches);
+            target.Storage.SelectedPlantStrain = (CannabisStrainId)Math.Clamp(snap.SelectedPlantStrain, 0, 2);
+            target.Storage.Shelves.Clear();
+            if (snap.Shelves != null)
+            {
+                for (int i = 0; i < snap.Shelves.Count; i++)
+                {
+                    SavedShelfDto s = snap.Shelves[i];
+                    target.Storage.Shelves.Add(new StorageShelfAssignment
+                    {
+                        InstanceId = s.InstanceId,
+                        Category = (StorageCategory)Math.Clamp(s.Category, 0, 2),
+                        CapacityBonusSlots = s.CapacityBonusSlots > 0 ? s.CapacityBonusSlots : StorageShelfAndInventoryRules.SlotsPerStorageShelf,
+                    });
+                }
+            }
+
+            target.UnlockedTalents.Clear();
+            if (snap.UnlockedTalents != null)
+            {
+                for (int i = 0; i < snap.UnlockedTalents.Count; i++)
+                {
+                    if (!string.IsNullOrWhiteSpace(snap.UnlockedTalents[i]))
+                        target.UnlockedTalents.Add(snap.UnlockedTalents[i]);
+                }
+            }
+
+            target.PlacedItems.Clear();
+            if (snap.PlacedItems != null)
+            {
+                for (int i = 0; i < snap.PlacedItems.Count; i++)
+                {
+                    SavedFurnitureDto f = snap.PlacedItems[i];
+                    target.PlacedItems.Add(new PlacedFurnitureItem
+                    {
+                        InstanceId = f.InstanceId,
+                        ItemId = f.ItemId,
+                        Origin = new GridCoord(f.OriginX, f.OriginZ),
+                        BaseWidth = Math.Max(1, f.BaseWidth),
+                        BaseDepth = Math.Max(1, f.BaseDepth),
+                        QuarterTurnsClockwise = ((f.QuarterTurns % 4) + 4) % 4,
+                        Layer = (GridLayer)Math.Clamp(f.Layer, 0, 3),
+                        RequiresFrontInteractionCell = f.RequiresFront,
+                    });
+                }
+            }
+
+            target.Pots.Clear();
+            if (snap.Pots != null)
+            {
+                for (int i = 0; i < snap.Pots.Count; i++)
+                {
+                    SavedPotDto p = snap.Pots[i];
+                    target.Pots.Add(new PotStationState
+                    {
+                        InstanceId = p.InstanceId,
+                        GrowthProgress01 = Math.Clamp(p.GrowthProgress01, 0f, 1f),
+                        PlantMiniGameScore01 = Math.Clamp(p.PlantScore01, 0f, 1f),
+                        FirstWaterScore01 = Math.Clamp(p.FirstWaterScore01, 0f, 1f),
+                        WaterMiniGameScore01 = Math.Clamp(p.WaterScore01, 0f, 1f),
+                        WateringsCompletedCount = Math.Max(0, p.WateringsCompleted),
+                        Phase = (PotPhase)Math.Clamp(p.Phase, 0, 4),
+                        PlantedStrain = (CannabisStrainId)Math.Clamp(p.Strain, 0, 2),
+                    });
+                }
+            }
+
+            target.Batches.Clear();
+            if (snap.Batches != null)
+            {
+                for (int i = 0; i < snap.Batches.Count; i++)
+                {
+                    SavedBatchDto b = snap.Batches[i];
+                    target.Batches.Add(new ProductBatch
+                    {
+                        BatchId = b.BatchId,
+                        QualityScore = Math.Clamp(b.QualityScore, 0f, 100f),
+                        AllowedCeiling = (CraftGrade)Math.Clamp(b.AllowedCeiling, 0, 5),
+                        Grade = (CraftGrade)Math.Clamp(b.Grade, 0, 5),
+                        Stage = (BatchStage)Math.Clamp(b.Stage, 0, 3),
+                        Strain = (CannabisStrainId)Math.Clamp(b.Strain, 0, 2),
+                        Kind = (ProductKind)Math.Clamp(b.Kind, 0, 1),
+                    });
+                }
+            }
+
+            return true;
+        }
+    }
+}
