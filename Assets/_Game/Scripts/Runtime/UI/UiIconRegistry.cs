@@ -73,6 +73,13 @@ namespace JogoIncremental
                 BasementItemKind.TvStand => "icon_tv_stand",
                 BasementItemKind.StorageShelf => "icon_storage_shelf",
                 BasementItemKind.EdiblesKitchen => "icon_edibles_kitchen",
+                BasementItemKind.ConveyorStraight => "icon_conveyor_straight",
+                BasementItemKind.ConveyorCorner => "icon_conveyor_corner",
+                BasementItemKind.HopperPuller => "icon_hopper_puller",
+                BasementItemKind.CopperDripper => "icon_copper_dripper",
+                BasementItemKind.BasicFan => "icon_basic_fan",
+                BasementItemKind.IndustrialExhaust => "icon_industrial_exhaust",
+                BasementItemKind.BreakerBox => "icon_breaker_box",
                 _ => "icon_pot_clay",
             };
             return GetIcon(iconName);
@@ -102,7 +109,25 @@ namespace JogoIncremental
                 PrimaryInputKind.Fertilizer => "icon_item_fertilizer",
                 PrimaryInputKind.KitchenBase => "icon_item_kitchen_base",
                 PrimaryInputKind.EmptyZipPouch => "icon_item_zip_pouch",
+                PrimaryInputKind.OrganicSoilBag => "icon_item_soil_bag",
+                PrimaryInputKind.CharcoalRefill => "icon_carbon_filter",
+                PrimaryInputKind.IncensePack => "icon_item_fertilizer",
                 _ => "icon_item_soil_bag",
+            };
+            return GetIcon(iconName);
+        }
+
+        public static Texture2D GetCollectibleIcon(CollectibleId id)
+        {
+            string iconName = id switch
+            {
+                CollectibleId.VinylGolden => "icon_col_vinyl",
+                CollectibleId.VintageLantern => "icon_col_lantern",
+                CollectibleId.MasterKey => "icon_col_masterkey",
+                CollectibleId.CopperSpatula => "icon_col_spatula",
+                CollectibleId.GeneticVial => "icon_col_vial",
+                CollectibleId.NeighborhoodLegendPlaque => "icon_col_legend_plaque",
+                _ => "icon_col_vinyl",
             };
             return GetIcon(iconName);
         }

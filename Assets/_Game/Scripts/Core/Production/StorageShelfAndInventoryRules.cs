@@ -20,6 +20,9 @@ namespace JogoIncremental.Core
         Fertilizer = 4,
         KitchenBase = 5,
         EmptyZipPouch = 6,
+        OrganicSoilBag = 7,
+        CharcoalRefill = 8,
+        IncensePack = 9,
     }
 
     public readonly struct PrimaryInputSpec
@@ -72,6 +75,9 @@ namespace JogoIncremental.Core
         public int FertilizerPacks { get; set; } = 1;
         public int KitchenBases { get; set; } = 1;
         public int EmptyZipPouches { get; set; } = 6;
+        public int OrganicSoilBags { get; set; } = 0;
+        public int CharcoalRefills { get; set; } = 0;
+        public int IncensePacks { get; set; } = 0;
 
         // Parcela dos insumos primários armazenada na Estante Geral (mantendo os totais acima como Total = Dedicado + Geral).
         public int GeneralSoilBags { get; set; }
@@ -81,6 +87,9 @@ namespace JogoIncremental.Core
         public int GeneralFertilizerPacks { get; set; }
         public int GeneralKitchenBases { get; set; }
         public int GeneralEmptyZipPouches { get; set; }
+        public int GeneralOrganicSoilBags { get; set; }
+        public int GeneralCharcoalRefills { get; set; }
+        public int GeneralIncensePacks { get; set; }
 
         public CannabisStrainId SelectedPlantStrain { get; set; } = CannabisStrainId.BrisaVerde;
         public List<StorageShelfAssignment> Shelves { get; set; } = new List<StorageShelfAssignment>();
@@ -110,6 +119,9 @@ namespace JogoIncremental.Core
                 PrimaryInputKind.Fertilizer => FertilizerPacks,
                 PrimaryInputKind.KitchenBase => KitchenBases,
                 PrimaryInputKind.EmptyZipPouch => EmptyZipPouches,
+                PrimaryInputKind.OrganicSoilBag => OrganicSoilBags,
+                PrimaryInputKind.CharcoalRefill => CharcoalRefills,
+                PrimaryInputKind.IncensePack => IncensePacks,
                 _ => 0,
             };
         }
@@ -126,6 +138,9 @@ namespace JogoIncremental.Core
                 case PrimaryInputKind.Fertilizer: FertilizerPacks = clamped; break;
                 case PrimaryInputKind.KitchenBase: KitchenBases = clamped; break;
                 case PrimaryInputKind.EmptyZipPouch: EmptyZipPouches = clamped; break;
+                case PrimaryInputKind.OrganicSoilBag: OrganicSoilBags = clamped; break;
+                case PrimaryInputKind.CharcoalRefill: CharcoalRefills = clamped; break;
+                case PrimaryInputKind.IncensePack: IncensePacks = clamped; break;
             }
 
             if (GetGeneralPrimaryCount(kind) > clamped)
@@ -144,6 +159,9 @@ namespace JogoIncremental.Core
                 PrimaryInputKind.Fertilizer => GeneralFertilizerPacks,
                 PrimaryInputKind.KitchenBase => GeneralKitchenBases,
                 PrimaryInputKind.EmptyZipPouch => GeneralEmptyZipPouches,
+                PrimaryInputKind.OrganicSoilBag => GeneralOrganicSoilBags,
+                PrimaryInputKind.CharcoalRefill => GeneralCharcoalRefills,
+                PrimaryInputKind.IncensePack => GeneralIncensePacks,
                 _ => 0,
             };
             return Math.Clamp(raw, 0, total);
@@ -161,11 +179,15 @@ namespace JogoIncremental.Core
                 case PrimaryInputKind.Fertilizer: GeneralFertilizerPacks = clamped; break;
                 case PrimaryInputKind.KitchenBase: GeneralKitchenBases = clamped; break;
                 case PrimaryInputKind.EmptyZipPouch: GeneralEmptyZipPouches = clamped; break;
+                case PrimaryInputKind.OrganicSoilBag: GeneralOrganicSoilBags = clamped; break;
+                case PrimaryInputKind.CharcoalRefill: GeneralCharcoalRefills = clamped; break;
+                case PrimaryInputKind.IncensePack: GeneralIncensePacks = clamped; break;
             }
         }
 
         public int TotalPrimaryInputsCount =>
-            SoilBags + SeedsBrisaVerde + SeedsNevoaRoxa + SeedsAmbarLoFi + FertilizerPacks + KitchenBases + EmptyZipPouches;
+            SoilBags + SeedsBrisaVerde + SeedsNevoaRoxa + SeedsAmbarLoFi + FertilizerPacks + KitchenBases + EmptyZipPouches
+            + OrganicSoilBags + CharcoalRefills + IncensePacks;
 
         public int TotalGeneralPrimaryInputsCount =>
             GetGeneralPrimaryCount(PrimaryInputKind.SoilBag)
@@ -174,7 +196,10 @@ namespace JogoIncremental.Core
             + GetGeneralPrimaryCount(PrimaryInputKind.SeedAmbarLoFi)
             + GetGeneralPrimaryCount(PrimaryInputKind.Fertilizer)
             + GetGeneralPrimaryCount(PrimaryInputKind.KitchenBase)
-            + GetGeneralPrimaryCount(PrimaryInputKind.EmptyZipPouch);
+            + GetGeneralPrimaryCount(PrimaryInputKind.EmptyZipPouch)
+            + GetGeneralPrimaryCount(PrimaryInputKind.OrganicSoilBag)
+            + GetGeneralPrimaryCount(PrimaryInputKind.CharcoalRefill)
+            + GetGeneralPrimaryCount(PrimaryInputKind.IncensePack);
     }
 
     /// <summary>
@@ -187,6 +212,8 @@ namespace JogoIncremental.Core
         public const int BaseIntermediateSlots = 9;
         public const int BaseReadySlots = 8;
         public const int SlotsPerStorageShelf = 12;
+        public const float IncenseSmellReliefAmount = 25f;
+        public const float IncenseReliefDurationSeconds = 60f;
 
         private static readonly PrimaryInputSpec[] Specs =
         {
@@ -197,6 +224,9 @@ namespace JogoIncremental.Core
             new PrimaryInputSpec(PrimaryInputKind.Fertilizer, "fertilizer", unitCostDollars: 24, packQuantity: 2),
             new PrimaryInputSpec(PrimaryInputKind.KitchenBase, "kitchen_base", unitCostDollars: 22, packQuantity: 2),
             new PrimaryInputSpec(PrimaryInputKind.EmptyZipPouch, "zip_pouch", unitCostDollars: 12, packQuantity: 6),
+            new PrimaryInputSpec(PrimaryInputKind.OrganicSoilBag, "organic_soil", unitCostDollars: 24, packQuantity: 3),
+            new PrimaryInputSpec(PrimaryInputKind.CharcoalRefill, "charcoal_refill", unitCostDollars: 18, packQuantity: 3),
+            new PrimaryInputSpec(PrimaryInputKind.IncensePack, "incense_pack", unitCostDollars: 14, packQuantity: 3),
         };
 
         public static IReadOnlyList<PrimaryInputSpec> AllPrimaryInputs => Specs;
@@ -518,6 +548,23 @@ namespace JogoIncremental.Core
             ref int moneyDollars,
             out string refusalReasonKey)
         {
+            return TryBuyFurnitureToInventory(
+                storage,
+                kind,
+                isBasementExpanded10x8,
+                currentReputation: int.MaxValue,
+                ref moneyDollars,
+                out refusalReasonKey);
+        }
+
+        public static bool TryBuyFurnitureToInventory(
+            StorageInventoryState storage,
+            BasementItemKind kind,
+            bool isBasementExpanded10x8,
+            int currentReputation,
+            ref int moneyDollars,
+            out string refusalReasonKey)
+        {
             refusalReasonKey = string.Empty;
             if (storage == null)
                 return false;
@@ -529,6 +576,12 @@ namespace JogoIncremental.Core
             }
 
             BasementItemSpec spec = BasementCatalog.GetSpec(kind);
+            if (currentReputation < spec.MinReputationRequired)
+            {
+                refusalReasonKey = "upgrade.err.need_reputation";
+                return false;
+            }
+
             if (moneyDollars < spec.CostDollars)
             {
                 refusalReasonKey = "ui.not_enough_money";
@@ -787,6 +840,32 @@ namespace JogoIncremental.Core
         public static bool TryConsumeEmptyZipPouch(StorageInventoryState storage) =>
             TryConsumePrimaryInputUnit(storage, PrimaryInputKind.EmptyZipPouch);
 
+        /// <summary>
+        /// Acende 1 Incenso (consome da Estante Geral primeiro) para aliviar imediatamente -25 de cheiro por 60s.
+        /// </summary>
+        public static bool TryUseIncense(StorageInventoryState storage, ref float temporarySmellRelief)
+        {
+            if (!TryConsumePrimaryInputUnit(storage, PrimaryInputKind.IncensePack))
+                return false;
+
+            temporarySmellRelief = Math.Clamp(temporarySmellRelief + IncenseSmellReliefAmount, 0f, 75f);
+            return true;
+        }
+
+        public static bool TryUseIncense(BasementWorldState world)
+        {
+            if (world == null || world.Storage == null)
+                return false;
+
+            float relief = world.TemporarySmellRelief;
+            if (!TryUseIncense(world.Storage, ref relief))
+                return false;
+
+            world.TemporarySmellRelief = relief;
+            world.TemporarySmellReliefSecondsRemaining = IncenseReliefDurationSeconds;
+            return true;
+        }
+
         public static int FindBatchIndexWithGeneralPriority(
             IReadOnlyList<ProductBatch> batches,
             Predicate<ProductBatch> match,
@@ -824,7 +903,23 @@ namespace JogoIncremental.Core
             CannabisStrainId requestedStrain,
             out CannabisStrainId plantedStrain)
         {
+            return TryConsumePlantingInputs(
+                storage,
+                requestedStrain,
+                preferOrganicSoil: false,
+                out plantedStrain,
+                out _);
+        }
+
+        public static bool TryConsumePlantingInputs(
+            StorageInventoryState storage,
+            CannabisStrainId requestedStrain,
+            bool preferOrganicSoil,
+            out CannabisStrainId plantedStrain,
+            out bool usedOrganicSoil)
+        {
             plantedStrain = requestedStrain;
+            usedOrganicSoil = false;
             if (storage == null)
                 return true;
 
@@ -843,11 +938,29 @@ namespace JogoIncremental.Core
                 }
             }
 
-            if (storage.SoilBags <= 0)
+            PrimaryInputKind soilKind;
+            if (preferOrganicSoil && storage.OrganicSoilBags > 0)
+            {
+                soilKind = PrimaryInputKind.OrganicSoilBag;
+                usedOrganicSoil = true;
+            }
+            else if (storage.SoilBags > 0)
+            {
+                soilKind = PrimaryInputKind.SoilBag;
+                usedOrganicSoil = false;
+            }
+            else if (storage.OrganicSoilBags > 0)
+            {
+                soilKind = PrimaryInputKind.OrganicSoilBag;
+                usedOrganicSoil = true;
+            }
+            else
+            {
                 return false;
+            }
 
             return TryConsumePrimaryInputUnit(storage, seedKind)
-                   && TryConsumePrimaryInputUnit(storage, PrimaryInputKind.SoilBag);
+                   && TryConsumePrimaryInputUnit(storage, soilKind);
         }
 
         /// <summary>

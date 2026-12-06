@@ -292,9 +292,9 @@ namespace JogoIncremental.Tests
         [Test]
         public void R1_GameSave_V2RoundTrip_And_V1Migration_PreserveGeneralAndOwnedInventory()
         {
-            Assert.AreEqual(2, GameSaveRules.CurrentSchemaVersion);
+            Assert.AreEqual(3, GameSaveRules.CurrentSchemaVersion);
 
-            // Migração v1 -> v2
+            // Migração v1 -> v3
             var v1 = new GameSaveSnapshot
             {
                 SchemaVersion = 1,
@@ -307,7 +307,8 @@ namespace JogoIncremental.Tests
                 },
                 Batches = new List<SavedBatchDto>
                 {
-                    new SavedBatchDto { BatchId = 1, Stage = (int)BatchStage.Cured, Grade = (int)CraftGrade.A, QualityScore = 81f },
+                    // No schema v1/v2 antigo, CraftGrade.A tinha valor inteiro 3 (sem CraftGrade.E=0)
+                    new SavedBatchDto { BatchId = 1, Stage = (int)BatchStage.Cured, Grade = 3, AllowedCeiling = 3, QualityScore = 81f },
                 },
                 OwnedFurniture = new List<SavedOwnedFurnitureDto>
                 {
@@ -358,7 +359,7 @@ namespace JogoIncremental.Tests
             });
 
             GameSaveSnapshot v2 = GameSaveRules.CaptureSnapshot(source);
-            Assert.AreEqual(2, v2.SchemaVersion);
+            Assert.AreEqual(3, v2.SchemaVersion);
 
             var restored = new BasementWorldState();
             Assert.IsTrue(GameSaveRules.ApplySnapshotToWorld(v2, restored));
@@ -398,7 +399,15 @@ namespace JogoIncremental.Tests
             foreach (string icon in furnitureIconIds)
                 Assert.IsTrue(code.Contains($"\"{icon}\""), $"UiIconRegistry deve mapear o móvel '{icon}'.");
 
-            foreach (BasementItemKind kind in Enum.GetValues(typeof(BasementItemKind)))
+            BasementItemKind[] wave4FurnitureKinds =
+            {
+                BasementItemKind.ClayPot, BasementItemKind.UvGrowLamp, BasementItemKind.CuringRack,
+                BasementItemKind.TerpeneInfuser, BasementItemKind.PackingBench, BasementItemKind.CarbonFilter,
+                BasementItemKind.LoFiRadio, BasementItemKind.Fridge, BasementItemKind.Bed,
+                BasementItemKind.Sofa, BasementItemKind.TvStand, BasementItemKind.StorageShelf,
+                BasementItemKind.EdiblesKitchen,
+            };
+            foreach (BasementItemKind kind in wave4FurnitureKinds)
                 Assert.IsTrue(code.Contains($"BasementItemKind.{kind}"), $"UiIconRegistry deve mapear BasementItemKind.{kind}.");
 
             // 4 categorias de estoque
@@ -409,7 +418,7 @@ namespace JogoIncremental.Tests
             foreach (StorageCategory cat in Enum.GetValues(typeof(StorageCategory)))
                 Assert.IsTrue(code.Contains($"StorageCategory.{cat}"), $"UiIconRegistry deve mapear StorageCategory.{cat}.");
 
-            // 7 insumos primários
+            // 7 insumos primários da Wave 4
             string[] primaryIcons =
             {
                 "icon_item_soil_bag", "icon_item_seed_brisa", "icon_item_seed_nevoa",
@@ -418,7 +427,13 @@ namespace JogoIncremental.Tests
             foreach (string icon in primaryIcons)
                 Assert.IsTrue(code.Contains($"\"{icon}\""), $"UiIconRegistry deve mapear o insumo '{icon}'.");
 
-            foreach (PrimaryInputKind inputKind in Enum.GetValues(typeof(PrimaryInputKind)))
+            PrimaryInputKind[] wave4PrimaryInputs =
+            {
+                PrimaryInputKind.SoilBag, PrimaryInputKind.SeedBrisaVerde, PrimaryInputKind.SeedNevoaRoxa,
+                PrimaryInputKind.SeedAmbarLoFi, PrimaryInputKind.Fertilizer, PrimaryInputKind.KitchenBase,
+                PrimaryInputKind.EmptyZipPouch,
+            };
+            foreach (PrimaryInputKind inputKind in wave4PrimaryInputs)
                 Assert.IsTrue(code.Contains($"PrimaryInputKind.{inputKind}"), $"UiIconRegistry deve mapear PrimaryInputKind.{inputKind}.");
 
             // 4 produtos (3 flores + brownie)

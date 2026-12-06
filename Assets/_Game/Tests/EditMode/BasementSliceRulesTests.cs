@@ -304,7 +304,7 @@ namespace JogoIncremental.Tests
         [Test]
         public void CatalogAndSpatialSynergies_ValidateAllSevenItemsLampDistanceAndRadio()
         {
-            Assert.AreEqual(13, BasementCatalog.AllSpecs.Count);
+            Assert.AreEqual(20, BasementCatalog.AllSpecs.Count);
             Assert.AreEqual(180, BasementSliceRules.HireCostDollars);
 
             BasementItemSpec lamp = BasementCatalog.GetSpec(BasementItemKind.UvGrowLamp);

@@ -888,7 +888,7 @@ namespace JogoIncremental.Tests
         [Test]
         public void GameSaveRules_V1ToV2Migration_AndV2RoundTrip_PreservesGeneralShelfAndClampsCorruptedOverflow()
         {
-            Assert.AreEqual(2, GameSaveRules.CurrentSchemaVersion);
+            Assert.AreEqual(3, GameSaveRules.CurrentSchemaVersion);
 
             // 1) Migração v1 -> v2
             var v1Snap = new GameSaveSnapshot
@@ -931,7 +931,7 @@ namespace JogoIncremental.Tests
             });
 
             GameSaveSnapshot v2Snap = GameSaveRules.CaptureSnapshot(v2World);
-            Assert.AreEqual(2, v2Snap.SchemaVersion);
+            Assert.AreEqual(3, v2Snap.SchemaVersion);
             Assert.AreEqual(4, v2Snap.GeneralSoilBags);
 
             // Simula JSON editado com GeneralSoilBags > SoilBags -> deve ser clampado com segurança!

@@ -12,18 +12,19 @@ namespace JogoIncremental.Core
     }
 
     /// <summary>
-    /// Escada de qualidade artesanal do produto final:
-    /// o cultivo cru no vaso básico tem teto B; estações adicionais (Cura -&gt; A, Infusor -&gt; S e S+)
-    /// têm seus próprios mini-games pontuados e elevam o teto do produto final.
+    /// Escada global de qualidade artesanal (E -&gt; D -&gt; C -&gt; B -&gt; A -&gt; S -&gt; S+):
+    /// no Porão inicial o cultivo cru começa travado em E e sobe até B via insumos/upgrades;
+    /// estações adicionais (Cura -&gt; B/A artesanal, Infusor -&gt; A/S) elevam o teto conforme precisão e evolução.
     /// </summary>
     public enum CraftGrade : byte
     {
-        D = 0,
-        C = 1,
-        B = 2,
-        A = 3,
-        S = 4,
-        SPlus = 5,
+        E = 0,
+        D = 1,
+        C = 2,
+        B = 3,
+        A = 4,
+        S = 5,
+        SPlus = 6,
     }
 
     public readonly struct GrimoireTalentSpec
@@ -88,8 +89,9 @@ namespace JogoIncremental.Core
 
         public static IReadOnlyList<GrimoireTalentSpec> AllTalents => Talents;
 
-        // Pontuações-limite (0..105) para cada degrau da escada
-        public const float MinScoreGradeC = 40f;
+        // Pontuações-limite (0..105) para cada degrau da escada E -> S+
+        public const float MinScoreGradeD = 25f;
+        public const float MinScoreGradeC = 45f;
         public const float MinScoreGradeB = 65f;
         public const float MaxRawPotScoreCapB = 79f;
         public const float MinScoreGradeA = 80f;
@@ -173,6 +175,7 @@ namespace JogoIncremental.Core
 
         public static float MaxScoreCeilingForGrade(CraftGrade ceilingGrade) => ceilingGrade switch
         {
+            CraftGrade.E => MinScoreGradeD - 1f,
             CraftGrade.D => MinScoreGradeC - 1f,
             CraftGrade.C => MinScoreGradeB - 1f,
             CraftGrade.B => MaxRawPotScoreCapB,
@@ -195,16 +198,109 @@ namespace JogoIncremental.Core
                 rawGrade = CraftGrade.B;
             else if (cappedScore >= MinScoreGradeC)
                 rawGrade = CraftGrade.C;
-            else
+            else if (cappedScore >= MinScoreGradeD)
                 rawGrade = CraftGrade.D;
+            else
+                rawGrade = CraftGrade.E;
 
             return rawGrade > allowedCeiling ? allowedCeiling : rawGrade;
+        }
+
+        /// <summary>
+        /// Calcula o teto de nota permitido para o cultivo cru no vaso conforme substrato, adubo, cepa,
+        /// marcos globais de Vaso/UV e modo emergência na janela (0W = sempre Nota E).
+        /// </summary>
+        public static CraftGrade ComputePotAllowedCeiling(
+            bool usedOrganicSoil,
+            bool usedFertilizer,
+            CannabisStrainId strain,
+            int potUpgradeLevel,
+            int uvUpgradeLevel,
+            bool isWindowEmergency = false)
+        {
+            if (isWindowEmergency)
+                return CraftGrade.E;
+
+            int tier = 0; // Base = E
+            if (usedOrganicSoil || potUpgradeLevel >= 3)
+                tier++;
+            if (strain != CannabisStrainId.BrisaVerde || usedFertilizer)
+                tier++;
+            if (potUpgradeLevel >= 6 || (uvUpgradeLevel >= 3 && usedFertilizer && usedOrganicSoil))
+                tier++;
+
+            return (CraftGrade)Math.Clamp(tier, (int)CraftGrade.E, (int)CraftGrade.B);
+        }
+
+        /// <summary>
+        /// Calcula o novo teto de nota após passar pelo Varal de Cura ou Infusor de Terpenos no Porão.
+        /// Deixa S+ reservado para mapas futuros / endgame.
+        /// </summary>
+        public static CraftGrade ComputeRefinementCeiling(
+            CraftGrade inputCeiling,
+            BasementItemKind stationKind,
+            float miniGameAccuracy01,
+            int infusionUpgradeLevel,
+            bool hasCollectibleBonus)
+        {
+            float acc = Math.Clamp(miniGameAccuracy01, 0f, 1f);
+
+            if (stationKind == BasementItemKind.CuringRack)
+            {
+                if (inputCeiling >= CraftGrade.B
+                    && acc >= 0.90f
+                    && (infusionUpgradeLevel >= 3 || hasCollectibleBonus))
+                {
+                    return CraftGrade.A;
+                }
+
+                int next = Math.Min((int)CraftGrade.B, (int)inputCeiling + 1);
+                return (CraftGrade)Math.Max((int)inputCeiling, next);
+            }
+
+            if (stationKind == BasementItemKind.TerpeneInfuser)
+            {
+                CraftGrade maxCap = (infusionUpgradeLevel >= 6 && acc >= 0.95f && hasCollectibleBonus)
+                    ? CraftGrade.S
+                    : CraftGrade.A;
+                int next = Math.Min((int)maxCap, (int)inputCeiling + 1);
+                return (CraftGrade)Math.Max((int)inputCeiling, next);
+            }
+
+            return inputCeiling;
+        }
+
+        /// <summary>
+        /// Retorna a chave de dica explicando ao jogador o próximo degrau de desbloqueio da escada E -&gt; S+.
+        /// </summary>
+        public static string GetCeilingUpgradeHintKey(CraftGrade currentCeiling) => currentCeiling switch
+        {
+            CraftGrade.E => "grade.hint.unlock_d",
+            CraftGrade.D => "grade.hint.unlock_c",
+            CraftGrade.C => "grade.hint.unlock_b",
+            CraftGrade.B => "grade.hint.unlock_a",
+            _ => "grade.hint.unlock_s_future",
+        };
+
+        public static float EvaluateRawPotHarvestScore(
+            float plantAccuracy01,
+            float waterAccuracy01,
+            float harvestTrimAccuracy01,
+            bool hasGoldenZoneTalent = false)
+        {
+            return EvaluateRawPotHarvestScore(
+                plantAccuracy01,
+                waterAccuracy01,
+                harvestTrimAccuracy01,
+                CraftGrade.B,
+                hasGoldenZoneTalent);
         }
 
         public static float EvaluateRawPotHarvestScore(
             float plantAccuracy01,
             float waterAccuracy01,
             float harvestTrimAccuracy01,
+            CraftGrade allowedCeiling,
             bool hasGoldenZoneTalent = false)
         {
             float p = Math.Clamp(plantAccuracy01, 0f, 1f);
@@ -215,8 +311,10 @@ namespace JogoIncremental.Core
             if (hasGoldenZoneTalent)
                 weighted01 = Math.Clamp(weighted01 + 0.08f, 0f, 1f);
 
-            float rawScore = 20f + weighted01 * (MaxRawPotScoreCapB - 20f);
-            return Math.Clamp(rawScore, 0f, MaxRawPotScoreCapB);
+            float ceilingCap = Math.Min(MaxRawPotScoreCapB, MaxScoreCeilingForGrade(allowedCeiling));
+            float minFloor = allowedCeiling == CraftGrade.E ? 8f : 20f;
+            float rawScore = minFloor + weighted01 * Math.Max(0f, ceilingCap - minFloor);
+            return Math.Clamp(rawScore, 0f, ceilingCap);
         }
 
         public static float ApplyRefinementStationScore(
@@ -244,7 +342,8 @@ namespace JogoIncremental.Core
 
         public static float PriceMultiplierForGrade(CraftGrade grade) => grade switch
         {
-            CraftGrade.D => 0.75f,
+            CraftGrade.E => 0.60f,
+            CraftGrade.D => 0.78f,
             CraftGrade.C => 1.00f,
             CraftGrade.B => 1.35f,
             CraftGrade.A => 1.85f,
@@ -255,6 +354,7 @@ namespace JogoIncremental.Core
 
         public static string LocalizationKeyForGrade(CraftGrade grade) => grade switch
         {
+            CraftGrade.E => "grade.e",
             CraftGrade.D => "grade.d",
             CraftGrade.C => "grade.c",
             CraftGrade.B => "grade.b",

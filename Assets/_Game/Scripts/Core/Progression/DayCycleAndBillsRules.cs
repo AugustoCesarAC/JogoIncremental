@@ -28,9 +28,39 @@ namespace JogoIncremental.Core
         }
     }
 
+    public enum OddJobKind : byte
+    {
+        FoodTruckShift = 0,
+        AlleyCourier = 1,
+        ConvenienceRestock = 2,
+    }
+
+    /// <summary>
+    /// Estado do Boleto Semanal Unificado (Condomínio + Energia + Multas por Cheiro) e avisos contextuais do Porão.
+    /// </summary>
+    public sealed class WeeklyBillState
+    {
+        public const int WeeklyCondoBaseDollars = 85;
+        public const int Smell3DayCondoFineDollars = 45;
+        public const int DaysPerBillingCycle = 7;
+        public const int DueWarningDay = 6;
+        public const int OverdueDaysBeforePowerCut = 2;
+
+        public int AccruedPowerDollars { get; set; }
+        public int AccruedCondoFinesDollars { get; set; }
+        public int CurrentBillDueDollars { get; set; }
+        public int DaysSinceLastBill { get; set; }
+        public int OverdueDays { get; set; }
+        public bool IsDueWarningActive { get; set; }
+        public bool IsPowerCutByUnpaidBill { get; set; }
+        public int SmellOver50ConsecutiveDays { get; set; }
+        public bool SmellTutorialShown { get; set; }
+        public bool LowWattsWarningShown { get; set; }
+    }
+
     public sealed class DayCycleState
     {
-        public const float DefaultDayDurationSeconds = 360f; // ~6 minutos reais por ciclo completo
+        public const float DefaultDayDurationSeconds = 420f; // 7 minutos reais por ciclo completo (com botão 2x opcional)
         public const int BaseWagePerOperatorPerDay = 45;
 
         public int DayNumber { get; set; } = 1;
@@ -189,6 +219,175 @@ namespace JogoIncremental.Core
                 totalRoomWatts,
                 ref moneyDollars,
                 out summary);
+        }
+
+        public const float OddJobEnergyCost01 = 0.12f;
+
+        public static int GetOddJobPayoutDollars(OddJobKind kind) => kind switch
+        {
+            OddJobKind.FoodTruckShift => 80,
+            OddJobKind.AlleyCourier => 60,
+            _ => 45, // ConvenienceRestock
+        };
+
+        /// <summary>
+        /// Bicos Rápidos sem Energia (0W, garantia anti-softlock): pagam $45–$80 limpos consumindo apenas 12% de Energia.
+        /// </summary>
+        public static bool TryPerformOddJob(
+            BasementWorldState world,
+            OddJobKind kind,
+            out int earnedDollars)
+        {
+            earnedDollars = 0;
+            if (world == null)
+                return false;
+
+            if (world.PlayerNeeds != null)
+            {
+                if (world.PlayerNeeds.Energy01 < 0.05f)
+                    return false;
+
+                world.PlayerNeeds.Energy01 = Math.Clamp(world.PlayerNeeds.Energy01 - OddJobEnergyCost01, 0f, 1f);
+            }
+
+            earnedDollars = GetOddJobPayoutDollars(kind);
+            world.MoneyDollars += earnedDollars;
+            world.RunNetWorthEarnedDollars += earnedDollars;
+            return true;
+        }
+
+        /// <summary>
+        /// Avança o relógio cozy (7 min/dia) com Boleto Semanal Unificado (aviso Dia 6, boleto Dia 7, corte suave Dia 9)
+        /// e regra dos 3 dias consecutivos de Cheiro &gt;= 50% (-10% Rep + multa de $45 no boleto).
+        /// </summary>
+        public static bool TickCozyDayAndWeeklyBill(
+            BasementWorldState world,
+            float dtSeconds,
+            float currentRoomWatts,
+            float currentSmell01,
+            out DailyBillsSummary summary,
+            out bool triggeredSmell3DayPenalty,
+            out bool generatedWeeklyBill,
+            float dayDurationSeconds = DayCycleState.DefaultDayDurationSeconds)
+        {
+            summary = default;
+            triggeredSmell3DayPenalty = false;
+            generatedWeeklyBill = false;
+
+            if (world == null || world.DayCycle == null || dtSeconds <= 0f)
+                return false;
+
+            world.WeeklyBills ??= new WeeklyBillState();
+            world.GlobalUpgrades ??= new GlobalUpgradeState();
+
+            DayCycleState state = world.DayCycle;
+            float duration = Math.Max(30f, dayDurationSeconds);
+            state.TimeOfDay01 += dtSeconds / duration;
+
+            if (state.TimeOfDay01 < 1f)
+                return false;
+
+            state.TimeOfDay01 -= 1f;
+            int closedDay = state.DayNumber;
+            state.DayNumber++;
+
+            // Consome 1 carga diária dos Filtros de Carvão instalados
+            AutomationAndUpgradesRules.ConsumeDailyCarbonFilterCharges(world);
+
+            WeeklyBillState bill = world.WeeklyBills;
+            int dailyPower = ComputePowerBillDollars(currentRoomWatts);
+            bill.AccruedPowerDollars += dailyPower;
+
+            // Regra dos 3 dias consecutivos com Cheiro >= 50%: -10% Rep + multa de $45 no boleto
+            if (currentSmell01 >= CozyRiskRules.SmellHazeThreshold01)
+            {
+                bill.SmellOver50ConsecutiveDays++;
+                if (bill.SmellOver50ConsecutiveDays > 0 && bill.SmellOver50ConsecutiveDays % 3 == 0)
+                {
+                    triggeredSmell3DayPenalty = true;
+                    int repLoss = (int)Math.Ceiling(world.GlobalUpgrades.ReputationPoints * 0.10f);
+                    if (repLoss > 0)
+                        AutomationAndUpgradesRules.AddReputation(world, -repLoss, 1f);
+                    bill.AccruedCondoFinesDollars += WeeklyBillState.Smell3DayCondoFineDollars;
+                }
+            }
+            else
+            {
+                bill.SmellOver50ConsecutiveDays = 0;
+            }
+
+            // Se já existia boleto em aberto na virada de dia, conta atraso (corte suave no 2º dia de atraso = Dia 9)
+            if (bill.CurrentBillDueDollars > 0)
+            {
+                bill.OverdueDays++;
+                if (bill.OverdueDays >= WeeklyBillState.OverdueDaysBeforePowerCut)
+                    bill.IsPowerCutByUnpaidBill = true;
+            }
+
+            // Ciclo semanal de 7 dias: aviso no Dia 6, fechamento unificado no Dia 7
+            bill.DaysSinceLastBill++;
+            if (bill.DaysSinceLastBill == WeeklyBillState.DueWarningDay)
+                bill.IsDueWarningActive = true;
+
+            if (bill.DaysSinceLastBill >= WeeklyBillState.DaysPerBillingCycle)
+            {
+                int newBill = WeeklyBillState.WeeklyCondoBaseDollars
+                              + bill.AccruedPowerDollars
+                              + bill.AccruedCondoFinesDollars;
+                bill.CurrentBillDueDollars += newBill;
+                bill.AccruedPowerDollars = 0;
+                bill.AccruedCondoFinesDollars = 0;
+                bill.DaysSinceLastBill = 0;
+                bill.IsDueWarningActive = true;
+                generatedWeeklyBill = true;
+            }
+
+            state.LastBillsDayClosed = closedDay;
+            state.LastBillsPaidDollars = 0;
+            state.LastBillsHadShortfall = bill.CurrentBillDueDollars > 0;
+            summary = new DailyBillsSummary(
+                closedDay,
+                wagesDollars: 0,
+                powerBillDollars: dailyPower,
+                totalPaidDollars: 0,
+                hadShortfall: bill.CurrentBillDueDollars > 0);
+            return true;
+        }
+
+        /// <summary>
+        /// Paga o Boleto Semanal de forma total ou parcial. Ao zerar CurrentBillDueDollars,
+        /// limpa OverdueDays, religa a energia (IsPowerCutByUnpaidBill = false) e apaga o aviso.
+        /// </summary>
+        public static bool TryPayWeeklyBill(
+            BasementWorldState world,
+            int maxAmountToPay,
+            out int actualPaid)
+        {
+            actualPaid = 0;
+            if (world == null || world.WeeklyBills == null)
+                return false;
+
+            WeeklyBillState bill = world.WeeklyBills;
+            if (bill.CurrentBillDueDollars <= 0 || world.MoneyDollars <= 0)
+                return false;
+
+            int cap = maxAmountToPay <= 0 ? bill.CurrentBillDueDollars : maxAmountToPay;
+            actualPaid = Math.Min(Math.Min(world.MoneyDollars, bill.CurrentBillDueDollars), cap);
+            if (actualPaid <= 0)
+                return false;
+
+            world.MoneyDollars -= actualPaid;
+            bill.CurrentBillDueDollars -= actualPaid;
+
+            if (bill.CurrentBillDueDollars <= 0)
+            {
+                bill.CurrentBillDueDollars = 0;
+                bill.OverdueDays = 0;
+                bill.IsPowerCutByUnpaidBill = false;
+                bill.IsDueWarningActive = false;
+            }
+
+            return true;
         }
     }
 }

@@ -337,3 +337,182 @@ build.err.none_in_inventory,Sem unidades no inventário! Compre na Loja de Móve
 build.err.pot_not_empty,Colha ou esvazie o vaso antes de guardar no inventário!,Harvest or empty the pot before storing it!,¡Cosecha o vacía la maceta antes de guardarla!,请先采收或清空花盆再收起入库！
 build.go_shop_btn,Loja de Móveis,Furniture Shop,Tienda de Muebles,前往家具店
 build.owned_count,x{0},x{0},x{0},x{0}
+grade.e,E - Rústico Inicial,E - Starter Rough,E - Rústico Inicial,E级-初始粗制
+grade.hint.unlock_d,Próximo (D): use Substrato Orgânico ou evolua Vasos ao Nv.3 (Mk.2),Next (D): use Organic Soil or upgrade Pots to Lv.3 (Mk.2),Siguiente (D): usa Sustrato Orgánico o mejora Macetas al Nv.3 (Mk.2),下一阶(D)：使用有机基质或将花盆升级至3级(Mk.2)
+grade.hint.unlock_c,Próximo (C): use Fertilizante ou plante uma cepa superior,Next (C): use Fertilizer or plant a higher-tier strain,Siguiente (C): usa Fertilizante o planta una cepa superior,下一阶(C)：使用肥料或种植更高阶品种
+grade.hint.unlock_b,"Próximo (B): Vasos Nv.6 (Mk.3), ou UV Nv.3 + Orgânico + Fertilizante","Next (B): Pots Lv.6 (Mk.3), or UV Lv.3 + Organic Soil + Fertilizer","Siguiente (B): Macetas Nv.6 (Mk.3), o UV Nv.3 + Orgánico + Fertilizante",下一阶(B)：花盆6级(Mk.3)，或紫外灯3级+有机基质+肥料
+grade.hint.unlock_a,Próximo (A): passe no Varal de Cura (90%+ precisão + Infusão Nv.3 ou Colecionável ★5),Next (A): cure on Curing Rack (90%+ accuracy + Infusion Lv.3 or ★5 Collectible),Siguiente (A): cura en el Tendedero (90%+ precisión + Infusión Nv.3 o Coleccionable ★5),下一阶(A)：在风干架醇化（精准度90%+且萃取3级或拥有★5藏品）
+grade.hint.unlock_s_future,Próximo (S): Infusor de Terpenos (95%+ precisão + Infusão Nv.6 + Colecionável ★5) • S+ em Mapas Futuros,Next (S): Terpene Infuser (95%+ accuracy + Infusion Lv.6 + ★5 Collectible) • S+ in Future Maps,Siguiente (S): Infusor de Terpenos (95%+ precisión + Infusión Nv.6 + Coleccionable ★5) • S+ en Mapas Futuros,下一阶(S)：萜烯萃取仪（精准度95%+、萃取6级与★5藏品）• S+保留给后续地图
+item.conveyor_straight.name,Esteira de Roletes Reta,Straight Roller Conveyor,Cinta de Rodillos Recta,直行滚轮传送带
+item.conveyor_straight.desc,Transporta insumos e lotes em linha reta (IN azul → OUT âmbar). Baixa: dá para andar por cima! (0W),Moves inputs and batches in a straight line (blue IN → amber OUT). Low profile: walkable! (0W),Transporta insumos y lotes en línea recta (IN azul → OUT ámbar). Baja: ¡se puede caminar encima! (0W),直线运送原料与批次（蓝进IN→琥珀出OUT）。低矮设计可直接踩过！(0W)
+item.conveyor_corner.name,Esteira de Roletes Curva,Corner Roller Conveyor,Cinta de Rodillos Curva,转角滚轮传送带
+item.conveyor_corner.desc,Desvia o fluxo de itens em 90° (IN azul → OUT âmbar à direita). Baixa e caminhável! (0W),Turns item flow by 90° (blue IN → amber OUT right). Low profile and walkable! (0W),Desvía el flujo de objetos 90° (IN azul → OUT ámbar a la derecha). ¡Baja y transitable! (0W),将物品流向转弯90°（蓝进IN→右侧琥珀出OUT）。低矮可通行！(0W)
+item.hopper_puller.name,Funil Puxador de Estante,Shelf Hopper Puller,Tolva Extractora de Estante,货架拉料漏斗
+item.hopper_puller.desc,Puxa itens da Estante atrás (Estante Geral primeiro!) e joga na esteira ou estação à frente (25W).,Pulls items from the Shelf behind (General Shelf first!) and feeds the conveyor or station ahead (25W).,Saca objetos del Estante trasero (¡Estante General primero!) y los envía a la cinta o estación frontal (25W).,从后方货架拉取物品（优先通用储物架！）并送入前方传送带或工作台(25W)。
+item.copper_dripper.name,Gotejador de Cobre,Copper Dripper,Gotero de Cobre,铜制自动滴灌器
+item.copper_dripper.desc,Acoplado direto no Vaso (pelo app Engenhocas): rega automaticamente sem gastar energia (0W)!,Attaches straight onto a Pot (via Gadgets app): auto-waters with zero power draw (0W)!,Se acopla directo a la Maceta (desde la app Artilugios): ¡riega automáticamente sin consumir luz (0W)!,直接装在花盆上（通过小装置应用）：零耗电自动浇水(0W)！
+item.basic_fan.name,Ventilador Básico,Basic Fan,Ventilador Básico,基础电风扇
+item.basic_fan.desc,Dissipa cheiro leve no começo do porão (-22 Cheiro • 25W).,Clears light odor in the early basement (-22 Odor • 25W).,Disipa olor leve al inicio del sótano (-22 Olor • 25W).,吹散地下室前期的轻微气味（-22气味 • 25W）。
+item.industrial_exhaust.name,Exaustor Industrial,Industrial Exhaust,Extractor Industrial,工业排风机
+item.industrial_exhaust.desc,Alta vazão para grandes layouts de vasos (-85 Cheiro • 135W).,High airflow for large pot layouts (-85 Odor • 135W).,Gran caudal para diseños con muchas macetas (-85 Olor • 135W).,大风量排风，适合大规模花盆布局（-85气味 • 135W）。
+item.breaker_box.name,Quadro de Disjuntores,Breaker Panel,Cuadro de Disyuntores,配电箱
+item.breaker_box.desc,Controla a carga elétrica da região. Evolua no Grimório para mais Watts.,Controls the region power load. Upgrade in the Grimoire for more Watts.,Controla la carga eléctrica del lugar. Mejóralo en el Grimorio para más Watts.,管理区域电力负荷。在魔典中升级以提升瓦数上限。
+input.organic_soil.name,Substrato Orgânico (x3),Organic Soil (x3),Sustrato Orgánico (x3),有机基质 (x3)
+input.charcoal_refill.name,Refil de Carvão Ativado (x3),Charcoal Filter Refill (x3),Recarga de Carbón Activado (x3),活性炭滤芯补充装 (x3)
+input.incense_pack.name,Incenso Lo-Fi (x3),Lo-Fi Incense Pack (x3),Incienso Lo-Fi (x3),低保真线香包 (x3)
+upgrade.err.need_reputation,Reputação insuficiente para este nível!,Not enough Reputation for this level!,¡Reputación insuficiente para este nivel!,声望不足，无法购买此等级！
+upgrade.err.max_level,Categoria já está no nível máximo!,Category is already at max level!,¡Esta categoría ya está al nivel máximo!,该类别已达到最高等级！
+hud.rep_badge,Rep {0}/{1},Rep {0}/{1},Rep {0}/{1},声望 {0}/{1}
+hud.rep_ready_badge,★ Rep {0}/{1} • Adega Pronta!,★ Rep {0}/{1} • Cellar Ready!,★ Rep {0}/{1} • ¡Bodega Lista!,★ 声望 {0}/{1} • 蘑菇酒窖就绪！
+hud.speed.1x,1×,1×,1×,1×
+hud.speed.2x,2×,2×,2×,2×
+needs.smell,Cheiro,Odor,Olor,气味
+needs.watts,Watts,Watts,Watts,电力
+hud.smell.days_counter,{0}% ({1}d/3d),{0}% ({1}d/3d),{0}% ({1}d/3d),{0}% ({1}天/3天)
+hud.incense.quick_btn,Incenso (x{0}),Incense (x{0}),Incienso (x{0}),点香 (x{0})
+hud.incense.desc_short,Alivia -25 de Cheiro por 60s,Relieves -25 Odor for 60s,Alivia -25 de Olor por 60s,60秒内降低25点气味
+hud.watts.readout,{0}/{1}W,{0}/{1}W,{0}/{1}W,{0}/{1}W
+hud.ceiling.pill,Teto: {0},Cap: {0},Tope: {0},上限：{0}
+hud.ceiling.card_title,Escada de Qualidade • Teto do Vaso,Quality Ladder • Pot Cap,Escalera de Calidad • Tope de Maceta,品质阶梯 • 花盆上限
+hud.ceiling.toggle_organic,Substrato Orgânico (x{0}),Organic Soil (x{0}),Sustrato Orgánico (x{0}),使用有机基质 (x{0})
+hud.ceiling.toggle_fertilizer,Fertilizante (x{0}),Fertilizer (x{0}),Fertilizante (x{0}),使用肥料 (x{0})
+hud.ceiling.next_step,Próximo degrau: {0},Next step: {0},Próximo paso: {0},进阶提示：{0}
+modal.score_preview_cap,Precisão: {0}% -> Nota {1} (Teto: {2}),Accuracy: {0}% -> Grade {1} (Cap: {2}),Precisión: {0}% -> Nota {1} (Tope: {2}),精准度：{0}% -> 品级 {1}（上限：{2}）
+hud.banner.dismiss,Entendi,Got it,Entendido,知道了
+hud.banner.smell_tutorial,Cheiro chegou a 30%! Instale um Ventilador Básico ou Exaustor c/ Filtro de Carvão (Loja de Móveis) ou use Incenso para evitar multas após 3 dias acima de 50%.,Odor reached 30%! Place a Basic Fan or Carbon Filter Exhaust (Furniture Shop) or burn Incense to avoid fines after 3 days above 50%.,¡El olor llegó al 30%! Instala un Ventilador Básico o Extractor de Carbón (Tienda de Muebles) o usa Incienso para evitar multas tras 3 días sobre 50%.,气味已达30%！请在家具店购买基础电风扇或活性炭排风扇，或点燃线香，以免连续3天超过50%而被罚款。
+hud.banner.low_watts_margin,Margem elétrica abaixo de 20%! Evolua o Quadro de Disjuntores no Grimório antes de ligar mais máquinas.,Power margin below 20%! Upgrade the Breaker Panel in the Grimoire before plugging in more gear.,¡Margen eléctrico menor al 20%! Mejora el Cuadro de Disyuntores en el Grimorio antes de conectar más equipos.,电力余量不足20%！接入更多设备前请先在魔典中升级配电箱。
+hud.banner.breaker_overload,Sobrecarga no Disjuntor! Guarde/desligue uma máquina ou evolua o Quadro de Disjuntores no Grimório.,Breaker overload! Store/unplug a machine or upgrade the Breaker Panel in the Grimoire.,¡Sobrecarga en el disyuntor! Guarda un equipo o mejora el Cuadro de Disyuntores en el Grimorio.,配电箱过载！请收起一台设备或在魔典中升级配电箱。
+hud.banner.power_cut_bill,Energia cortada por Boleto Semanal atrasado! Pague no app Boletos & Bicos ou faça Bicos Rápidos (0W) para quitar.,Power cut due to unpaid Weekly Bill! Pay in the Bills & Jobs app or run 0W Odd Jobs to settle up.,¡Luz cortada por Factura Semanal vencida! Págala en Facturas y Trabajos o haz Trabajos Rápidos (0W).,因每周账单逾期已断电！请在账单与零工应用中缴费，或做免电零工(0W)筹钱结清。
+hud.banner.bill_due,Boleto Semanal em aberto: {0}. Quite pelo app Boletos & Bicos para evitar corte de energia.,Weekly Bill due: {0}. Settle it in the Bills & Jobs app to avoid a power cut.,Factura Semanal pendiente: {0}. Págala en Facturas y Trabajos para evitar un corte de luz.,待缴每周账单：{0}。请前往账单与零工应用结清以免断电。
+hud.banner.open_bills_btn,Boletos & Bicos,Bills & Jobs,Facturas y Trabajos,账单与零工
+hud.banner.open_grimoire_btn,Abrir Grimório,Open Grimoire,Abrir Grimorio,打开魔典
+risk.power_cut,Energia Cortada (Boleto),Power Cut (Unpaid Bill),Luz Cortada (Factura),已断电（欠费）
+risk.low_watts,Margem Elétrica ≤ 20%,Power Margin ≤ 20%,Margen Eléctrico ≤ 20%,电力余量 ≤ 20%
+risk.smell_high,Cheiro Alto ({0}%),High Odor ({0}%),Olor Alto ({0}%),气味偏高 ({0}%)
+hud.build_hint_ports,R gira portas IN (azul) → OUT (âmbar) • Esteiras baixas permitem caminhar por cima • B fecha,R rotates IN (blue) → OUT (amber) ports • Low conveyors are walkable • B closes,R gira puertos IN (azul) → OUT (ámbar) • Las cintas bajas se pueden pisar • B cierra,R 旋转端口 IN(蓝) → OUT(琥珀) • 低矮传送带可直接走过 • B 关闭
+shop.hardware.rep_badge,Rep {0},Rep {0},Rep {0},声望 {0}
+shop.hardware.rep_locked_btn,Requer Rep {0},Requires Rep {0},Requiere Rep {0},需要声望 {0}
+shop.hardware.supplies_section,Insumos & Manutenção (Sem Sementes),Supplies & Maintenance (No Seeds),Suministros y Mantenimiento (Sin Semillas),耗材与维护用品（不含种子）
+shop.hardware.furniture_section,"Móveis, Clima & Engenhocas","Furniture, Climate & Gadgets","Muebles, Clima y Artilugios",家具、通风与小装置
+shop.hardware.spec_watts,{0}W,{0}W,{0}W,{0}W
+shop.hardware.spec_smell_reduce,-{0} Cheiro,-{0} Odor,-{0} Olor,-{0} 气味
+shop.hardware.spec_smell_emit,+{0} Cheiro,+{0} Odor,+{0} Olor,+{0} 气味
+shop.underground.discount_badge,Frasco Genético ★5: -15% nas Sementes!,Genetic Vial ★5: -15% off Seeds!,Vial Genético ★5: ¡-15% en Semillas!,基因瓶 ★5：种子享 85 折优惠！
+phone.app.clients,Clientes ★5,Clients ★5,Clientes ★5,客户与藏品
+phone.app.bills,Boletos,Bills & Jobs,Facturas,账单与零工
+phone.app.automation,Engenhocas,Gadgets,Artilugios,小装置
+phone.app.map_radio,Mapa & Rádio,Map & Radio,Mapa y Radio,地图与电台
+phone.orders.client_stars,{0} • {1},"{0} • {1}",{0} • {1},{0} • {1}
+phone.clients.title,Clientes da Cidade (★1–★5),City Clients (★1–★5),Clientes de la Ciudad (★1–★5),城市客户（★1–★5）
+phone.clients.progress,Entregas: {0}/{1},Deliveries: {0}/{1},Entregas: {0}/{1},交付进度：{0}/{1}
+phone.clients.max_stars,★5 Máximo • Troféu Liberado!,★5 Max • Trophy Unlocked!,¡★5 Máximo • Trofeo Desbloqueado!,★5 满星 • 藏品已解锁！
+phone.clients.collectibles_title,Vitrine de Colecionáveis 3D ({0}/6),3D Collectibles Showcase ({0}/6),Vitrina de Coleccionables 3D ({0}/6),3D永久藏品展柜（{0}/6）
+phone.clients.collectible_unlocked,Na Estante,On Shelf,En Estante,已陈列
+phone.clients.collectible_locked,Bloqueado,Locked,Bloqueado,未解锁
+client.maya.name,Maya,Maya,Maya,玛雅
+client.maya.role,Estúdio Lo-Fi • Mixagem Noturna,Lo-Fi Studio • Night Mixing,Estudio Lo-Fi • Mezcla Nocturna,Lo-Fi录音室 • 深夜混音
+client.leo.name,Léo,Leo,Leo,里奥
+client.leo.role,Livraria 24h • Turno da Madrugada,24h Bookshop • Night Shift,Librería 24h • Turno Nocturno,24小时书店 • 夜班守夜
+client.clarice.name,Dona Clarice,Mrs. Clarice,Doña Clarice,克拉丽斯女士
+client.clarice.role,Síndica & Colecionadora Discreta,Landlady & Discreet Collector,Administradora y Coleccionista,楼长与隐秘鉴赏家
+client.bruno.name,Chef Bruno,Chef Bruno,Chef Bruno,布鲁诺大厨
+client.bruno.role,Food-Truck da Praça • Comestíveis,Plaza Food-Truck • Edibles,Food-Truck de la Plaza • Comestibles,广场餐车 • 烘焙美食
+client.sombra.name,Sombra,Shadow,Sombra,暗影
+client.sombra.role,Curador Underground • Cepas Raras,Underground Curator • Rare Strains,Curador Underground • Cepas Raras,地下策展人 • 稀有品种
+phone.client.4.name,Chef Bruno (Food-Truck),Chef Bruno (Food-Truck),Chef Bruno (Food-Truck),布鲁诺大厨（广场餐车）
+phone.client.4.msg,A chapa tá quente na praça! Manda uns brownies artesanais ou flor de nota alta pro pós-expediente.,The plaza grill is sizzling! Send artisan brownies or top-grade flower for after shift.,¡La plancha arde en la plaza! Manda brownies artesanales o flor de nota alta para el cierre.,广场餐车正火热！来点手工布朗尼或高品级花苞，收摊后放松一下。
+phone.client.5.name,Sombra (Curador VIP),Shadow (VIP Curator),Sombra (Curador VIP),暗影（贵宾策展人）
+phone.client.5.msg,Procuro genética limpa e acabamento impecável. Entregue qualidade e abro minhas portas pra você.,Seeking clean genetics and spotless craft. Deliver quality and I'll open doors for you.,Busco genética limpia y acabado impecable. Entrega calidad y te abriré mis puertas.,我只要纯净基因与无瑕工艺。交出好货，我会为你敞开通道。
+collectible.vinyl_golden.name,Vinil Dourado (Maya ★5),Golden Vinyl (Maya ★5),Vinilo Dorado (Maya ★5),黄金黑胶（玛雅 ★5）
+collectible.vinyl_golden.desc,+20% velocidade do Rádio Lo-Fi e -25% dreno de Energia.,+20% Lo-Fi Radio speed and -25% Energy drain.,+20% velocidad de Radio Lo-Fi y -25% desgaste de Energía.,Lo-Fi收音机效率+20%，精力消耗-25%。
+collectible.vintage_lantern.name,Lanterna Vintage (Léo ★5),Vintage Lantern (Leo ★5),Linterna Vintage (Leo ★5),复古提灯（里奥 ★5）
+collectible.vintage_lantern.desc,-20% consumo total de Watts no porão.,-20% total Watts consumption across the basement.,-20% consumo total de Watts en el sótano.,地下室总瓦数消耗降低20%。
+collectible.master_key.name,Chave Mestra (Dona Clarice ★5),Master Key (Mrs. Clarice ★5),Llave Maestra (Doña Clarice ★5),万能钥匙（克拉丽斯女士 ★5）
+collectible.master_key.desc,-30% cheiro emitido pelas estações e vasos.,-30% odor emitted by stations and pots.,-30% olor emitido por estaciones y macetas.,所有花盆与工作台的气味散发降低30%。
+collectible.copper_spatula.name,Espátula de Cobre (Chef Bruno ★5),Copper Spatula (Chef Bruno ★5),Espátula de Cobre (Chef Bruno ★5),铜制刮刀（布鲁诺大厨 ★5）
+collectible.copper_spatula.desc,+1 Brownie Artesanal extra em toda fornada.,+1 extra Artisan Brownie per batch baked.,+1 Brownie Artesanal extra en cada horneada.,每次烘焙额外产出 +1 份手工布朗尼。
+collectible.genetic_vial.name,Frasco Genético (Sombra ★5),Genetic Vial (Shadow ★5),Vial Genético (Sombra ★5),基因玻璃瓶（暗影 ★5）
+collectible.genetic_vial.desc,+1 broto extra por colheita e -15% de desconto no Underground.,+1 extra bud per harvest and -15% discount at Underground.,+1 brote extra por cosecha y -15% de descuento en Underground.,每次采收额外获得 +1 颗花苞，地下渠道享 85 折。
+collectible.legend_plaque.name,Placa Lenda do Bairro (3+ Troféus),Neighborhood Legend Plaque (3+ Trophies),Placa Leyenda del Barrio (3+ Trofeos),街区传奇铭牌（集齐3件以上藏品）
+collectible.legend_plaque.desc,Bônus de Conjunto: +15% valor em todas as vendas e +100W no Disjuntor!,Set Bonus: +15% payout on all sales and +100W Breaker capacity!,Bono de Conjunto: ¡+15% en todas las ventas y +100W en el Disyuntor!,套装加成：所有订单报酬 +15%，配电箱容量 +100W！
+phone.bills.title,Boleto Semanal Unificado,Unified Weekly Bill,Factura Semanal Unificada,每周统一账单
+phone.bills.cycle_info,Dia {0}/7 • Base {1} + Luz {2} + Multas {3},Day {0}/7 • Base {1} + Power {2} + Fines {3},Día {0}/7 • Base {1} + Luz {2} + Multas {3},第 {0}/7 天 • 物业 {1} + 电费 {2} + 罚款 {3}
+phone.bills.current_due,Boleto em Aberto: {0},Current Bill Due: {0},Factura Pendiente: {0},当前待缴账单：{0}
+phone.bills.all_clear,Nenhum boleto vencido — tudo em dia!,No bills due — all clear!,Sin facturas pendientes — ¡todo al día!,暂无欠缴账单 — 一切正常！
+phone.bills.overdue_warn,Atraso: {0} dia(s)! Corte de energia no 2º dia.,Overdue: {0} day(s)! Power cut on day 2.,¡Atraso: {0} día(s)! Corte de luz al 2.º día.,已逾期 {0} 天！逾期第2天将断电。
+phone.bills.power_cut_status,ENERGIA CORTADA — Quite o boleto para religar!,POWER CUT — Pay off the bill to restore power!,LUZ CORTADA — ¡Paga la factura para reconectar!,已断电 — 结清账单即可恢复供电！
+phone.bills.pay_full_btn,Pagar Total ({0}),Pay Full ({0}),Pagar Total ({0}),全额缴纳 ({0})
+phone.bills.pay_partial_btn,Pagar Parcial ({0}),Pay Partial ({0}),Pagar Parcial ({0}),部分缴纳 ({0})
+phone.jobs.title,Bicos Rápidos (0W — Sem Energia),Quick Odd Jobs (0W — No Power),Trabajos Rápidos (0W — Sin Luz),免电零工（0W — 防卡死）
+phone.jobs.subtitle,Ganhe dinheiro limpo sem energia (-12% Energia). Garante saída mesmo no apagão!,Earn clean cash with zero power (-12% Energy). Never get stuck even in a blackout!,Gana efectivo limpio sin luz (-12% Energía). ¡Nunca te quedas bloqueado!,无需电力即可赚取现金（消耗12%精力）。停电也绝不卡关！
+phone.jobs.do_btn,Fazer Bico (+{0}),Work Shift (+{0}),Hacer Turno (+{0}),打工 (+{0})
+phone.jobs.need_energy,Sem Energia — cochile na Cama,Low Energy — nap on Bed,Sin Energía — descansa en la Cama,精力不足 — 去床上小睡一会
+job.food_truck.name,Chapa do Food-Truck,Food-Truck Grill Shift,Plancha del Food-Truck,广场餐车掌勺
+job.food_truck.desc,Ajude o Chef Bruno na chapa noturna da praça.,Help Chef Bruno on the late-night plaza grill.,Ayuda al Chef Bruno en la plancha nocturna de la plaza.,帮布鲁诺大厨照看夜市广场餐车的铁板。
+job.alley_courier.name,Recado no Beco,Alley Foot Courier,Recado en el Callejón,雨巷跑腿
+job.alley_courier.desc,Entregue encomendas rápidas a pé pelas ruas molhadas.,Deliver quick parcels on foot down the rainy streets.,Entrega paquetes rápidos a pie por las calles mojadas.,冒雨步行派送加急小包裹。
+job.convenience_restock.name,Repor Conveniência,24h Mart Restock,Reponer Tienda 24h,便利店理货
+job.convenience_restock.desc,Organize as geladeiras e prateleiras da Conveniência 24h.,Stock the fridges and shelves at the 24h Corner Mart.,Ordena neveras y estantes en la Tienda 24h.,整理24小时便利店的冰柜与货架。
+phone.auto.title,Engenhocas & Automação Tier 1,Gadgets & Tier 1 Automation,Artilugios y Automatización Nv.1,小装置与一阶自动化
+phone.auto.ports_guide,Portas: IN (azul atrás) → OUT (âmbar frente; Curva +90°). Esteiras baixas são caminháveis!,Ports: IN (blue rear) → OUT (amber front; Corner +90°). Low conveyors are walkable!,Puertos: IN (azul atrás) → OUT (ámbar frente; Curva +90°). ¡Cintas bajas transitables!,端口：IN(后方蓝色) → OUT(前方琥珀色；转角+90°)。低矮传送带可直接走过！
+phone.auto.summary,Gotejadores: {0} • Em trânsito: {1} • Inventário: x{2} Gotejador / x{3} Carvão,Drippers: {0} • In transit: {1} • Stock: x{2} Dripper / x{3} Charcoal,Goteros: {0} • En tránsito: {1} • Stock: x{2} Gotero / x{3} Carbón,滴灌器：{0} • 传送中：{1} • 库存：x{2} 滴灌器 / x{3} 炭芯
+phone.auto.pots_title,Vasos & Gotejadores de Cobre (0W),Pots & Copper Drippers (0W),Macetas y Goteros de Cobre (0W),花盆与铜制滴灌器 (0W)
+phone.auto.pot_label,Vaso #{0},Pot #{0},Maceta #{0},花盆 #{0}
+phone.auto.dripper_active,Gotejador 0W Ativo,0W Dripper Active,Gotero 0W Activo,0W滴灌已装
+phone.auto.attach_dripper_btn,Acoplar Gotejador,Attach Dripper,Acoplar Gotero,安装滴灌器
+phone.auto.no_pots,Nenhum vaso colocado no porão.,No pots placed in the basement.,No hay macetas colocadas en el sótano.,地下室尚未摆放花盆。
+phone.auto.filters_title,Filtros de Carvão & Recarga,Carbon Filters & Refill,Filtros de Carbón y Recarga,活性炭滤网与换芯
+phone.auto.filter_label,Filtro #{0} ({1}/{2} cargas),Filter #{0} ({1}/{2} charges),Filtro #{0} ({1}/{2} cargas),滤网 #{0}（剩余 {1}/{2} 次）
+phone.auto.filter_low,Esgotado (30% ef.),Depleted (30% eff.),Agotado (30% ef.),已耗尽(30%效率)
+phone.auto.refill_filter_btn,Recarregar Carvão,Refill Charcoal,Recargar Carbón,更换活性炭
+phone.auto.no_filters,Nenhum Filtro de Carvão instalado. Compre na Loja de Móveis.,No Carbon Filters placed. Buy one at the Furniture Shop.,Sin Filtros de Carbón instalados. Compra uno en la Tienda de Muebles.,尚未安装活性炭排风扇。请前往家具店购买。
+phone.map.next_map_title,Mapa 2: Adega de Cogumelos,Map 2: Mushroom Cellar,Mapa 2: Bodega de Hongos,地图2：蘑菇酒窖
+phone.map.next_map_locked,Em Breve • Meta do Porão: Rep {0}/{1},Coming Soon • Basement Goal: Rep {0}/{1},Próximamente • Meta del Sótano: Rep {0}/{1},敬请期待 • 地下室目标：声望 {0}/{1}
+phone.map.next_map_ready,Teto do Porão atingido ({0}/{1})! Pronto para a expansão da Adega.,Basement cap reached ({0}/{1})! Ready for the Cellar expansion.,¡Tope del Sótano alcanzado ({0}/{1})! Listo para la expansión de la Bodega.,已达地下室声望上限（{0}/{1}）！准备好迎接蘑菇酒窖扩展。
+grimoire.continuous.title,Grimório Contínuo,Continuous Grimoire,Grimorio Continuo,无重置魔典
+grimoire.continuous.rep_goal,Reputação do Porão: {0}/{1} • Meta: Adega de Cogumelos,Basement Reputation: {0}/{1} • Goal: Mushroom Cellar,Reputación del Sótano: {0}/{1} • Meta: Bodega de Hongos,地下室声望：{0}/{1} • 目标：蘑菇酒窖
+grimoire.continuous.subtitle,Upgrades Globais retroativos: evoluem TODAS as estações já colocadas sem reset forçado!,Retroactive Global Upgrades: boost ALL placed stations with zero forced resets!,Mejoras Globales retroactivas: ¡mejoran TODAS las estaciones sin reinicio forzado!,全局追溯升级：强化所有已摆放设备，绝无强制重置！
+grimoire.upgrade.level_badge,Nv.{0}/{1} • Mk.{2},Lv.{0}/{1} • Mk.{2},Nv.{0}/{1} • Mk.{2},Lv.{0}/{1} • Mk.{2}
+grimoire.upgrade.btn,Evoluir Todos ({0} • Rep {1}),Upgrade All ({0} • Rep {1}),Mejorar Todos ({0} • Rep {1}),全部升级 ({0} • 声望 {1})
+grimoire.upgrade.max_btn,Nível Máximo (Mk.3),Max Level (Mk.3),Nivel Máximo (Mk.3),已达满级 (Mk.3)
+grimoire.upgrade.pots.name,Vasos & Substrato,Pots & Substrate,Macetas y Sustrato,花盆与基质
+grimoire.upgrade.pots.desc,Eleva qualidade e destrava tetos D (Mk.2 Nv.3) e B (Mk.3 Nv.6) em todos os vasos.,Raises quality and unlocks D (Mk.2 Lv.3) and B (Mk.3 Lv.6) caps across all pots.,Eleva la calidad y desbloquea topes D (Mk.2 Nv.3) y B (Mk.3 Nv.6) en todas las macetas.,提升品质并为所有花盆解锁D级(Mk.2 3级)与B级(Mk.3 6级)上限。
+grimoire.upgrade.uv.name,Luminárias UV,UV Grow Lamps,Lámparas UV,紫外生长灯
+grimoire.upgrade.uv.desc,Acelera o cultivo sob luz UV e libera teto B combinado no Mk.2 (Nv.3).,Speeds up UV growth and enables combined B cap at Mk.2 (Lv.3).,Acelera el crecimiento UV y habilita el tope B combinado en Mk.2 (Nv.3).,加快紫外灯生长速度，并在Mk.2(3级)开启组合B级上限。
+grimoire.upgrade.exhaust.name,Exaustão & Filtros,Exhaust & Filters,Extracción y Filtros,排风与滤网
+grimoire.upgrade.exhaust.desc,+8% potência de filtragem de cheiro por nível em ventiladores e exaustores.,+8% odor filtration power per level on all fans and exhausts.,+8% potencia de filtrado de olor por nivel en ventiladores y extractores.,所有风扇与排风机的除味效率每级 +8%。
+grimoire.upgrade.infusion.name,"Cura, Infusão & Embalagem","Curing, Infusion & Packing","Curado, Infusión y Empaque",醇化、萃取与包装
+grimoire.upgrade.infusion.desc,Acelera refinamento e destrava tetos A (Mk.2 Nv.3) e S (Mk.3 Nv.6).,Speeds up refinement and unlocks Grade A (Mk.2 Lv.3) and Grade S (Mk.3 Lv.6) caps.,Acelera el refinado y desbloquea topes A (Mk.2 Nv.3) y S (Mk.3 Nv.6).,加快精炼速度并解锁A级(Mk.2 3级)与S级(Mk.3 6级)上限。
+grimoire.upgrade.automation.name,Engenhocas & Esteiras,Gadgets & Conveyors,Artilugios y Cintas,小装置与传送带
+grimoire.upgrade.automation.desc,+15% velocidade por nível em todas as esteiras de roletes e funis puxadores.,+15% speed per level on all roller conveyors and hopper pullers.,+15% velocidad por nivel en todas las cintas de rodillos y tolvas.,所有滚轮传送带与拉料漏斗速度每级 +15%。
+grimoire.upgrade.breaker.name,Quadro de Disjuntores,Breaker Panel,Cuadro de Disyuntores,配电箱扩容
+grimoire.upgrade.breaker.desc,+100W de capacidade elétrica no Porão por nível (600W → até 1000W no Nv.4).,+100W basement power capacity per level (600W → up to 1000W at Lv.4).,+100W de capacidad eléctrica en el sótano por nivel (600W → hasta 1000W en Nv.4).,地下室电力容量每级 +100W（600W → 4级可达1000W）。
+grimoire.ngplus.title,Nova Temporada (NG+ Opcional),New Season (Optional NG+),Nueva Temporada (NG+ Opcional),新赛季（可选多周目）
+grimoire.ngplus.locked,Bloqueado até atingir Rep {0}/{1} no Porão. Nunca há reset forçado!,Locked until you reach Rep {0}/{1} in the Basement. Zero forced resets!,Bloqueado hasta llegar a Rep {0}/{1} en el Sótano. ¡Nunca hay reinicio forzado!,地下室声望达到 {0}/{1} 后解锁。绝无强制重置！
+grimoire.ngplus.ready_desc,Teto do Porão alcançado! Inicie uma Nova Temporada opcional mantendo todos os Colecionáveis ★5.,Basement cap reached! Start an optional New Season keeping all ★5 Collectibles.,¡Tope del Sótano alcanzado! Inicia una Nueva Temporada opcional conservando todos tus Coleccionables ★5.,已达地下室上限！可自愿开启新赛季并永久保留所有 ★5 藏品。
+grimoire.ngplus.start_btn,Iniciar Nova Temporada (Mantém ★5),Start New Season (Keep ★5),Iniciar Nueva Temporada (Conserva ★5),开启新赛季（保留 ★5 藏品）
+grimoire.ngplus.perk_headstart,Caixa Inicial Reforçado,Boosted Starting Cash,Caja Inicial Reforzada,强化启动资金
+grimoire.ngplus.perk_master_touch,Toque Artesanal (+Precisão),Artisan Touch (+Accuracy),Toque Artesanal (+Precisión),匠心手感（+精准度）
+grimoire.ngplus.perk_wired_grid,Fiação Reforçada (+Watts),Heavy Wiring (+Watts),Cableado Reforzado (+Watts),强化布线（+瓦数）
+phone.grimoire.summary,Reputação: {0}/{1} • Níveis Globais: {2},Reputation: {0}/{1} • Global Levels: {2},Reputación: {0}/{1} • Niveles Globales: {2},声望：{0}/{1} • 全局升级总级数：{2}
+automation.dripper.already_attached,Este vaso já possui um Gotejador de Cobre acoplado!,This pot already has a Copper Dripper attached!,¡Esta maceta ya tiene un Gotero de Cobre acoplado!,此花盆已安装铜制自动滴灌器！
+automation.dripper.attached_toast,Gotejador de Cobre (0W) acoplado ao vaso!,Copper Dripper (0W) attached to pot!,¡Gotero de Cobre (0W) acoplado a la maceta!,铜制自动滴灌器 (0W) 已安装到花盆！
+automation.dripper.click_pot_hint,Clique diretamente sobre um Vaso no porão para acoplar o Gotejador!,Click directly onto a Pot in the basement to attach the Dripper!,¡Haz clic sobre una Maceta en el sótano para acoplar el Gotero!,请直接点击地下室中的花盆来安装滴灌器！
+automation.no_operators_hint,"A automação agora é feita por Engenhocas (Gotejadores, Esteiras e Funis)!","Automation is now handled by Gadgets (Drippers, Conveyors, and Hoppers)!","¡La automatización ahora funciona con Artilugios (Goteros, Cintas y Tolvas)!",现在通过小装置（滴灌器、传送带与漏斗）实现自动化！
+bill.due_tomorrow_toast,Aviso: o Boleto Semanal fecha amanhã (Dia 7)!,Heads up: the Weekly Bill closes tomorrow (Day 7)!,Aviso: ¡la Factura Semanal vence mañana (Día 7)!,提醒：每周账单将于明天（第7天）结算！
+bill.generated_toast,Boleto Semanal fechado: ${0}. Pague pelo app Boletos & Bicos!,Weekly Bill issued: ${0}. Pay it in the Bills & Jobs app!,Factura Semanal emitida: ${0}. ¡Págala en Facturas y Trabajos!,每周账单已生成：${0}。请前往账单与零工应用缴纳！
+bill.paid_toast,Boleto pago (-${0})!,Bill paid (-${0})!,¡Factura pagada (-${0})!,账单已缴纳 (-${0})！
+bill.power_cut_toast,Energia cortada por boleto vencido! Quite no celular ou faça Bicos (0W).,Power cut due to overdue bill! Settle on phone or work 0W Odd Jobs.,¡Luz cortada por factura vencida! Paga en el celular o haz Trabajos (0W).,因账单逾期已断电！请在手机缴费或做免电零工(0W)。
+breaker.overload_warning,Disjuntor sobrecarregado! Desligue algo ou evolua o Quadro no Grimório.,Breaker overloaded! Store a machine or upgrade the Panel in the Grimoire.,¡Disyuntor sobrecargado! Guarda un equipo o mejora el Cuadro en el Grimorio.,配电箱过载！请收起一台设备或在魔典中升级配电箱。
+client.star_up_toast,Fidelidade do cliente subiu para ★{0}!,Client loyalty leveled up to ★{0}!,¡La fidelidad del cliente subió a ★{0}!,客户忠诚度提升至 ★{0}！
+collectible.unlocked_toast,Novo Colecionável ★5 desbloqueado na sua estante do Porão!,New ★5 Collectible unlocked on your Basement shelf!,¡Nuevo Coleccionable ★5 desbloqueado en tu estante del Sótano!,地下室展架解锁了新的 ★5 永久藏品！
+filter.err.no_charcoal,Sem Refil de Carvão Ativado! Compre na Loja de Móveis ou Conveniência.,No Charcoal Refill in stock! Buy some at the Furniture Shop or 24h Mart.,¡Sin Recarga de Carbón! Compra en la Tienda de Muebles o Tienda 24h.,缺少活性炭滤芯！请在家具店或24小时便利店购买。
+filter.refilled_toast,Filtro de Carvão recarregado (6/6 cargas)!,Carbon Filter refilled (6/6 charges)!,¡Filtro de Carbón recargado (6/6 cargas)!,活性炭排风扇已完成换芯（6/6次）！
+incense.lit_toast,Incenso Lo-Fi aceso! -25 de Cheiro pelos próximos 60s.,Lo-Fi Incense lit! -25 Odor for the next 60s.,¡Incienso Lo-Fi encendido! -25 Olor por los próximos 60s.,低保真线香已点燃！接下来60秒气味 -25。
+incense.none_in_stock,Sem Incenso no estoque! Compre na Loja de Móveis ou Conveniência.,No Incense in stock! Buy packs at the Furniture Shop or 24h Mart.,¡Sin Incienso en stock! Compra en la Tienda de Muebles o Tienda 24h.,库存中没有线香！请前往家具店或便利店购买。
+ngplus.locked_hint,Nova Temporada (NG+) destrava ao atingir Rep 100 no Porão!,New Season (NG+) unlocks when you reach Rep 100 in the Basement!,¡La Nueva Temporada (NG+) se desbloquea al llegar a Rep 100 en el Sótano!,地下室声望达到100后解锁新赛季(NG+)！
+oddjob.completed_toast,Bico concluído! +${0} limpos no caixa.,Odd job completed! +${0} clean cash earned.,¡Trabajo completado! +${0} limpios en caja.,零工完成！获得 +${0} 现金报酬。
+oddjob.need_energy,Sem Energia suficiente para o bico — cochile na Cama primeiro!,Not enough Energy for an odd job — take a nap on the Bed first!,Sin Energía suficiente para el trabajo — ¡descansa en la Cama primero!,精力不足无法打工 — 先去床上小睡一会吧！
+smell.3day_fine_toast,3 dias com Cheiro ≥ 50%: multa de $45 no boleto e -10% de Reputação!,3 days with Odor ≥ 50%: $45 condo fine added to bill and -10% Reputation!,3 días con Olor ≥ 50%: ¡multa de $45 en la factura y -10% Reputación!,连续3天气味 ≥ 50%：账单追加$45物业罚款且声望 -10%！
+smell.lockdown_alley_blocked,Cheiro crítico (≥ 90%)! Entregas externas travadas até ventilar o porão.,Critical odor (≥ 90%)! Street deliveries paused until you air out the room.,¡Olor crítico (≥ 90%)! Entregas pausadas hasta ventilar el sótano.,气味达到临界值(≥ 90%)！通风散味前暂停外出交货。
+upgrade.bought_toast,Upgrade Global aplicado a todas as estações do Porão!,Global Upgrade applied to all stations in the Basement!,¡Mejora Global aplicada a todas las estaciones del Sótano!,全局升级已生效于地下室所有同类设备！

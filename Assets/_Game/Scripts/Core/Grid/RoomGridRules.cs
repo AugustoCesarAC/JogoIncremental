@@ -49,6 +49,16 @@ namespace JogoIncremental.Core
     /// </summary>
     public static class RoomGridRules
     {
+        /// <summary>
+        /// Esteiras de roletes baixas (altura de tornozelo): o avatar caminha por cima delas,
+        /// não exigem célula frontal livre e podem encostar diretamente nas portas IN/OUT das estações.
+        /// </summary>
+        public static bool IsWalkOverLowConveyor(string itemId)
+        {
+            return string.Equals(itemId, "conveyor_straight", StringComparison.Ordinal)
+                   || string.Equals(itemId, "conveyor_corner", StringComparison.Ordinal);
+        }
+
         public static int NormalizeQuarterTurns(int quarterTurns)
         {
             int mod = quarterTurns % 4;
@@ -174,8 +184,11 @@ namespace JogoIncremental.Core
                 return false;
             }
 
+            bool candidateIsWalkOverConveyor = IsWalkOverLowConveyor(candidate.ItemId);
+            bool candidateRequiresFront = candidate.RequiresFrontInteractionCell && !candidateIsWalkOverConveyor;
+
             GridCoord candFront = default;
-            if (candidate.RequiresFrontInteractionCell
+            if (candidateRequiresFront
                 && !TryResolveInteractionCell(roomWidth, roomDepth, in candidate, out candFront))
             {
                 refusalReasonKey = "grid.refusal.front_blocked_wall";
@@ -204,8 +217,12 @@ namespace JogoIncremental.Core
                         return false;
                     }
 
+                    bool otherIsWalkOverConveyor = IsWalkOverLowConveyor(other.ItemId);
+
                     if (candidate.Layer == GridLayer.Floor
+                        && !candidateIsWalkOverConveyor
                         && other.RequiresFrontInteractionCell
+                        && !otherIsWalkOverConveyor
                         && TryResolveInteractionCell(roomWidth, roomDepth, in other, out GridCoord otherFront)
                         && FootprintsOverlap(candidate.Origin, candW, candD, otherFront, 1, 1))
                     {
@@ -214,7 +231,8 @@ namespace JogoIncremental.Core
                     }
 
                     if (other.Layer == GridLayer.Floor
-                        && candidate.RequiresFrontInteractionCell
+                        && !otherIsWalkOverConveyor
+                        && candidateRequiresFront
                         && FootprintsOverlap(other.Origin, otherW, otherD, candFront, 1, 1))
                     {
                         refusalReasonKey = "grid.refusal.front_blocked_item";

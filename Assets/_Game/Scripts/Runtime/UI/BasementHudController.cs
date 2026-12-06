@@ -8,25 +8,61 @@ using UnityEngine.UIElements;
 namespace JogoIncremental
 {
     /// <summary>
-    /// Interface UI Toolkit "Alquimista Urbano Lo-Fi" — Marco 4 (Domínio Carbon + Neon):
-    /// - Header compacto em 3 faixas: TopBar (Caixa/Relógio/Risco/Navegação) + NeedsBar + StockBar minimalista (4 pílulas c/ PNGs + Estante Geral);
-    /// - Popover detalhado de estoque com ícones PNG 3D/Flow e sem bypass inline de compra de sementes;
-    /// - Celular Schedule I (ALQ-OS) com barra de status, Grade 4×2 de Apps (8 apps funcionais) e Contra-Proposta/Recusa em Mensagens;
-    /// - Lojas 3D (Conveniência 24h, Loja de Móveis p/ inventário, Ponto Underground com contato Kael);
-    /// - Modo Construção The Sims com 4 ferramentas (Inventário / Mover / Guardar / Vender) + faixa horizontal compacta com ícones 3D e badges xN;
-    /// - Zero faixas laterais (border-left accent stripes) em todos os cards!
+    /// Interface UI Toolkit "Alquimista Urbano Lo-Fi" — Onda 5 (Domínio Carbon):
+    /// - Header compacto em 3 faixas: TopBar (Caixa / Reputação Rep X/100 / Relógio + 1×/2× / Risco / Navegação),
+    ///   NeedsBar com 5 barras minimalistas (Energia, Fome, Diversão, Cheiro 0..100% + Incenso rápido, Watts + pulso amarelo 80..100%),
+    ///   e StockBar minimalista (4 pílulas clicáveis + pílula do Teto de Nota E→S+);
+    /// - Banners contextuais limpos (Tutorial Cheiro 30%, Margem de Watts ≤ 20%, Apagão / Boleto Vencido);
+    /// - Escada E→S+ transparente no popover de Insumos (Teto atual + dica exata + toggles Substrato Orgânico & Fertilizante);
+    /// - Celular Schedule I (ALQ-OS, Grade 4×2 sem Operários): Mensagens (c/ estrelas ★), Clientes ★5 & Colecionáveis 3D,
+    ///   Boletos & Bicos Rápidos (0W anti-softlock), Lojas, Underground (-15% Frasco Genético), Engenhocas (IN/OUT, Gotejador, Carvão),
+    ///   Grimório Contínuo e Mapa & Rádio (c/ indicador Mapa 2: Adega de Cogumelos Rep 100/100);
+    /// - Grimório Contínuo sem reset forçado (6 Upgrades Globais Mk.1/Mk.2/Mk.3 + NG+ opcional bloqueado até Rep 100);
+    /// - Loja de Móveis & Ferragens com Automação Tier 1, requisito de Rep e insumos não-sementes;
+    /// - ESTRITAMENTE ZERO faixas laterais (border-left accent stripes) em todos os cards!
     /// </summary>
     [RequireComponent(typeof(UIDocument))]
     public sealed class BasementHudController : MonoBehaviour
     {
+        static readonly PrimaryInputKind[] NonSeedHardwareSupplies =
+        {
+            PrimaryInputKind.SoilBag,
+            PrimaryInputKind.OrganicSoilBag,
+            PrimaryInputKind.Fertilizer,
+            PrimaryInputKind.CharcoalRefill,
+            PrimaryInputKind.IncensePack,
+            PrimaryInputKind.KitchenBase,
+            PrimaryInputKind.EmptyZipPouch,
+        };
+
+        static readonly PrimaryInputKind[] ConvenienceLegitSupplies =
+        {
+            PrimaryInputKind.KitchenBase,
+            PrimaryInputKind.EmptyZipPouch,
+            PrimaryInputKind.SoilBag,
+            PrimaryInputKind.OrganicSoilBag,
+            PrimaryInputKind.Fertilizer,
+            PrimaryInputKind.CharcoalRefill,
+            PrimaryInputKind.IncensePack,
+        };
+
+        static readonly string[] NgPlusPerkIds =
+        {
+            "ng_perk_headstart",
+            "ng_perk_master_touch",
+            "ng_perk_wired_grid",
+        };
+
         [SerializeField] BasementRoomController roomController;
 
         UIDocument _uiDoc;
         VisualElement _root;
 
-        // Barra Superior (Linha 1)
+        // Linha 1: Barra Superior
         Label _moneyLabel;
+        Label _reputationBadge;
         Label _clockLabel;
+        Button _timeSpeedBtn;
         Label _riskBadgeLabel;
         Button _convenienceToggleBtn;
         Button _hardwareShopToggleBtn;
@@ -38,24 +74,41 @@ namespace JogoIncremental
         Button _phoneToggleBtn;
         Button _pauseMenuBtn;
 
-        // Linha 3: Barra Minimalista de Estoque (4 pílulas clicáveis) + Popover
+        // Linha 2: 5 Barras Minimalistas (Energia, Fome, Diversão, Cheiro, Watts) + Incenso rápido + Dormir + Humor
+        VisualElement _energyFill;
+        VisualElement _hungerFill;
+        VisualElement _funFill;
+        VisualElement _smellFill;
+        VisualElement _wattsFill;
+        VisualElement _wattsBarBg;
+        Label _energyPctLabel;
+        Label _hungerPctLabel;
+        Label _funPctLabel;
+        Label _smellPctLabel;
+        Label _wattsPctLabel;
+        Button _quickIncenseBtn;
+        Label _moodStatusLabel;
+        Button _sleepNightBtn;
+        bool _isWattsPulsing;
+
+        // Linha 3: Barra Minimalista de Estoque (4 pílulas clicáveis + pílula Teto E→S+) + Popover
         readonly Button[] _categoryPillBtns = new Button[4];
         readonly Label[] _categoryPillCountLabels = new Label[4];
+        Button _ceilingPillBtn;
+        Label _ceilingPillLabel;
         VisualElement _storagePopover;
         Label _storagePopoverTitle;
         VisualElement _storagePopoverBody;
         StorageCategory? _openStorageCategory;
 
-        // Linha 2: Barra de Necessidades Cozy
-        VisualElement _energyFill;
-        VisualElement _hungerFill;
-        VisualElement _funFill;
-        Label _energyPctLabel;
-        Label _hungerPctLabel;
-        Label _funPctLabel;
-        Label _moodStatusLabel;
+        // Banners Contextuais Limpos (Tutorial Cheiro 30% + Margem Watts / Apagão / Boleto) + Toast
+        VisualElement _contextBannersHost;
+        VisualElement _smellTutorialBanner;
+        VisualElement _powerWarningBanner;
+        Label _powerWarningText;
+        Button _powerWarningActionBtn;
+        Action _powerWarningAction;
         Label _toastBanner;
-        Button _sleepNightBtn;
 
         // Gaveta da Loja de Conveniência 24h
         VisualElement _convenienceDrawer;
@@ -92,14 +145,16 @@ namespace JogoIncremental
         Label _modalLiveGradeLabel;
         Image _modalStageImage;
 
-        // Grimório Vivo
+        // Grimório Contínuo (Upgrades Globais Mk.1/2/3 + NG+ opcional em Rep 100)
         VisualElement _grimoireDrawer;
-        Label _grimoireHeaderLabel;
-        Button _prestigeActionBtn;
-        VisualElement _grimoireTalentsContainer;
+        Label _grimoireRepLabel;
+        VisualElement _grimoireRepFill;
+        VisualElement _grimoireUpgradesContainer;
         bool _isGrimoireOpen;
+        string _selectedNgPerk1 = "ng_perk_headstart";
+        string _selectedNgPerk2 = "ng_perk_master_touch";
 
-        // Celular Schedule I (ALQ-OS)
+        // Celular Schedule I (ALQ-OS — Grade 4×2)
         VisualElement _phoneDrawer;
         Label _phoneStatusTimeLabel;
         Label _phoneStatusCashLabel;
@@ -109,12 +164,6 @@ namespace JogoIncremental
         VisualElement _phoneContent;
         bool _isPhoneOpen = true;
         string _activePhoneApp; // null/empty = Home 4x2
-
-        // Card de Chat com o Operador
-        VisualElement _operatorChatCard;
-        Label _operatorChatTitle;
-        Label _operatorChatBody;
-        bool _operatorChatShowingStatus;
 
         // Overlay de Menu / Pausa (Esc)
         VisualElement _pauseOverlay;
@@ -227,8 +276,28 @@ namespace JogoIncremental
                 }
             }
 
+            UpdateWattsPulseVisual();
             UpdatePointerBlockingAndModalInput();
             RefreshModalLiveHeader();
+        }
+
+        void UpdateWattsPulseVisual()
+        {
+            if (_wattsFill == null || _wattsBarBg == null)
+                return;
+
+            if (!_isWattsPulsing)
+            {
+                _wattsFill.style.opacity = 1f;
+                return;
+            }
+
+            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 5.2f);
+            _wattsFill.style.backgroundColor = Color.Lerp(
+                new Color(0.92f, 0.72f, 0.16f),
+                new Color(1.00f, 0.90f, 0.34f),
+                pulse);
+            SetBorder(_wattsBarBg, 1f, new Color(0.98f, 0.82f, 0.24f, 0.35f + 0.55f * pulse));
         }
 
         void UpdatePointerBlockingAndModalInput()
@@ -249,7 +318,8 @@ namespace JogoIncremental
                           || IsPointInVisibleElement(_hardwareShopDrawer, panelPos)
                           || IsPointInVisibleElement(_undergroundShopDrawer, panelPos)
                           || IsPointInVisibleElement(_storagePopover, panelPos)
-                          || IsPointInVisibleElement(_operatorChatCard, panelPos)
+                          || IsPointInVisibleElement(_smellTutorialBanner, panelPos)
+                          || IsPointInVisibleElement(_powerWarningBanner, panelPos)
                           || IsPointInVisibleElement(_plazaInfoBanner, panelPos)
                           || IsPointInVisibleElement(_buildToolbar, panelPos)
                           || IsPointInVisibleElement(_modalWindow, panelPos)
@@ -281,28 +351,46 @@ namespace JogoIncremental
             _root.style.flexGrow = 1f;
 
             // =====================================================================
-            // 1. LINHA 1 — BARRA SUPERIOR (CAIXA + RELÓGIO + RISCO + NAVEGAÇÃO)
+            // 1. LINHA 1 — BARRA SUPERIOR (CAIXA + REP X/100 + RELÓGIO 1×/2× + STATUS + NAVEGAÇÃO)
             // =====================================================================
             var topBar = new VisualElement();
             topBar.style.flexDirection = FlexDirection.Row;
             topBar.style.alignItems = Align.Center;
             topBar.style.justifyContent = Justify.SpaceBetween;
             topBar.style.height = 46;
-            topBar.style.paddingLeft = 12;
-            topBar.style.paddingRight = 12;
+            topBar.style.paddingLeft = 10;
+            topBar.style.paddingRight = 10;
             topBar.style.backgroundColor = new Color(0.09f, 0.09f, 0.12f, 0.96f);
             topBar.style.borderBottomWidth = 1;
             topBar.style.borderBottomColor = new Color(0.82f, 0.54f, 0.26f, 0.55f);
 
-            var leftCluster = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, flexShrink = 0 } };
-            _moneyLabel = CreateStyledLabel(15, new Color(0.98f, 0.82f, 0.42f), bold: true);
+            var leftCluster = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, flexShrink = 1 } };
+            _moneyLabel = CreateStyledLabel(14, new Color(0.98f, 0.82f, 0.42f), bold: true);
             _moneyLabel.style.marginRight = 8;
-            _clockLabel = CreatePillBadge("Dia 1 • 21:00", new Color(0.16f, 0.18f, 0.25f), new Color(0.84f, 0.90f, 0.98f));
+
+            _reputationBadge = CreatePillBadge("", new Color(0.20f, 0.18f, 0.30f), new Color(0.88f, 0.80f, 1.0f));
+            _reputationBadge.style.fontSize = 11;
+            _reputationBadge.style.unityFontStyleAndWeight = FontStyle.Bold;
+            _reputationBadge.style.marginRight = 8;
+            SetBorder(_reputationBadge, 1f, new Color(0.62f, 0.48f, 0.86f, 0.45f));
+
+            _clockLabel = CreatePillBadge("", new Color(0.16f, 0.18f, 0.25f), new Color(0.84f, 0.90f, 0.98f));
             _clockLabel.style.fontSize = 11;
-            _clockLabel.style.marginRight = 8;
+            _clockLabel.style.marginRight = 5;
+
+            _timeSpeedBtn = CreateCompactTopButton(Loc.Get("hud.speed.1x"), ToggleTimeSpeed);
+            _timeSpeedBtn.style.marginRight = 8;
+            _timeSpeedBtn.style.minWidth = 30;
+            _timeSpeedBtn.style.unityFontStyleAndWeight = FontStyle.Bold;
+
             _riskBadgeLabel = CreateStyledLabel(11, new Color(0.45f, 0.90f, 0.62f), bold: true);
+            _riskBadgeLabel.style.maxWidth = 200;
+            _riskBadgeLabel.style.overflow = Overflow.Hidden;
+
             leftCluster.Add(_moneyLabel);
+            leftCluster.Add(_reputationBadge);
             leftCluster.Add(_clockLabel);
+            leftCluster.Add(_timeSpeedBtn);
             leftCluster.Add(_riskBadgeLabel);
 
             var rightButtons = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, flexShrink = 0 } };
@@ -343,57 +431,156 @@ namespace JogoIncremental
             _root.Add(topBar);
 
             // =====================================================================
-            // 2. LINHA 2 — NECESSIDADES COZY + DORMIR ATÉ A NOITE + HUMOR/GELADEIRA
+            // 2. LINHA 2 — 5 BARRAS MINIMALISTAS (ENERGIA, FOME, DIVERSÃO, CHEIRO, WATTS)
             // =====================================================================
             var needsBar = new VisualElement();
             needsBar.style.flexDirection = FlexDirection.Row;
             needsBar.style.alignItems = Align.Center;
             needsBar.style.justifyContent = Justify.SpaceBetween;
             needsBar.style.height = 40;
-            needsBar.style.paddingLeft = 12;
-            needsBar.style.paddingRight = 12;
-            needsBar.style.backgroundColor = new Color(0.08f, 0.09f, 0.12f, 0.92f);
+            needsBar.style.paddingLeft = 10;
+            needsBar.style.paddingRight = 10;
+            needsBar.style.backgroundColor = new Color(0.08f, 0.09f, 0.12f, 0.93f);
             needsBar.style.borderBottomWidth = 1;
             needsBar.style.borderBottomColor = new Color(1f, 1f, 1f, 0.06f);
 
-            var metersRow = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center } };
-            metersRow.Add(CreateNeedMeterWidget(Loc.Get("needs.energy"), new Color(0.95f, 0.76f, 0.28f), out _energyFill, out _energyPctLabel));
-            metersRow.Add(CreateNeedMeterWidget(Loc.Get("needs.hunger"), new Color(0.36f, 0.86f, 0.54f), out _hungerFill, out _hungerPctLabel));
-            metersRow.Add(CreateNeedMeterWidget(Loc.Get("needs.fun"), new Color(0.42f, 0.78f, 0.98f), out _funFill, out _funPctLabel));
+            var metersRow = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, flexShrink = 1 } };
+            metersRow.Add(CreateNeedMeterWidget(Loc.Get("needs.energy"), new Color(0.95f, 0.76f, 0.28f), 54f, 30f, out _energyFill, out _energyPctLabel, out _));
+            metersRow.Add(CreateNeedMeterWidget(Loc.Get("needs.hunger"), new Color(0.36f, 0.86f, 0.54f), 54f, 30f, out _hungerFill, out _hungerPctLabel, out _));
+            metersRow.Add(CreateNeedMeterWidget(Loc.Get("needs.fun"), new Color(0.42f, 0.78f, 0.98f), 54f, 30f, out _funFill, out _funPctLabel, out _));
+            metersRow.Add(CreateNeedMeterWidget(Loc.Get("needs.smell"), new Color(0.36f, 0.86f, 0.54f), 56f, 64f, out _smellFill, out _smellPctLabel, out _));
 
-            _sleepNightBtn = CreateActionButton(Loc.Get("bed.sleep_night_btn"), () => roomController?.TrySleepUntilNextNight());
-            _sleepNightBtn.style.fontSize = 10;
-            _sleepNightBtn.style.paddingTop = 2;
-            _sleepNightBtn.style.paddingBottom = 2;
+            _quickIncenseBtn = CreateCompactTopButton("", () => roomController?.TryUseIncense());
+            _quickIncenseBtn.style.backgroundColor = new Color(0.28f, 0.20f, 0.36f);
+            SetBorder(_quickIncenseBtn, 1f, new Color(0.76f, 0.58f, 0.96f, 0.55f));
+            _quickIncenseBtn.style.marginRight = 10;
+            _quickIncenseBtn.style.display = DisplayStyle.None;
+            metersRow.Add(_quickIncenseBtn);
+
+            metersRow.Add(CreateNeedMeterWidget(Loc.Get("needs.watts"), new Color(0.38f, 0.86f, 0.56f), 60f, 66f, out _wattsFill, out _wattsPctLabel, out _wattsBarBg));
+
+            var needsRight = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, flexShrink = 0 } };
+            _sleepNightBtn = CreateCompactTopButton(Loc.Get("bed.sleep_night_btn"), () => roomController?.TrySleepUntilNextNight());
             _sleepNightBtn.style.backgroundColor = new Color(0.24f, 0.20f, 0.36f);
-            metersRow.Add(_sleepNightBtn);
+            _sleepNightBtn.style.marginRight = 8;
 
             _moodStatusLabel = CreateStyledLabel(11, new Color(0.62f, 0.92f, 0.74f), bold: true);
+            needsRight.Add(_sleepNightBtn);
+            needsRight.Add(_moodStatusLabel);
 
             needsBar.Add(metersRow);
-            needsBar.Add(_moodStatusLabel);
+            needsBar.Add(needsRight);
             _root.Add(needsBar);
 
             // =====================================================================
-            // 3. LINHA 3 — BARRA MINIMALISTA DE ESTOQUE (4 PÍLULAS C/ ÍCONES PNG)
+            // 3. LINHA 3 — BARRA MINIMALISTA DE ESTOQUE (4 PÍLULAS + PÍLULA TETO E→S+)
             // =====================================================================
             var stockBar = new VisualElement();
             stockBar.style.flexDirection = FlexDirection.Row;
             stockBar.style.alignItems = Align.Center;
-            stockBar.style.height = 34;
-            stockBar.style.paddingLeft = 12;
-            stockBar.style.paddingRight = 12;
+            stockBar.style.justifyContent = Justify.SpaceBetween;
+            stockBar.style.height = 36;
+            stockBar.style.paddingLeft = 10;
+            stockBar.style.paddingRight = 10;
             stockBar.style.backgroundColor = new Color(0.08f, 0.09f, 0.12f, 0.90f);
             stockBar.style.borderBottomWidth = 1;
             stockBar.style.borderBottomColor = new Color(0.82f, 0.54f, 0.26f, 0.40f);
 
-            stockBar.Add(CreateStorageCategoryPill(StorageCategory.PrimaryInputs, new Color(0.92f, 0.68f, 0.28f)));
-            stockBar.Add(CreateStorageCategoryPill(StorageCategory.IntermediateStock, new Color(0.42f, 0.86f, 0.48f)));
-            stockBar.Add(CreateStorageCategoryPill(StorageCategory.ReadyToSell, new Color(0.32f, 0.84f, 0.96f)));
-            stockBar.Add(CreateStorageCategoryPill(StorageCategory.General, new Color(0.84f, 0.56f, 0.96f)));
+            var pillsRow = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center } };
+            pillsRow.Add(CreateStorageCategoryPill(StorageCategory.PrimaryInputs, new Color(0.92f, 0.68f, 0.28f)));
+            pillsRow.Add(CreateStorageCategoryPill(StorageCategory.IntermediateStock, new Color(0.42f, 0.86f, 0.48f)));
+            pillsRow.Add(CreateStorageCategoryPill(StorageCategory.ReadyToSell, new Color(0.32f, 0.84f, 0.96f)));
+            pillsRow.Add(CreateStorageCategoryPill(StorageCategory.General, new Color(0.84f, 0.56f, 0.96f)));
+
+            _ceilingPillBtn = new Button(() =>
+            {
+                _openStorageCategory = _openStorageCategory == StorageCategory.PrimaryInputs
+                    ? (StorageCategory?)null
+                    : StorageCategory.PrimaryInputs;
+                RefreshAllUi();
+            });
+            _ceilingPillBtn.style.flexDirection = FlexDirection.Row;
+            _ceilingPillBtn.style.alignItems = Align.Center;
+            _ceilingPillBtn.style.backgroundColor = new Color(0.15f, 0.14f, 0.22f, 0.96f);
+            _ceilingPillBtn.style.paddingLeft = 10;
+            _ceilingPillBtn.style.paddingRight = 10;
+            _ceilingPillBtn.style.paddingTop = 3;
+            _ceilingPillBtn.style.paddingBottom = 3;
+            SetBorder(_ceilingPillBtn, 1f, new Color(0.76f, 0.62f, 0.96f, 0.50f));
+            SetRadius(_ceilingPillBtn, 6f);
+            _ceilingPillLabel = CreateStyledLabel(11, new Color(0.96f, 0.88f, 0.60f), bold: true);
+            _ceilingPillBtn.Add(_ceilingPillLabel);
+
+            stockBar.Add(pillsRow);
+            stockBar.Add(_ceilingPillBtn);
             _root.Add(stockBar);
 
-            // Toast Banner flutuante centralizado logo abaixo das 3 barras (nunca empurra o layout!)
+            // =====================================================================
+            // BANNERS CONTEXTUAIS LIMPOS (TUTORIAL CHEIRO 30% + MARGEM WATTS / APAGÃO / BOLETO)
+            // =====================================================================
+            _contextBannersHost = new VisualElement();
+            _contextBannersHost.pickingMode = PickingMode.Ignore;
+            _contextBannersHost.style.position = Position.Absolute;
+            _contextBannersHost.style.top = 128;
+            _contextBannersHost.style.left = 14;
+            _contextBannersHost.style.right = 410;
+            _contextBannersHost.style.flexDirection = FlexDirection.Column;
+            _contextBannersHost.style.alignItems = Align.FlexStart;
+
+            // Banner Tutorial Cheiro 30%
+            _smellTutorialBanner = new VisualElement();
+            _smellTutorialBanner.style.flexDirection = FlexDirection.Row;
+            _smellTutorialBanner.style.alignItems = Align.Center;
+            _smellTutorialBanner.style.justifyContent = Justify.SpaceBetween;
+            _smellTutorialBanner.style.maxWidth = 760;
+            _smellTutorialBanner.style.backgroundColor = new Color(0.14f, 0.13f, 0.10f, 0.96f);
+            _smellTutorialBanner.style.paddingLeft = 12;
+            _smellTutorialBanner.style.paddingRight = 10;
+            _smellTutorialBanner.style.paddingTop = 6;
+            _smellTutorialBanner.style.paddingBottom = 6;
+            _smellTutorialBanner.style.marginBottom = 6;
+            SetBorder(_smellTutorialBanner, 1f, new Color(0.95f, 0.74f, 0.28f, 0.65f));
+            SetRadius(_smellTutorialBanner, 7f);
+            _smellTutorialBanner.style.display = DisplayStyle.None;
+
+            Label smellTutLbl = CreateStyledLabel(11, new Color(0.98f, 0.92f, 0.74f), text: Loc.Get("hud.banner.smell_tutorial"));
+            smellTutLbl.style.whiteSpace = WhiteSpace.Normal;
+            smellTutLbl.style.flexShrink = 1;
+            smellTutLbl.style.marginRight = 10;
+            Button dismissSmellBtn = CreateCompactTopButton(Loc.Get("hud.banner.dismiss"), () => roomController?.DismissSmellTutorial());
+            dismissSmellBtn.style.backgroundColor = new Color(0.32f, 0.26f, 0.14f);
+            dismissSmellBtn.style.flexShrink = 0;
+            _smellTutorialBanner.Add(smellTutLbl);
+            _smellTutorialBanner.Add(dismissSmellBtn);
+            _contextBannersHost.Add(_smellTutorialBanner);
+
+            // Banner de Aviso Elétrico / Apagão / Boleto
+            _powerWarningBanner = new VisualElement();
+            _powerWarningBanner.style.flexDirection = FlexDirection.Row;
+            _powerWarningBanner.style.alignItems = Align.Center;
+            _powerWarningBanner.style.justifyContent = Justify.SpaceBetween;
+            _powerWarningBanner.style.maxWidth = 760;
+            _powerWarningBanner.style.backgroundColor = new Color(0.18f, 0.11f, 0.11f, 0.96f);
+            _powerWarningBanner.style.paddingLeft = 12;
+            _powerWarningBanner.style.paddingRight = 10;
+            _powerWarningBanner.style.paddingTop = 6;
+            _powerWarningBanner.style.paddingBottom = 6;
+            _powerWarningBanner.style.marginBottom = 6;
+            SetBorder(_powerWarningBanner, 1f, new Color(0.96f, 0.42f, 0.34f, 0.70f));
+            SetRadius(_powerWarningBanner, 7f);
+            _powerWarningBanner.style.display = DisplayStyle.None;
+
+            _powerWarningText = CreateStyledLabel(11, new Color(0.98f, 0.88f, 0.82f), bold: true);
+            _powerWarningText.style.whiteSpace = WhiteSpace.Normal;
+            _powerWarningText.style.flexShrink = 1;
+            _powerWarningText.style.marginRight = 10;
+            _powerWarningActionBtn = CreateCompactTopButton("", () => _powerWarningAction?.Invoke());
+            _powerWarningActionBtn.style.flexShrink = 0;
+            _powerWarningBanner.Add(_powerWarningText);
+            _powerWarningBanner.Add(_powerWarningActionBtn);
+            _contextBannersHost.Add(_powerWarningBanner);
+
+            // Toast Banner flutuante centralizado
             _toastBanner = CreateStyledLabel(12, new Color(1f, 0.86f, 0.42f), bold: true);
             _toastBanner.style.position = Position.Absolute;
             _toastBanner.style.top = 132;
@@ -409,14 +596,14 @@ namespace JogoIncremental
             _root.Add(_toastBanner);
 
             // =====================================================================
-            // 4. POPOVER DETALHADO DE CATEGORIA DE ESTANTE (AO CLICAR NA PÍLULA!)
+            // 4. POPOVER DETALHADO DE CATEGORIA DE ESTANTE
             // =====================================================================
             _storagePopover = new VisualElement();
             _storagePopover.style.position = Position.Absolute;
             _storagePopover.style.top = 132;
             _storagePopover.style.left = 14;
-            _storagePopover.style.width = 400;
-            _storagePopover.style.maxHeight = 450;
+            _storagePopover.style.width = 430;
+            _storagePopover.style.maxHeight = 510;
             _storagePopover.style.backgroundColor = new Color(0.10f, 0.11f, 0.15f, 0.98f);
             SetBorder(_storagePopover, 1f, new Color(0.76f, 0.62f, 0.36f, 0.55f));
             SetRadius(_storagePopover, 8f);
@@ -437,7 +624,7 @@ namespace JogoIncremental
             popHeader.Add(closePopBtn);
             _storagePopover.Add(popHeader);
 
-            var popScroll = new ScrollView { style = { flexGrow = 1f, maxHeight = 380 } };
+            var popScroll = new ScrollView { style = { flexGrow = 1f, maxHeight = 445 } };
             _storagePopoverBody = popScroll.contentContainer;
             _storagePopover.Add(popScroll);
 
@@ -475,57 +662,13 @@ namespace JogoIncremental
             _plazaInfoBanner.Add(plazaDesc);
             middleArea.Add(_plazaInfoBanner);
 
-            // Card de Chat com o Operador (canto inferior esquerdo da área central)
-            _operatorChatCard = new VisualElement();
-            _operatorChatCard.style.position = Position.Absolute;
-            _operatorChatCard.style.bottom = 14;
-            _operatorChatCard.style.left = 16;
-            _operatorChatCard.style.width = 380;
-            _operatorChatCard.style.backgroundColor = new Color(0.11f, 0.13f, 0.16f, 0.98f);
-            SetBorder(_operatorChatCard, 1f, new Color(0.36f, 0.84f, 0.62f, 0.58f));
-            SetRadius(_operatorChatCard, 8f);
-            _operatorChatCard.style.paddingLeft = 12;
-            _operatorChatCard.style.paddingRight = 12;
-            _operatorChatCard.style.paddingTop = 10;
-            _operatorChatCard.style.paddingBottom = 10;
-            _operatorChatCard.style.display = DisplayStyle.None;
-
-            _operatorChatTitle = CreateStyledLabel(14, new Color(0.56f, 0.95f, 0.72f), bold: true);
-            _operatorChatBody = CreateStyledLabel(12, new Color(0.90f, 0.92f, 0.96f));
-            _operatorChatBody.style.whiteSpace = WhiteSpace.Normal;
-            _operatorChatBody.style.marginTop = 6;
-            _operatorChatBody.style.marginBottom = 8;
-
-            var opBtnRow = new VisualElement { style = { flexDirection = FlexDirection.Row, flexWrap = Wrap.Wrap } };
-            opBtnRow.Add(CreateActionButton(Loc.Get("op.chat.ask_why"), () =>
-            {
-                _operatorChatShowingStatus = false;
-                roomController?.AskOperatorWhyBlocked();
-                RefreshAllUi();
-            }));
-            opBtnRow.Add(CreateActionButton(Loc.Get("op.chat.ask_status"), () =>
-            {
-                _operatorChatShowingStatus = true;
-                RefreshAllUi();
-            }));
-            opBtnRow.Add(CreateActionButton(Loc.Get("op.chat.close"), () =>
-            {
-                _operatorChatShowingStatus = false;
-                roomController?.CloseOperatorChat();
-            }));
-            _operatorChatCard.Add(_operatorChatTitle);
-            _operatorChatCard.Add(_operatorChatBody);
-            _operatorChatCard.Add(CreateCardDivider());
-            _operatorChatCard.Add(opBtnRow);
-            middleArea.Add(_operatorChatCard);
-
-            // Gaveta do Grimório Vivo
+            // Gaveta do Grimório Contínuo (SEM reset forçado!)
             _grimoireDrawer = new VisualElement();
-            _grimoireDrawer.style.width = 360;
-            _grimoireDrawer.style.height = 470;
-            _grimoireDrawer.style.backgroundColor = new Color(0.12f, 0.10f, 0.17f, 0.98f);
-            SetBorder(_grimoireDrawer, 1f, new Color(0.62f, 0.44f, 0.82f, 0.55f));
-            SetRadius(_grimoireDrawer, 8f);
+            _grimoireDrawer.style.width = 396;
+            _grimoireDrawer.style.height = 496;
+            _grimoireDrawer.style.backgroundColor = new Color(0.11f, 0.10f, 0.16f, 0.98f);
+            SetBorder(_grimoireDrawer, 1f, new Color(0.62f, 0.46f, 0.84f, 0.55f));
+            SetRadius(_grimoireDrawer, 10f);
             _grimoireDrawer.style.paddingLeft = 12;
             _grimoireDrawer.style.paddingRight = 12;
             _grimoireDrawer.style.paddingTop = 10;
@@ -533,19 +676,41 @@ namespace JogoIncremental
             _grimoireDrawer.style.marginRight = 12;
             _grimoireDrawer.style.display = DisplayStyle.None;
 
-            _grimoireDrawer.Add(CreateStyledLabel(16, new Color(0.92f, 0.78f, 1.0f), bold: true, text: Loc.Get("ui.grimoire")));
-            _grimoireHeaderLabel = CreateStyledLabel(12, new Color(0.82f, 0.86f, 0.94f));
-            _grimoireHeaderLabel.style.marginTop = 4;
-            _grimoireHeaderLabel.style.marginBottom = 8;
-            _grimoireDrawer.Add(_grimoireHeaderLabel);
+            var grimHeader = CreateCardHeaderRow();
+            grimHeader.Add(CreateStyledLabel(16, new Color(0.92f, 0.78f, 1.0f), bold: true, text: Loc.Get("grimoire.continuous.title")));
+            grimHeader.Add(CreateCompactTopButton("×", () =>
+            {
+                _isGrimoireOpen = false;
+                RefreshAllUi();
+            }));
+            _grimoireDrawer.Add(grimHeader);
 
-            _prestigeActionBtn = CreateActionButton("", () => roomController?.TryExecutePrestige(out _));
-            _prestigeActionBtn.style.backgroundColor = new Color(0.45f, 0.24f, 0.62f);
-            _prestigeActionBtn.style.marginBottom = 10;
-            _grimoireDrawer.Add(_prestigeActionBtn);
+            _grimoireRepLabel = CreateStyledLabel(11, new Color(0.95f, 0.86f, 0.54f), bold: true);
+            _grimoireRepLabel.style.marginTop = 4;
+            _grimoireDrawer.Add(_grimoireRepLabel);
+
+            var repBarBg = new VisualElement();
+            repBarBg.style.height = 8;
+            repBarBg.style.marginTop = 4;
+            repBarBg.style.marginBottom = 6;
+            repBarBg.style.backgroundColor = new Color(0.16f, 0.15f, 0.24f);
+            SetBorder(repBarBg, 1f, new Color(1f, 1f, 1f, 0.10f));
+            SetRadius(repBarBg, 4f);
+            _grimoireRepFill = new VisualElement();
+            _grimoireRepFill.style.height = Length.Percent(100f);
+            _grimoireRepFill.style.width = Length.Percent(0f);
+            _grimoireRepFill.style.backgroundColor = new Color(0.76f, 0.56f, 0.96f);
+            SetRadius(_grimoireRepFill, 3f);
+            repBarBg.Add(_grimoireRepFill);
+            _grimoireDrawer.Add(repBarBg);
+
+            Label grimSub = CreateStyledLabel(10, new Color(0.76f, 0.80f, 0.88f), text: Loc.Get("grimoire.continuous.subtitle"));
+            grimSub.style.whiteSpace = WhiteSpace.Normal;
+            grimSub.style.marginBottom = 8;
+            _grimoireDrawer.Add(grimSub);
 
             var grimScroll = new ScrollView { style = { flexGrow = 1f } };
-            _grimoireTalentsContainer = grimScroll.contentContainer;
+            _grimoireUpgradesContainer = grimScroll.contentContainer;
             _grimoireDrawer.Add(grimScroll);
 
             // Modal 3D das Mini-Cenas Especiais
@@ -604,8 +769,8 @@ namespace JogoIncremental
             // GAVETA DA LOJA DE CONVENIÊNCIA 24h
             // =====================================================================
             _convenienceDrawer = new VisualElement();
-            _convenienceDrawer.style.width = 365;
-            _convenienceDrawer.style.height = 470;
+            _convenienceDrawer.style.width = 370;
+            _convenienceDrawer.style.height = 486;
             _convenienceDrawer.style.backgroundColor = new Color(0.10f, 0.13f, 0.14f, 0.98f);
             SetBorder(_convenienceDrawer, 1f, new Color(0.32f, 0.84f, 0.58f, 0.50f));
             SetRadius(_convenienceDrawer, 10f);
@@ -632,11 +797,11 @@ namespace JogoIncremental
             _convenienceDrawer.Add(convScroll);
 
             // =====================================================================
-            // GAVETA DA LOJA DE MÓVEIS & FERRAGENS (THE SIMS BUILD INVENTORY)
+            // GAVETA DA LOJA DE MÓVEIS & FERRAGENS (THE SIMS BUILD INVENTORY + AUTOMAÇÃO + INSUMOS)
             // =====================================================================
             _hardwareShopDrawer = new VisualElement();
-            _hardwareShopDrawer.style.width = 385;
-            _hardwareShopDrawer.style.height = 470;
+            _hardwareShopDrawer.style.width = 405;
+            _hardwareShopDrawer.style.height = 486;
             _hardwareShopDrawer.style.backgroundColor = new Color(0.12f, 0.11f, 0.14f, 0.98f);
             SetBorder(_hardwareShopDrawer, 1f, new Color(0.94f, 0.72f, 0.34f, 0.55f));
             SetRadius(_hardwareShopDrawer, 10f);
@@ -666,8 +831,8 @@ namespace JogoIncremental
             // GAVETA DO PONTO UNDERGROUND (SEMENTES & CEPAS — CONTATOS ATIVOS)
             // =====================================================================
             _undergroundShopDrawer = new VisualElement();
-            _undergroundShopDrawer.style.width = 385;
-            _undergroundShopDrawer.style.height = 470;
+            _undergroundShopDrawer.style.width = 390;
+            _undergroundShopDrawer.style.height = 486;
             _undergroundShopDrawer.style.backgroundColor = new Color(0.08f, 0.11f, 0.12f, 0.98f);
             SetBorder(_undergroundShopDrawer, 1f, new Color(0.32f, 0.92f, 0.62f, 0.55f));
             SetRadius(_undergroundShopDrawer, 10f);
@@ -727,7 +892,7 @@ namespace JogoIncremental
                 () => roomController?.TryPurchaseBasementExpansion());
             _expandBasementBtn.style.backgroundColor = new Color(0.42f, 0.28f, 0.16f);
 
-            _buildHintLabel = CreateStyledLabel(11, new Color(0.75f, 0.92f, 0.80f), text: Loc.Get("hud.build_hint"));
+            _buildHintLabel = CreateStyledLabel(11, new Color(0.75f, 0.92f, 0.80f), text: Loc.Get("hud.build_hint_ports"));
             _buildHintLabel.style.marginLeft = 8;
 
             buildToolsRow.Add(_buildToolBuyBtn);
@@ -740,6 +905,7 @@ namespace JogoIncremental
             _buildToolbar.Add(buildToolsRow);
 
             _buildItemsScroll = new ScrollView(ScrollViewMode.Horizontal);
+            _buildItemsScroll.verticalScrollerVisibility = ScrollerVisibility.Hidden;
             _buildItemsScroll.style.height = 88;
             _buildItemsScroll.style.marginTop = 5;
             _buildItemsRow = _buildItemsScroll.contentContainer;
@@ -748,7 +914,8 @@ namespace JogoIncremental
             _buildToolbar.Add(_buildItemsScroll);
             _root.Add(_buildToolbar);
 
-            // Popover por cima da área central
+            // Banners contextuais e Popover por cima da área central
+            _root.Add(_contextBannersHost);
             _root.Add(_storagePopover);
 
             // =====================================================================
@@ -758,12 +925,21 @@ namespace JogoIncremental
             _root.Add(_pauseOverlay);
         }
 
+        void ToggleTimeSpeed()
+        {
+            if (roomController == null)
+                return;
+            float next = roomController.TimeSpeedMultiplier >= 1.5f ? 1f : 2f;
+            roomController.SetTimeSpeedMultiplier(next);
+            RefreshAllUi();
+        }
+
         void BuildPhoneShell()
         {
             _phoneDrawer = new VisualElement();
-            _phoneDrawer.style.width = 368;
-            _phoneDrawer.style.height = 470;
-            _phoneDrawer.style.maxHeight = 470;
+            _phoneDrawer.style.width = 384;
+            _phoneDrawer.style.height = 486;
+            _phoneDrawer.style.maxHeight = 486;
             _phoneDrawer.style.backgroundColor = new Color(0.08f, 0.09f, 0.13f, 0.98f);
             SetBorder(_phoneDrawer, 2f, new Color(0.32f, 0.36f, 0.46f, 0.85f));
             SetRadius(_phoneDrawer, 18f);
@@ -802,10 +978,10 @@ namespace JogoIncremental
             brandRow.Add(signalDot);
             brandRow.Add(CreateStyledLabel(10, new Color(0.76f, 0.84f, 0.96f), bold: true, text: "ALQ-OS"));
 
-            _phoneStatusTimeLabel = CreateStyledLabel(11, new Color(0.96f, 0.96f, 0.98f), bold: true, text: "21:00");
+            _phoneStatusTimeLabel = CreateStyledLabel(11, new Color(0.96f, 0.96f, 0.98f), bold: true);
 
             var rightStatus = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center } };
-            _phoneStatusCashLabel = CreateStyledLabel(10, new Color(0.98f, 0.84f, 0.46f), bold: true, text: "$150");
+            _phoneStatusCashLabel = CreateStyledLabel(10, new Color(0.98f, 0.84f, 0.46f), bold: true);
             _phoneStatusCashLabel.style.marginRight = 5;
             _phoneStatusHeatLabel = CreatePillBadge("0%", new Color(0.16f, 0.22f, 0.28f), new Color(0.62f, 0.92f, 0.72f));
             _phoneStatusHeatLabel.style.fontSize = 9;
@@ -1028,9 +1204,36 @@ namespace JogoIncremental
             BasementWorldState w = roomController.World;
             _moneyLabel.text = $"{Loc.Get("hud.money")}: {Loc.Money(w.MoneyDollars)}";
 
+            // Badge de Reputação (Rep X/100 + destaque dourado pronto p/ Adega de Cogumelos!)
+            int rep = w.GlobalUpgrades != null ? w.GlobalUpgrades.ReputationPoints : 0;
+            int repCap = w.GlobalUpgrades != null ? Math.Max(1, w.GlobalUpgrades.ReputationCap) : GlobalUpgradeState.DefaultBasementReputationCap;
+            bool repMaxed = rep >= repCap;
+            _reputationBadge.text = repMaxed
+                ? Loc.Format("hud.rep_ready_badge", rep, repCap)
+                : Loc.Format("hud.rep_badge", rep, repCap);
+            _reputationBadge.style.backgroundColor = repMaxed
+                ? new Color(0.36f, 0.27f, 0.10f)
+                : new Color(0.20f, 0.18f, 0.30f);
+            _reputationBadge.style.color = repMaxed
+                ? new Color(1.00f, 0.88f, 0.36f)
+                : new Color(0.88f, 0.80f, 1.00f);
+            SetBorder(_reputationBadge, 1f, repMaxed
+                ? new Color(0.98f, 0.80f, 0.26f, 0.85f)
+                : new Color(0.62f, 0.48f, 0.86f, 0.45f));
+
+            // Relógio + Velocidade 1× / 2×
             string phaseTxt = Loc.Get(DayCycleAndBillsRules.GetPhaseLabelKey(w.DayCycle.CurrentPhase));
             string clockStr = DayCycleAndBillsRules.FormatClock(w.DayCycle.TimeOfDay01);
             _clockLabel.text = Loc.Format("time.day_clock", w.DayCycle.DayNumber, clockStr, phaseTxt);
+
+            bool isFast = roomController.TimeSpeedMultiplier >= 1.5f;
+            _timeSpeedBtn.text = Loc.Get(isFast ? "hud.speed.2x" : "hud.speed.1x");
+            _timeSpeedBtn.style.backgroundColor = isFast
+                ? new Color(0.24f, 0.44f, 0.34f)
+                : new Color(0.18f, 0.20f, 0.27f);
+            SetBorder(_timeSpeedBtn, 1f, isFast
+                ? new Color(0.46f, 0.94f, 0.66f, 0.85f)
+                : new Color(1f, 1f, 1f, 0.14f));
 
             _convenienceToggleBtn.text = Loc.Get(roomController.IsInConvenienceScreen ? "ui.convenience_back_basement" : "ui.convenience_go");
             _hardwareShopToggleBtn.text = Loc.Get(roomController.IsInHardwareShopScreen ? "nav.hardware_back_basement" : "nav.hardware_btn");
@@ -1039,32 +1242,11 @@ namespace JogoIncremental
             _plazaToggleBtn.text = Loc.Get(roomController.IsInPlazaScreen ? "nav.plaza_back_basement" : "nav.plaza_btn");
 
             RefreshStorageCategoryPills(w);
-            RefreshNeedsBar(w.PlayerNeeds);
+            RefreshCeilingPill();
+            RefreshNeedsAndMetersBar(w);
 
-            string toastKey = roomController.ActiveToastKey;
-            bool hasToast = !string.IsNullOrEmpty(toastKey);
-            _toastBanner.style.display = hasToast ? DisplayStyle.Flex : DisplayStyle.None;
-            if (hasToast)
-            {
-                string formatted = roomController.ActiveToastFormatted;
-                _toastBanner.text = !string.IsNullOrEmpty(formatted) ? formatted : Loc.Get(toastKey);
-            }
-
-            RefreshBuildToolbarState(w);
-
-            RoomRiskSnapshot risk = roomController.LatestRisk;
-            string riskKey = roomController.IsBreakerTripped
-                ? "risk.breaker_tripped"
-                : risk.ActiveAlert switch
-                {
-                    CozyRiskAlert.NeighborCurious => "risk.neighbor_curious",
-                    CozyRiskAlert.StreetSpotHot => "risk.street_spot_hot",
-                    _ => "risk.calm",
-                };
-            _riskBadgeLabel.text = Loc.Get(riskKey);
-            _riskBadgeLabel.style.color = (roomController.IsBreakerTripped || risk.ActiveAlert != CozyRiskAlert.Calm)
-                ? new Color(1f, 0.62f, 0.32f)
-                : new Color(0.45f, 0.90f, 0.62f);
+            // Badge de status na TopBar
+            RefreshTopStatusBadge(w);
 
             MiniSceneModalStage stage = roomController.ModalStage;
             bool modalOpen = stage != null && stage.IsOpen;
@@ -1087,17 +1269,26 @@ namespace JogoIncremental
             _undergroundShopDrawer.style.display = showUg ? DisplayStyle.Flex : DisplayStyle.None;
             _plazaInfoBanner.style.display = (roomController.IsInPlazaScreen && !modalOpen) ? DisplayStyle.Flex : DisplayStyle.None;
 
+            // Banners contextuais (Tutorial Cheiro 30% + Margem Watts / Apagão / Boleto)
+            RefreshContextBanners(w, modalOpen);
+
+            // Toast banner
+            string toastKey = roomController.ActiveToastKey;
+            bool hasToast = !string.IsNullOrEmpty(toastKey);
+            _toastBanner.style.display = hasToast ? DisplayStyle.Flex : DisplayStyle.None;
+            if (hasToast)
+            {
+                string formatted = roomController.ActiveToastFormatted;
+                _toastBanner.text = !string.IsNullOrEmpty(formatted) ? formatted : Loc.Get(toastKey);
+            }
+
+            RefreshBuildToolbarState(w);
+
             // Popover detalhado de categoria de estante
             bool showStoragePop = _openStorageCategory.HasValue && !modalOpen && !roomController.IsPaused;
             _storagePopover.style.display = showStoragePop ? DisplayStyle.Flex : DisplayStyle.None;
             if (showStoragePop)
                 RebuildStoragePopover(_openStorageCategory.Value, w);
-
-            // Card de Chat com o Operador
-            bool showOpChat = roomController.IsOperatorChatOpen && !modalOpen && !roomController.IsPaused;
-            _operatorChatCard.style.display = showOpChat ? DisplayStyle.Flex : DisplayStyle.None;
-            if (showOpChat)
-                RefreshOperatorChatCard(w);
 
             // Overlay de Pausa
             _pauseOverlay.style.display = roomController.IsPaused ? DisplayStyle.Flex : DisplayStyle.None;
@@ -1126,6 +1317,116 @@ namespace JogoIncremental
 
             RefreshPhoneStatusBar(w, clockStr);
             RebuildPhoneScreenContent();
+        }
+
+        void RefreshTopStatusBadge(BasementWorldState w)
+        {
+            RoomRiskSnapshot risk = roomController.LatestRisk;
+            float smell01 = Mathf.Clamp01(roomController.CurrentSmell01);
+
+            if (roomController.IsPowerCutByUnpaidBill)
+            {
+                _riskBadgeLabel.text = Loc.Get("risk.power_cut");
+                _riskBadgeLabel.style.color = new Color(1.0f, 0.40f, 0.36f);
+            }
+            else if (roomController.IsBreakerTripped || !roomController.HasEffectivePower)
+            {
+                _riskBadgeLabel.text = Loc.Get("risk.breaker_tripped");
+                _riskBadgeLabel.style.color = new Color(1.0f, 0.44f, 0.36f);
+            }
+            else if (smell01 >= CozyRiskRules.SmellIntercomThreshold01)
+            {
+                _riskBadgeLabel.text = Loc.Format("risk.smell_high", Mathf.RoundToInt(smell01 * 100f));
+                _riskBadgeLabel.style.color = new Color(1.0f, 0.46f, 0.34f);
+            }
+            else if (roomController.IsLowWattsMarginWarning)
+            {
+                _riskBadgeLabel.text = Loc.Get("risk.low_watts");
+                _riskBadgeLabel.style.color = new Color(0.98f, 0.84f, 0.30f);
+            }
+            else if (risk.ActiveAlert == CozyRiskAlert.NeighborCurious)
+            {
+                _riskBadgeLabel.text = Loc.Get("risk.neighbor_curious");
+                _riskBadgeLabel.style.color = new Color(1.0f, 0.62f, 0.32f);
+            }
+            else if (risk.ActiveAlert == CozyRiskAlert.StreetSpotHot)
+            {
+                _riskBadgeLabel.text = Loc.Get("risk.street_spot_hot");
+                _riskBadgeLabel.style.color = new Color(1.0f, 0.62f, 0.32f);
+            }
+            else
+            {
+                _riskBadgeLabel.text = Loc.Get("risk.calm");
+                _riskBadgeLabel.style.color = new Color(0.45f, 0.90f, 0.62f);
+            }
+        }
+
+        void RefreshCeilingPill()
+        {
+            if (_ceilingPillLabel == null || _ceilingPillBtn == null)
+                return;
+
+            CraftGrade ceiling = roomController.CurrentPotPreviewCeiling;
+            string gradeShort = GetGradeShortCode(ceiling);
+            _ceilingPillLabel.text = Loc.Format("hud.ceiling.pill", gradeShort);
+
+            Color gradeCol = GetGradeAccentColor(ceiling);
+            _ceilingPillLabel.style.color = gradeCol;
+            SetBorder(_ceilingPillBtn, 1f, new Color(gradeCol.r, gradeCol.g, gradeCol.b, 0.55f));
+        }
+
+        void RefreshContextBanners(BasementWorldState w, bool modalOpen)
+        {
+            bool allowBanners = !modalOpen && !roomController.IsPaused && !_openStorageCategory.HasValue;
+
+            bool showSmellTut = allowBanners && roomController.ShowSmellTutorialBanner;
+            _smellTutorialBanner.style.display = showSmellTut ? DisplayStyle.Flex : DisplayStyle.None;
+
+            bool showPowerWarn = false;
+            if (allowBanners)
+            {
+                if (roomController.IsPowerCutByUnpaidBill)
+                {
+                    showPowerWarn = true;
+                    _powerWarningText.text = Loc.Get("hud.banner.power_cut_bill");
+                    _powerWarningBanner.style.backgroundColor = new Color(0.22f, 0.10f, 0.11f, 0.96f);
+                    SetBorder(_powerWarningBanner, 1f, new Color(0.98f, 0.34f, 0.30f, 0.85f));
+                    _powerWarningActionBtn.text = Loc.Get("hud.banner.open_bills_btn");
+                    _powerWarningAction = () => OpenPhoneApp("bills");
+                }
+                else if (roomController.IsBreakerTripped
+                         || roomController.CurrentWattsConsumed > roomController.CurrentBreakerMaxWatts + 0.01f)
+                {
+                    showPowerWarn = true;
+                    _powerWarningText.text = Loc.Get("hud.banner.breaker_overload");
+                    _powerWarningBanner.style.backgroundColor = new Color(0.22f, 0.11f, 0.10f, 0.96f);
+                    SetBorder(_powerWarningBanner, 1f, new Color(0.98f, 0.42f, 0.30f, 0.82f));
+                    _powerWarningActionBtn.text = Loc.Get("hud.banner.open_grimoire_btn");
+                    _powerWarningAction = () => SetGrimoireOpen(true);
+                }
+                else if (roomController.IsLowWattsMarginWarning)
+                {
+                    showPowerWarn = true;
+                    _powerWarningText.text = Loc.Get("hud.banner.low_watts_margin");
+                    _powerWarningBanner.style.backgroundColor = new Color(0.18f, 0.15f, 0.09f, 0.96f);
+                    SetBorder(_powerWarningBanner, 1f, new Color(0.98f, 0.80f, 0.24f, 0.78f));
+                    _powerWarningActionBtn.text = Loc.Get("hud.banner.open_grimoire_btn");
+                    _powerWarningAction = () => SetGrimoireOpen(true);
+                }
+                else if (w.WeeklyBills != null && w.WeeklyBills.CurrentBillDueDollars > 0)
+                {
+                    showPowerWarn = true;
+                    _powerWarningText.text = Loc.Format("hud.banner.bill_due", Loc.Money(w.WeeklyBills.CurrentBillDueDollars));
+                    _powerWarningBanner.style.backgroundColor = new Color(0.16f, 0.14f, 0.10f, 0.96f);
+                    SetBorder(_powerWarningBanner, 1f, new Color(0.92f, 0.70f, 0.30f, 0.65f));
+                    _powerWarningActionBtn.text = Loc.Get("hud.banner.open_bills_btn");
+                    _powerWarningAction = () => OpenPhoneApp("bills");
+                }
+            }
+
+            _powerWarningBanner.style.display = showPowerWarn ? DisplayStyle.Flex : DisplayStyle.None;
+            int visibleBanners = (showSmellTut ? 1 : 0) + (showPowerWarn ? 1 : 0);
+            _toastBanner.style.top = 132 + visibleBanners * 44;
         }
 
         void RefreshStorageCategoryPills(BasementWorldState w)
@@ -1180,8 +1481,70 @@ namespace JogoIncremental
 
             if (cat == StorageCategory.PrimaryInputs)
             {
-                // Seletor rápido da Cepa ativa para o próximo plantio
-                var strainCard = CreateCardContainer(highlighted: true);
+                // 1) Card Escada de Qualidade E→S+ + Toggles de Substrato Orgânico & Fertilizante
+                CraftGrade potCeiling = roomController.CurrentPotPreviewCeiling;
+                string ceilingName = Loc.Get(GrimoirePrestigeRules.LocalizationKeyForGrade(potCeiling));
+                string hintText = Loc.Get(GrimoirePrestigeRules.GetCeilingUpgradeHintKey(potCeiling));
+                Color ceilingColor = GetGradeAccentColor(potCeiling);
+
+                var ladderCard = CreateCardContainer(highlighted: true);
+                var ladderHdr = CreateCardHeaderRow();
+                ladderHdr.Add(CreateStyledLabel(12, new Color(0.96f, 0.88f, 0.58f), bold: true, text: Loc.Get("hud.ceiling.card_title")));
+                ladderHdr.Add(CreatePillBadge(ceilingName, new Color(0.18f, 0.17f, 0.28f), ceilingColor));
+                ladderCard.Add(ladderHdr);
+
+                Label nextStepLbl = CreateStyledLabel(10, new Color(0.80f, 0.88f, 0.94f), text: Loc.Format("hud.ceiling.next_step", hintText));
+                nextStepLbl.style.whiteSpace = WhiteSpace.Normal;
+                nextStepLbl.style.marginTop = 4;
+                ladderCard.Add(nextStepLbl);
+
+                ladderCard.Add(CreateCardDivider());
+
+                int organicCount = w.Storage.GetPrimaryCount(PrimaryInputKind.OrganicSoilBag);
+                int fertCount = w.Storage.GetPrimaryCount(PrimaryInputKind.Fertilizer);
+                bool useOrganic = roomController.UseOrganicSoilForNextPlant;
+                bool useFert = roomController.UseFertilizerForNextPlant;
+
+                var togglesRow = new VisualElement { style = { flexDirection = FlexDirection.Row, flexWrap = Wrap.Wrap } };
+
+                Button orgToggle = CreateActionButton(Loc.Format("hud.ceiling.toggle_organic", organicCount), () =>
+                {
+                    roomController.UseOrganicSoilForNextPlant = !roomController.UseOrganicSoilForNextPlant;
+                    RefreshAllUi();
+                });
+                orgToggle.style.fontSize = 10;
+                orgToggle.style.marginBottom = 4;
+                orgToggle.SetEnabled(organicCount > 0 || useOrganic);
+                StyleToggleButton(orgToggle, useOrganic && organicCount > 0);
+                togglesRow.Add(orgToggle);
+
+                Button fertToggle = CreateActionButton(Loc.Format("hud.ceiling.toggle_fertilizer", fertCount), () =>
+                {
+                    roomController.UseFertilizerForNextPlant = !roomController.UseFertilizerForNextPlant;
+                    RefreshAllUi();
+                });
+                fertToggle.style.fontSize = 10;
+                fertToggle.style.marginBottom = 4;
+                fertToggle.SetEnabled(fertCount > 0 || useFert);
+                StyleToggleButton(fertToggle, useFert && fertCount > 0);
+                togglesRow.Add(fertToggle);
+
+                int incenseCount = w.Storage.GetPrimaryCount(PrimaryInputKind.IncensePack);
+                if (incenseCount > 0)
+                {
+                    Button incBtn = CreateActionButton(Loc.Format("hud.incense.quick_btn", incenseCount), () => roomController.TryUseIncense());
+                    incBtn.style.fontSize = 10;
+                    incBtn.style.marginBottom = 4;
+                    incBtn.style.backgroundColor = new Color(0.28f, 0.20f, 0.36f);
+                    SetBorder(incBtn, 1f, new Color(0.76f, 0.58f, 0.96f, 0.55f));
+                    togglesRow.Add(incBtn);
+                }
+
+                ladderCard.Add(togglesRow);
+                _storagePopoverBody.Add(ladderCard);
+
+                // 2) Seletor rápido da Cepa ativa para o próximo plantio
+                var strainCard = CreateCardContainer();
                 strainCard.Add(CreateStyledLabel(12, new Color(0.96f, 0.86f, 0.56f), bold: true, text: Loc.Get("strain.selector.label")));
                 var strainRow = new VisualElement { style = { flexDirection = FlexDirection.Row, flexWrap = Wrap.Wrap, marginTop = 5 } };
                 IReadOnlyList<StrainSpec> strains = EdiblesAndStrainsRules.AllStrains;
@@ -1191,16 +1554,13 @@ namespace JogoIncremental
                     CannabisStrainId captured = sp.Id;
                     bool selected = w.Storage.SelectedPlantStrain == sp.Id;
                     Button sb = CreateActionButton(Loc.Get(sp.NameKey), () => roomController.SelectPlantStrain(captured));
-                    if (selected)
-                    {
-                        sb.style.backgroundColor = new Color(0.24f, 0.46f, 0.32f);
-                        SetBorder(sb, 1.5f, new Color(0.48f, 0.96f, 0.64f));
-                    }
+                    StyleToggleButton(sb, selected);
                     strainRow.Add(sb);
                 }
                 strainCard.Add(strainRow);
                 _storagePopoverBody.Add(strainCard);
 
+                // 3) Lista de todos os insumos (incluindo OrganicSoilBag, CharcoalRefill, IncensePack — sementes SEM compra inline!)
                 IReadOnlyList<PrimaryInputSpec> inputs = StorageShelfAndInventoryRules.AllPrimaryInputs;
                 for (int i = 0; i < inputs.Count; i++)
                 {
@@ -1211,7 +1571,6 @@ namespace JogoIncremental
 
                     if (isSeed)
                     {
-                        // Sem bypass de compra inline de sementes: compra somente no Ponto Underground!
                         _storagePopoverBody.Add(CreateDetailItemRow(
                             UiIconRegistry.GetPrimaryInputIcon(sp.Kind),
                             Loc.Get(sp.NameKey),
@@ -1449,27 +1808,6 @@ namespace JogoIncremental
             return row;
         }
 
-        void RefreshOperatorChatCard(BasementWorldState w)
-        {
-            string opName = Loc.Get("phone.crew.botanist_name");
-            _operatorChatTitle.text = Loc.Format("op.chat.title", opName);
-
-            if (_operatorChatShowingStatus)
-            {
-                bool hasTemplate = w.UnlockedTalents.Contains(GrimoirePrestigeRules.TalentAlchemistTemplate);
-                CraftGrade cap = hasTemplate ? CraftGrade.S : CraftGrade.B;
-                _operatorChatBody.text = Loc.Format(
-                    "op.chat.status_body",
-                    w.HiredOperatorsCount,
-                    w.MaxOperatorsAllowed,
-                    Loc.Get(GrimoirePrestigeRules.LocalizationKeyForGrade(cap)));
-            }
-            else
-            {
-                _operatorChatBody.text = Loc.Get(roomController.OperatorChatReplyKey);
-            }
-        }
-
         void RefreshBuildToolbarState(BasementWorldState w)
         {
             BuildToolMode tool = roomController.ActiveBuildToolMode;
@@ -1489,7 +1827,7 @@ namespace JogoIncremental
                     : Loc.Get("build.move.pick_hint"),
                 BuildToolMode.Store => Loc.Get("build.store.hint"),
                 BuildToolMode.Sell => Loc.Get("build.sell.hint"),
-                _ => Loc.Get("hud.build_hint"),
+                _ => Loc.Get("hud.build_hint_ports"),
             };
 
             _buildHintLabel.text = string.IsNullOrEmpty(buildRefusal)
@@ -1509,12 +1847,19 @@ namespace JogoIncremental
         {
             _buildItemsRow.Clear();
             IReadOnlyList<BasementItemSpec> specs = BasementCatalog.AllSpecs;
+            int rep = w.GlobalUpgrades != null ? w.GlobalUpgrades.ReputationPoints : 0;
+
             for (int i = 0; i < specs.Count; i++)
             {
                 BasementItemSpec spec = specs[i];
+                if (spec.Kind == BasementItemKind.BreakerBox)
+                    continue;
+
                 BasementItemKind captured = spec.Kind;
                 int owned = w.Storage.GetOwnedFurnitureCount(captured);
-                bool locked = spec.Kind == BasementItemKind.EdiblesKitchen && !w.IsBasementExpanded10x8;
+                bool lockedExpansion = spec.Kind == BasementItemKind.EdiblesKitchen && !w.IsBasementExpanded10x8;
+                bool lockedRep = spec.MinReputationRequired > 0 && rep < spec.MinReputationRequired && owned <= 0;
+                bool locked = lockedExpansion || lockedRep;
                 bool selected = roomController.SelectedBuildKind == captured;
 
                 var cardBtn = new Button(() => roomController?.SetBuildMode(true, captured, BuildToolMode.Buy));
@@ -1546,8 +1891,11 @@ namespace JogoIncremental
                 nameLbl.style.unityTextAlign = TextAnchor.MiddleCenter;
                 nameLbl.style.marginTop = 2;
 
+                string badgeTxt = lockedExpansion
+                    ? "10×8"
+                    : (lockedRep ? Loc.Format("shop.hardware.rep_badge", spec.MinReputationRequired) : Loc.Format("build.owned_count", owned));
                 Label badge = CreatePillBadge(
-                    locked ? "10×8" : Loc.Format("build.owned_count", owned),
+                    badgeTxt,
                     owned > 0 && !locked ? new Color(0.18f, 0.36f, 0.24f) : new Color(0.22f, 0.20f, 0.24f),
                     owned > 0 && !locked ? new Color(0.62f, 0.98f, 0.72f) : new Color(0.76f, 0.76f, 0.82f));
                 badge.style.position = Position.Absolute;
@@ -1572,30 +1920,116 @@ namespace JogoIncremental
             SetBorder(btn, active ? 1.5f : 1f, active ? new Color(0.48f, 0.94f, 0.66f) : new Color(1f, 1f, 1f, 0.10f));
         }
 
-        void RefreshNeedsBar(PlayerNeedsState needs)
+        static void StyleToggleButton(Button btn, bool active)
         {
-            if (needs == null)
+            if (btn == null)
                 return;
-            UpdateNeedMeter(_energyFill, _energyPctLabel, needs.Energy01);
-            UpdateNeedMeter(_hungerFill, _hungerPctLabel, needs.Hunger01);
-            UpdateNeedMeter(_funFill, _funPctLabel, needs.Fun01);
-
-            CozyMoodStatus mood = PlayerNeedsAndLifeRules.ComputeMoodStatus(needs);
-            string moodKey = mood switch
-            {
-                CozyMoodStatus.InTheFlow => "mood.in_flow",
-                CozyMoodStatus.NeedEnergy => "mood.need_energy",
-                CozyMoodStatus.NeedFood => "mood.need_food",
-                CozyMoodStatus.NeedFun => "mood.need_fun",
-                _ => "mood.balanced",
-            };
-            _moodStatusLabel.text = $"{Loc.Get(moodKey)}  •  {Loc.Format("convenience.fridge_stock", needs.FridgeStockCount, PlayerNeedsAndLifeRules.MaxFridgeCapacity)}";
-            _moodStatusLabel.style.color = mood == CozyMoodStatus.InTheFlow
-                ? new Color(0.46f, 0.94f, 0.66f)
-                : (mood == CozyMoodStatus.Balanced ? new Color(0.78f, 0.84f, 0.90f) : new Color(1.0f, 0.68f, 0.36f));
+            btn.style.backgroundColor = active
+                ? new Color(0.22f, 0.44f, 0.32f)
+                : new Color(0.20f, 0.22f, 0.29f);
+            SetBorder(btn, active ? 1.5f : 1f, active ? new Color(0.48f, 0.96f, 0.64f) : new Color(1f, 1f, 1f, 0.12f));
         }
 
-        static VisualElement CreateNeedMeterWidget(string labelText, Color barColor, out VisualElement fillEl, out Label pctLabel)
+        void RefreshNeedsAndMetersBar(BasementWorldState w)
+        {
+            PlayerNeedsState needs = w.PlayerNeeds;
+            if (needs != null)
+            {
+                UpdateNeedMeter(_energyFill, _energyPctLabel, needs.Energy01);
+                UpdateNeedMeter(_hungerFill, _hungerPctLabel, needs.Hunger01);
+                UpdateNeedMeter(_funFill, _funPctLabel, needs.Fun01);
+
+                CozyMoodStatus mood = PlayerNeedsAndLifeRules.ComputeMoodStatus(needs);
+                string moodKey = mood switch
+                {
+                    CozyMoodStatus.InTheFlow => "mood.in_flow",
+                    CozyMoodStatus.NeedEnergy => "mood.need_energy",
+                    CozyMoodStatus.NeedFood => "mood.need_food",
+                    CozyMoodStatus.NeedFun => "mood.need_fun",
+                    _ => "mood.balanced",
+                };
+                _moodStatusLabel.text = $"{Loc.Get(moodKey)}  •  {Loc.Format("convenience.fridge_stock", needs.FridgeStockCount, PlayerNeedsAndLifeRules.MaxFridgeCapacity)}";
+                _moodStatusLabel.style.color = mood == CozyMoodStatus.InTheFlow
+                    ? new Color(0.46f, 0.94f, 0.66f)
+                    : (mood == CozyMoodStatus.Balanced ? new Color(0.78f, 0.84f, 0.90f) : new Color(1.0f, 0.68f, 0.36f));
+            }
+
+            // 4ª barra: Cheiro (0..100%) com escala verde / âmbar / laranja (+Xd/3d) / vermelho + Incenso rápido
+            float smell01 = Mathf.Clamp01(roomController.CurrentSmell01);
+            int smellPct = Mathf.RoundToInt(smell01 * 100f);
+            int smellDays = w.WeeklyBills != null ? w.WeeklyBills.SmellOver50ConsecutiveDays : 0;
+
+            Color smellCol;
+            if (smell01 >= CozyRiskRules.SmellIntercomThreshold01)
+                smellCol = new Color(0.96f, 0.34f, 0.32f);
+            else if (smell01 >= CozyRiskRules.SmellHazeThreshold01)
+                smellCol = new Color(0.98f, 0.56f, 0.24f);
+            else if (smell01 >= CozyRiskRules.SmellTutorialThreshold01)
+                smellCol = new Color(0.95f, 0.78f, 0.28f);
+            else
+                smellCol = new Color(0.36f, 0.86f, 0.54f);
+
+            if (_smellFill != null)
+            {
+                _smellFill.style.width = Length.Percent(smell01 * 100f);
+                _smellFill.style.backgroundColor = smellCol;
+            }
+            if (_smellPctLabel != null)
+            {
+                _smellPctLabel.text = (smell01 >= CozyRiskRules.SmellHazeThreshold01 && smellDays > 0)
+                    ? Loc.Format("hud.smell.days_counter", smellPct, smellDays)
+                    : $"{smellPct}%";
+                _smellPctLabel.style.color = smell01 >= CozyRiskRules.SmellHazeThreshold01 ? smellCol : new Color(0.78f, 0.84f, 0.90f);
+            }
+
+            int incenseCount = w.Storage != null ? w.Storage.GetPrimaryCount(PrimaryInputKind.IncensePack) : 0;
+            if (_quickIncenseBtn != null)
+            {
+                _quickIncenseBtn.style.display = incenseCount > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                if (incenseCount > 0)
+                    _quickIncenseBtn.text = Loc.Format("hud.incense.quick_btn", incenseCount);
+            }
+
+            // 5ª barra: Watts (usado / maxW) — verde <80%, amarelo pulsante 80..100%, vermelho >100% ou apagão/boleto
+            float usedW = Mathf.Max(0f, roomController.CurrentWattsConsumed);
+            float maxW = Mathf.Max(1f, roomController.CurrentBreakerMaxWatts);
+            float ratio = usedW / maxW;
+            bool powerCutOrOver = roomController.IsPowerCutByUnpaidBill
+                                  || roomController.IsBreakerTripped
+                                  || ratio > 1.0f;
+            bool lowMargin = !powerCutOrOver && (roomController.IsLowWattsMarginWarning || ratio >= CozyRiskRules.LowPowerMarginThreshold01);
+            _isWattsPulsing = lowMargin;
+
+            Color wattsCol = powerCutOrOver
+                ? new Color(0.96f, 0.32f, 0.30f)
+                : (lowMargin ? new Color(0.98f, 0.82f, 0.24f) : new Color(0.38f, 0.86f, 0.56f));
+
+            if (_wattsFill != null)
+            {
+                _wattsFill.style.width = Length.Percent(Mathf.Clamp01(ratio) * 100f);
+                _wattsFill.style.backgroundColor = wattsCol;
+            }
+            if (_wattsBarBg != null && !lowMargin)
+            {
+                SetBorder(_wattsBarBg, 1f, powerCutOrOver
+                    ? new Color(0.98f, 0.36f, 0.30f, 0.80f)
+                    : new Color(1f, 1f, 1f, 0.10f));
+            }
+            if (_wattsPctLabel != null)
+            {
+                _wattsPctLabel.text = Loc.Format("hud.watts.readout", Mathf.RoundToInt(usedW), Mathf.RoundToInt(maxW));
+                _wattsPctLabel.style.color = powerCutOrOver || lowMargin ? wattsCol : new Color(0.78f, 0.84f, 0.90f);
+            }
+        }
+
+        static VisualElement CreateNeedMeterWidget(
+            string labelText,
+            Color barColor,
+            float barWidthPx,
+            float readoutWidthPx,
+            out VisualElement fillEl,
+            out Label pctLabel,
+            out VisualElement bgEl)
         {
             var container = new VisualElement
             {
@@ -1603,33 +2037,33 @@ namespace JogoIncremental
                 {
                     flexDirection = FlexDirection.Row,
                     alignItems = Align.Center,
-                    marginRight = 14,
+                    marginRight = 10,
                 },
             };
 
-            Label lbl = CreateStyledLabel(11, new Color(0.82f, 0.86f, 0.92f), bold: true, text: labelText);
-            lbl.style.marginRight = 5;
+            Label lbl = CreateStyledLabel(10, new Color(0.82f, 0.86f, 0.92f), bold: true, text: labelText);
+            lbl.style.marginRight = 4;
 
-            var bg = new VisualElement();
-            bg.style.width = 70;
-            bg.style.height = 10;
-            bg.style.backgroundColor = new Color(0.16f, 0.18f, 0.23f);
-            SetBorder(bg, 1f, new Color(1f, 1f, 1f, 0.10f));
-            SetRadius(bg, 4f);
+            bgEl = new VisualElement();
+            bgEl.style.width = barWidthPx;
+            bgEl.style.height = 9;
+            bgEl.style.backgroundColor = new Color(0.16f, 0.18f, 0.23f);
+            SetBorder(bgEl, 1f, new Color(1f, 1f, 1f, 0.10f));
+            SetRadius(bgEl, 4f);
 
             fillEl = new VisualElement();
             fillEl.style.height = Length.Percent(100f);
             fillEl.style.width = Length.Percent(85f);
             fillEl.style.backgroundColor = barColor;
             SetRadius(fillEl, 3f);
-            bg.Add(fillEl);
+            bgEl.Add(fillEl);
 
-            pctLabel = CreateStyledLabel(10, new Color(0.76f, 0.82f, 0.88f), text: "85%");
+            pctLabel = CreateStyledLabel(10, new Color(0.76f, 0.82f, 0.88f), text: "0%");
             pctLabel.style.marginLeft = 4;
-            pctLabel.style.width = 28;
+            pctLabel.style.minWidth = readoutWidthPx;
 
             container.Add(lbl);
-            container.Add(bg);
+            container.Add(bgEl);
             container.Add(pctLabel);
             return container;
         }
@@ -1687,17 +2121,10 @@ namespace JogoIncremental
                 _convenienceItemsContainer.Add(card);
             }
 
-            // Suprimentos legítimos da Conveniência 24h (Base de Cozinha, Ziplock, Terra, Fertilizante — SEM sementes!)
-            PrimaryInputKind[] legitSupplies =
+            // Suprimentos legítimos da Conveniência 24h (inclui Substrato Orgânico, Carvão e Incenso — SEM sementes!)
+            for (int i = 0; i < ConvenienceLegitSupplies.Length; i++)
             {
-                PrimaryInputKind.KitchenBase,
-                PrimaryInputKind.EmptyZipPouch,
-                PrimaryInputKind.SoilBag,
-                PrimaryInputKind.Fertilizer,
-            };
-            for (int i = 0; i < legitSupplies.Length; i++)
-            {
-                PrimaryInputKind kind = legitSupplies[i];
+                PrimaryInputKind kind = ConvenienceLegitSupplies[i];
                 PrimaryInputSpec sp = StorageShelfAndInventoryRules.GetInputSpec(kind);
                 bool canBuy = w.MoneyDollars >= sp.UnitCostDollars
                               && StorageShelfAndInventoryRules.HasRoomInCategory(w.Storage, w.Batches, StorageCategory.PrimaryInputs, sp.PackQuantity);
@@ -1729,6 +2156,7 @@ namespace JogoIncremental
                 return;
 
             BasementWorldState w = roomController.World;
+            int rep = w.GlobalUpgrades != null ? w.GlobalUpgrades.ReputationPoints : 0;
             _hardwareShopItemsContainer.Clear();
 
             if (!w.IsBasementExpanded10x8)
@@ -1747,27 +2175,54 @@ namespace JogoIncremental
                 _hardwareShopItemsContainer.Add(expCard);
             }
 
+            // Seção 1: Móveis, Clima & Engenhocas (Automação Tier 1 com requisito de Rep)
+            Label furnHdr = CreateStyledLabel(12, new Color(0.96f, 0.84f, 0.52f), bold: true, text: Loc.Get("shop.hardware.furniture_section"));
+            furnHdr.style.marginBottom = 6;
+            _hardwareShopItemsContainer.Add(furnHdr);
+
             IReadOnlyList<BasementItemSpec> specs = BasementCatalog.AllSpecs;
             for (int i = 0; i < specs.Count; i++)
             {
                 BasementItemSpec spec = specs[i];
+                if (spec.Kind == BasementItemKind.BreakerBox)
+                    continue;
+
                 BasementItemKind captured = spec.Kind;
                 int owned = w.Storage.GetOwnedFurnitureCount(captured);
-                bool locked = captured == BasementItemKind.EdiblesKitchen && !w.IsBasementExpanded10x8;
-                bool canBuy = !locked && w.MoneyDollars >= spec.CostDollars;
+                bool lockedExpansion = captured == BasementItemKind.EdiblesKitchen && !w.IsBasementExpanded10x8;
+                bool lockedRep = spec.MinReputationRequired > 0 && rep < spec.MinReputationRequired;
+                bool canBuy = !lockedExpansion && !lockedRep && w.MoneyDollars >= spec.CostDollars;
 
                 var card = CreateCardContainer(highlighted: canBuy);
+                if (lockedRep || lockedExpansion)
+                    card.style.opacity = 0.78f;
+
                 var header = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, justifyContent = Justify.SpaceBetween } };
                 var left = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, flexShrink = 1 } };
-                left.Add(UiIconRegistry.CreateIconImage(UiIconRegistry.GetFurnitureIcon(captured), 40f, 10f));
+                left.Add(UiIconRegistry.CreateIconImage(UiIconRegistry.GetFurnitureIcon(captured), 38f, 10f));
 
                 var nameCol = new VisualElement { style = { flexDirection = FlexDirection.Column } };
-                nameCol.Add(CreateStyledLabel(13, new Color(0.96f, 0.90f, 0.72f), bold: true, text: Loc.Get(spec.NameKey)));
-                nameCol.Add(CreateStyledLabel(10, new Color(0.66f, 0.88f, 0.74f), text: Loc.Format("shop.hardware.owned_badge", owned)));
+                nameCol.Add(CreateStyledLabel(12, new Color(0.96f, 0.90f, 0.72f), bold: true, text: Loc.Get(spec.NameKey)));
+
+                string specMeta = FormatItemSpecMeta(spec);
+                string ownedStr = Loc.Format("shop.hardware.owned_badge", owned);
+                nameCol.Add(CreateStyledLabel(10, new Color(0.68f, 0.86f, 0.78f), text: string.IsNullOrEmpty(specMeta) ? ownedStr : $"{ownedStr} • {specMeta}"));
                 left.Add(nameCol);
 
+                var badgesCol = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, flexShrink = 0 } };
+                if (spec.MinReputationRequired > 0)
+                {
+                    Label repPill = CreatePillBadge(
+                        Loc.Format("shop.hardware.rep_badge", spec.MinReputationRequired),
+                        lockedRep ? new Color(0.36f, 0.18f, 0.18f) : new Color(0.20f, 0.18f, 0.30f),
+                        lockedRep ? new Color(1.0f, 0.64f, 0.56f) : new Color(0.84f, 0.76f, 1.0f));
+                    repPill.style.marginRight = 5;
+                    badgesCol.Add(repPill);
+                }
+                badgesCol.Add(CreatePillBadge(Loc.Money(spec.CostDollars), new Color(0.24f, 0.20f, 0.14f), new Color(0.98f, 0.84f, 0.48f)));
+
                 header.Add(left);
-                header.Add(CreatePillBadge(Loc.Money(spec.CostDollars), new Color(0.24f, 0.20f, 0.14f), new Color(0.98f, 0.84f, 0.48f)));
+                header.Add(badgesCol);
                 card.Add(header);
 
                 Label desc = CreateStyledLabel(11, new Color(0.78f, 0.82f, 0.88f), text: Loc.Get($"item.{spec.ItemId}.desc"));
@@ -1776,13 +2231,47 @@ namespace JogoIncremental
                 card.Add(desc);
 
                 card.Add(CreateCardDivider());
-                Button buyBtn = CreateActionButton(
-                    locked ? Loc.Get("expansion.locked_hint") : Loc.Get("shop.hardware.buy_btn"),
-                    () => roomController.TryBuyFurnitureToInventory(captured, out _));
+                string buyLabel = lockedExpansion
+                    ? Loc.Get("expansion.locked_hint")
+                    : (lockedRep ? Loc.Format("shop.hardware.rep_locked_btn", spec.MinReputationRequired) : Loc.Get("shop.hardware.buy_btn"));
+                Button buyBtn = CreateActionButton(buyLabel, () => roomController.TryBuyFurnitureToInventory(captured, out _));
                 buyBtn.SetEnabled(canBuy);
                 card.Add(buyBtn);
                 _hardwareShopItemsContainer.Add(card);
             }
+
+            // Seção 2: Insumos & Manutenção (Não-sementes — sementes ficam exclusivamente no Ponto Underground!)
+            Label supHdr = CreateStyledLabel(12, new Color(0.62f, 0.92f, 0.78f), bold: true, text: Loc.Get("shop.hardware.supplies_section"));
+            supHdr.style.marginTop = 8;
+            supHdr.style.marginBottom = 6;
+            _hardwareShopItemsContainer.Add(supHdr);
+
+            for (int i = 0; i < NonSeedHardwareSupplies.Length; i++)
+            {
+                PrimaryInputKind kind = NonSeedHardwareSupplies[i];
+                PrimaryInputSpec sp = StorageShelfAndInventoryRules.GetInputSpec(kind);
+                int qty = w.Storage.GetPrimaryCount(kind);
+                bool canBuy = w.MoneyDollars >= sp.UnitCostDollars
+                              && StorageShelfAndInventoryRules.HasRoomInCategory(w.Storage, w.Batches, StorageCategory.PrimaryInputs, sp.PackQuantity);
+
+                _hardwareShopItemsContainer.Add(CreateDetailItemRow(
+                    UiIconRegistry.GetPrimaryInputIcon(kind),
+                    Loc.Get(sp.NameKey),
+                    $"x{qty}",
+                    Loc.Format("input.buy_btn", sp.UnitCostDollars),
+                    canBuy,
+                    () => roomController.TryBuyPrimaryInput(kind, out _)));
+            }
+        }
+
+        static string FormatItemSpecMeta(BasementItemSpec spec)
+        {
+            string wattsPart = Loc.Format("shop.hardware.spec_watts", Mathf.RoundToInt(spec.WattsDelta));
+            if (spec.SmellDelta < -0.5f)
+                return $"{wattsPart} • {Loc.Format("shop.hardware.spec_smell_reduce", Mathf.RoundToInt(-spec.SmellDelta))}";
+            if (spec.SmellDelta > 0.5f)
+                return $"{wattsPart} • {Loc.Format("shop.hardware.spec_smell_emit", Mathf.RoundToInt(spec.SmellDelta))}";
+            return wattsPart;
         }
 
         void RebuildUndergroundShopContent()
@@ -1793,7 +2282,17 @@ namespace JogoIncremental
             BasementWorldState w = roomController.World;
             _undergroundShopItemsContainer.Clear();
 
-            // Exibe APENAS os contatos ativos nesta entrega (Kael — Sementes & Cepas)
+            bool hasGeneticVial = roomController.HasCollectible(CollectibleId.GeneticVial);
+            float discountMult = AutomationAndUpgradesRules.GetUndergroundDiscountMultiplier(w.ClientLoyalty);
+            if (hasGeneticVial)
+            {
+                var discCard = CreateCardContainer(highlighted: true);
+                discCard.style.backgroundColor = new Color(0.14f, 0.24f, 0.20f, 0.96f);
+                SetBorder(discCard, 1f, new Color(0.46f, 0.96f, 0.68f, 0.70f));
+                discCard.Add(CreateStyledLabel(12, new Color(0.62f, 0.98f, 0.76f), bold: true, text: Loc.Get("shop.underground.discount_badge")));
+                _undergroundShopItemsContainer.Add(discCard);
+            }
+
             IReadOnlyList<UndergroundContactSpec> activeContacts = UndergroundShopRules.GetActiveContacts();
             for (int c = 0; c < activeContacts.Count; c++)
             {
@@ -1817,9 +2316,10 @@ namespace JogoIncremental
                     CannabisStrainId strainId = StrainForSeedInput(seedKind);
                     StrainSpec strainSpec = EdiblesAndStrainsRules.GetStrain(strainId);
 
+                    int effectiveCost = Mathf.Max(1, Mathf.RoundToInt(sp.UnitCostDollars * discountMult));
                     int owned = w.Storage.GetPrimaryCount(seedKind);
                     bool isActiveStrain = w.Storage.SelectedPlantStrain == strainId;
-                    bool canBuy = w.MoneyDollars >= sp.UnitCostDollars
+                    bool canBuy = w.MoneyDollars >= effectiveCost
                                   && StorageShelfAndInventoryRules.HasRoomInCategory(w.Storage, w.Batches, StorageCategory.PrimaryInputs, sp.PackQuantity);
 
                     var seedCard = CreateCardContainer(highlighted: isActiveStrain);
@@ -1833,7 +2333,7 @@ namespace JogoIncremental
                     left.Add(infoCol);
 
                     topRow.Add(left);
-                    topRow.Add(CreatePillBadge(Loc.Money(sp.UnitCostDollars), new Color(0.16f, 0.28f, 0.20f), new Color(0.56f, 0.96f, 0.68f)));
+                    topRow.Add(CreatePillBadge(Loc.Money(effectiveCost), new Color(0.16f, 0.28f, 0.20f), new Color(0.56f, 0.96f, 0.68f)));
                     seedCard.Add(topRow);
 
                     Label statsLbl = CreateStyledLabel(
@@ -1850,7 +2350,7 @@ namespace JogoIncremental
                     seedCard.Add(CreateCardDivider());
                     var btnRow = new VisualElement { style = { flexDirection = FlexDirection.Row, flexWrap = Wrap.Wrap } };
                     Button buyBtn = CreateActionButton(
-                        Loc.Format("shop.underground.buy_seed_btn", sp.PackQuantity, Loc.Money(sp.UnitCostDollars)),
+                        Loc.Format("shop.underground.buy_seed_btn", sp.PackQuantity, Loc.Money(effectiveCost)),
                         () => roomController.TryBuyPrimaryInput(seedKind, out _));
                     buyBtn.SetEnabled(canBuy);
                     btnRow.Add(buyBtn);
@@ -1858,11 +2358,7 @@ namespace JogoIncremental
                     Button activeBtn = CreateActionButton(
                         Loc.Get(isActiveStrain ? "shop.underground.active_strain" : "shop.underground.select_strain"),
                         () => roomController.SelectPlantStrain(strainId));
-                    if (isActiveStrain)
-                    {
-                        activeBtn.style.backgroundColor = new Color(0.22f, 0.44f, 0.32f);
-                        SetBorder(activeBtn, 1.5f, new Color(0.48f, 0.96f, 0.64f));
-                    }
+                    StyleToggleButton(activeBtn, isActiveStrain);
                     btnRow.Add(activeBtn);
 
                     seedCard.Add(btnRow);
@@ -1871,55 +2367,143 @@ namespace JogoIncremental
             }
         }
 
+        // =====================================================================
+        // GRIMÓRIO CONTÍNUO (UPGRADES GLOBAIS MK.1/MK.2/MK.3 + NG+ OPCIONAL EM REP 100)
+        // =====================================================================
         void RebuildGrimoireContent()
         {
             BasementWorldState w = roomController.World;
-            _grimoireHeaderLabel.text = Loc.Format("grimoire.header", w.AlchemySeals, w.PrestigeCount);
+            GlobalUpgradeState upg = w.GlobalUpgrades ?? new GlobalUpgradeState();
+            int rep = upg.ReputationPoints;
+            int repCap = Math.Max(1, upg.ReputationCap);
+            float repRatio = Mathf.Clamp01((float)rep / repCap);
 
-            long goal = GrimoirePrestigeRules.GetPrestigeThresholdDollars(w.PrestigeCount);
-            int sealsGain = GrimoirePrestigeRules.CalculateEarnedSeals(
-                w.RunNetWorthEarnedDollars, 1, w.HasHiredOperator ? 1 : 0, w.PrestigeCount);
-
-            bool canPrestige = sealsGain > 0;
-            _prestigeActionBtn.SetEnabled(canPrestige);
-            _prestigeActionBtn.text = canPrestige
-                ? Loc.Format("grimoire.prestige_ready", sealsGain)
-                : Loc.Format("grimoire.prestige_locked", Loc.Money(w.RunNetWorthEarnedDollars), Loc.Money(goal));
-
-            _grimoireTalentsContainer.Clear();
-            IReadOnlyList<GrimoireTalentSpec> talents = GrimoirePrestigeRules.AllTalents;
-            for (int i = 0; i < talents.Count; i++)
+            _grimoireRepLabel.text = Loc.Format("grimoire.continuous.rep_goal", rep, repCap);
+            if (_grimoireRepFill != null)
             {
-                GrimoireTalentSpec t = talents[i];
-                string tid = t.TalentId;
-                bool unlocked = w.UnlockedTalents.Contains(tid);
+                _grimoireRepFill.style.width = Length.Percent(repRatio * 100f);
+                _grimoireRepFill.style.backgroundColor = rep >= repCap
+                    ? new Color(0.98f, 0.80f, 0.28f)
+                    : new Color(0.76f, 0.56f, 0.96f);
+            }
 
-                var card = CreateCardContainer(highlighted: unlocked);
-                var headerRow = CreateCardHeaderRow();
-                headerRow.Add(CreateStyledLabel(13, new Color(0.95f, 0.91f, 0.99f), bold: true, text: Loc.Get(t.NameKey)));
-                if (unlocked)
-                {
-                    headerRow.Add(CreatePillBadge(
-                        Loc.Get("grimoire.talent_unlocked"),
-                        new Color(0.16f, 0.34f, 0.24f),
-                        new Color(0.52f, 0.96f, 0.68f)));
-                }
-                card.Add(headerRow);
+            _grimoireUpgradesContainer.Clear();
 
-                Label desc = CreateStyledLabel(11, new Color(0.78f, 0.82f, 0.88f), text: Loc.Get(t.DescKey));
+            // 6 Categorias de Upgrades Globais retroativos (ZERO border-left!)
+            for (int i = 0; i < GlobalUpgradeState.CategoryCount; i++)
+            {
+                GlobalUpgradeCategory cat = (GlobalUpgradeCategory)i;
+                int lv = upg.GetLevel(cat);
+                int maxLv = cat == GlobalUpgradeCategory.BreakerPanel
+                    ? GlobalUpgradeState.MaxBreakerPanelLevel
+                    : GlobalUpgradeState.MaxUpgradeLevel;
+                int mkTier = AutomationAndUpgradesRules.GetMilestoneTier(lv);
+                bool isMax = lv >= maxLv;
+
+                AutomationAndUpgradesRules.GetUpgradeCost(cat, lv, out int costDollars, out int minRep);
+                bool canBuy = !isMax && w.MoneyDollars >= costDollars && rep >= minRep;
+
+                var card = CreateCardContainer(highlighted: canBuy || isMax);
+                var header = CreateCardHeaderRow();
+                header.Add(CreateStyledLabel(13, new Color(0.96f, 0.92f, 1.0f), bold: true, text: Loc.Get(GetUpgradeCategoryNameKey(cat))));
+
+                Color mkBg = mkTier >= 3
+                    ? new Color(0.36f, 0.26f, 0.10f)
+                    : (mkTier == 2 ? new Color(0.22f, 0.20f, 0.36f) : new Color(0.18f, 0.20f, 0.26f));
+                Color mkFg = mkTier >= 3
+                    ? new Color(1.00f, 0.86f, 0.36f)
+                    : (mkTier == 2 ? new Color(0.84f, 0.74f, 1.0f) : new Color(0.80f, 0.86f, 0.94f));
+                header.Add(CreatePillBadge(Loc.Format("grimoire.upgrade.level_badge", lv, maxLv, mkTier), mkBg, mkFg));
+                card.Add(header);
+
+                Label desc = CreateStyledLabel(11, new Color(0.78f, 0.82f, 0.90f), text: Loc.Get(GetUpgradeCategoryDescKey(cat)));
                 desc.style.whiteSpace = WhiteSpace.Normal;
                 desc.style.marginTop = 3;
                 card.Add(desc);
 
-                if (!unlocked)
+                card.Add(CreateCardDivider());
+                if (isMax)
                 {
-                    card.Add(CreateCardDivider());
-                    Button buyBtn = CreateActionButton(Loc.Format("grimoire.talent_buy", t.SealCost), () => roomController.TryUnlockGrimoireTalent(tid));
-                    buyBtn.SetEnabled(w.AlchemySeals >= t.SealCost);
+                    Button maxBtn = CreateActionButton(Loc.Get("grimoire.upgrade.max_btn"), null);
+                    maxBtn.SetEnabled(false);
+                    card.Add(maxBtn);
+                }
+                else
+                {
+                    GlobalUpgradeCategory capturedCat = cat;
+                    Button buyBtn = CreateActionButton(
+                        Loc.Format("grimoire.upgrade.btn", Loc.Money(costDollars), minRep),
+                        () => roomController.TryBuyGlobalUpgrade(capturedCat));
+                    buyBtn.style.backgroundColor = canBuy ? new Color(0.34f, 0.22f, 0.48f) : new Color(0.20f, 0.20f, 0.26f);
+                    buyBtn.SetEnabled(canBuy);
                     card.Add(buyBtn);
                 }
-                _grimoireTalentsContainer.Add(card);
+
+                _grimoireUpgradesContainer.Add(card);
             }
+
+            // Seção NG+ / Nova Temporada Opcional (bloqueada até Rep 100 — sem reset forçado!)
+            bool ngUnlocked = upg.HasUnlockedNgPlus || rep >= repCap;
+            var ngCard = CreateCardContainer(highlighted: ngUnlocked);
+            var ngHdr = CreateCardHeaderRow();
+            ngHdr.Add(CreateStyledLabel(13, ngUnlocked ? new Color(1.0f, 0.86f, 0.40f) : new Color(0.78f, 0.80f, 0.88f), bold: true,
+                text: Loc.Get("grimoire.ngplus.title")));
+            ngHdr.Add(CreatePillBadge(
+                Loc.Format("hud.rep_badge", rep, repCap),
+                ngUnlocked ? new Color(0.34f, 0.26f, 0.10f) : new Color(0.20f, 0.19f, 0.26f),
+                ngUnlocked ? new Color(1.0f, 0.88f, 0.40f) : new Color(0.76f, 0.78f, 0.86f)));
+            ngCard.Add(ngHdr);
+
+            if (!ngUnlocked)
+            {
+                Label lockedLbl = CreateStyledLabel(11, new Color(0.76f, 0.80f, 0.86f),
+                    text: Loc.Format("grimoire.ngplus.locked", rep, repCap));
+                lockedLbl.style.whiteSpace = WhiteSpace.Normal;
+                lockedLbl.style.marginTop = 4;
+                ngCard.Add(lockedLbl);
+            }
+            else
+            {
+                Label readyLbl = CreateStyledLabel(11, new Color(0.86f, 0.94f, 0.88f), text: Loc.Get("grimoire.ngplus.ready_desc"));
+                readyLbl.style.whiteSpace = WhiteSpace.Normal;
+                readyLbl.style.marginTop = 4;
+                ngCard.Add(readyLbl);
+
+                var perksRow = new VisualElement { style = { flexDirection = FlexDirection.Row, flexWrap = Wrap.Wrap, marginTop = 6 } };
+                for (int p = 0; p < NgPlusPerkIds.Length; p++)
+                {
+                    string perkId = NgPlusPerkIds[p];
+                    bool isSelected = string.Equals(_selectedNgPerk1, perkId, StringComparison.Ordinal)
+                                      || string.Equals(_selectedNgPerk2, perkId, StringComparison.Ordinal);
+                    Button pb = CreateActionButton(Loc.Get("grimoire.ngplus." + perkId.Substring("ng_".Length)), () => SelectNgPerk(perkId));
+                    pb.style.fontSize = 10;
+                    pb.style.marginBottom = 4;
+                    StyleToggleButton(pb, isSelected);
+                    perksRow.Add(pb);
+                }
+                ngCard.Add(perksRow);
+
+                ngCard.Add(CreateCardDivider());
+                Button startNgBtn = CreateActionButton(Loc.Get("grimoire.ngplus.start_btn"),
+                    () => roomController.TryStartNgPlusSeason(_selectedNgPerk1, _selectedNgPerk2));
+                startNgBtn.style.backgroundColor = new Color(0.42f, 0.28f, 0.12f);
+                SetBorder(startNgBtn, 1f, new Color(0.98f, 0.78f, 0.30f, 0.75f));
+                ngCard.Add(startNgBtn);
+            }
+
+            _grimoireUpgradesContainer.Add(ngCard);
+        }
+
+        void SelectNgPerk(string perkId)
+        {
+            if (string.Equals(_selectedNgPerk1, perkId, StringComparison.Ordinal)
+                || string.Equals(_selectedNgPerk2, perkId, StringComparison.Ordinal))
+            {
+                return;
+            }
+            _selectedNgPerk1 = _selectedNgPerk2;
+            _selectedNgPerk2 = perkId;
+            RefreshAllUi();
         }
 
         void RefreshModalLiveHeader()
@@ -1955,7 +2539,8 @@ namespace JogoIncremental
             float estScore = 20f + stage.CurrentLiveAccuracy01 * (GrimoirePrestigeRules.MaxScoreCeilingForGrade(stage.PreviewCeilingGrade) - 20f);
             CraftGrade previewGrade = GrimoirePrestigeRules.ScoreToGrade(estScore, stage.PreviewCeilingGrade);
             string gradeName = Loc.Get(GrimoirePrestigeRules.LocalizationKeyForGrade(previewGrade));
-            _modalLiveGradeLabel.text = Loc.Format("modal.score_preview", pct, gradeName);
+            string capShort = GetGradeShortCode(stage.PreviewCeilingGrade);
+            _modalLiveGradeLabel.text = Loc.Format("modal.score_preview_cap", pct, gradeName, capShort);
         }
 
         static void SetElementDisplayIfChanged(VisualElement el, bool show)
@@ -1967,6 +2552,9 @@ namespace JogoIncremental
                 el.style.display = target;
         }
 
+        // =====================================================================
+        // CELULAR ALQ-OS (GRADE 4×2 — 8 APPS, SEM OPERÁRIOS)
+        // =====================================================================
         void RefreshPhoneStatusBar(BasementWorldState w, string clockStr)
         {
             if (_phoneStatusTimeLabel != null)
@@ -1995,48 +2583,64 @@ namespace JogoIncremental
             if (string.IsNullOrEmpty(_activePhoneApp))
             {
                 _phoneAppHeaderBar.style.display = DisplayStyle.None;
-                BuildPhoneHomeGrid(w, packedCount);
+                BuildPhoneHomeGrid(w);
                 return;
             }
 
             _phoneAppHeaderBar.style.display = DisplayStyle.Flex;
-            _phoneAppHeaderTitle.text = Loc.Get("phone.app." + _activePhoneApp);
+            _phoneAppHeaderTitle.text = GetPhoneAppTitle(_activePhoneApp);
 
             switch (_activePhoneApp)
             {
                 case "orders":
                     BuildPhoneOrdersApp(w, packedCount);
                     break;
+                case "clients":
+                case "crew":
+                    BuildPhoneClientsAndCollectiblesApp(w);
+                    break;
+                case "bills":
                 case "products":
-                    BuildPhoneProductsApp(w);
+                    BuildPhoneBillsAndOddJobsApp(w);
                     break;
                 case "shops":
                     BuildPhoneShopsApp(w);
                     break;
                 case "underground":
-                    BuildPhoneUndergroundApp();
+                    BuildPhoneUndergroundApp(w);
                     break;
-                case "crew":
-                    BuildPhoneCrewApp(w);
-                    break;
-                case "map":
-                    BuildPhoneMapApp(w);
+                case "automation":
+                    BuildPhoneAutomationApp(w);
                     break;
                 case "grimoire":
                     BuildPhoneGrimoireApp(w);
                     break;
+                case "map":
                 case "radio":
-                    BuildPhoneRadioApp(w);
+                    BuildPhoneMapAndRadioApp(w);
                     break;
                 default:
                     _activePhoneApp = null;
                     _phoneAppHeaderBar.style.display = DisplayStyle.None;
-                    BuildPhoneHomeGrid(w, packedCount);
+                    BuildPhoneHomeGrid(w);
                     break;
             }
         }
 
-        void BuildPhoneHomeGrid(BasementWorldState w, int packedCount)
+        static string GetPhoneAppTitle(string appKey) => appKey switch
+        {
+            "orders" => Loc.Get("phone.app.orders"),
+            "clients" or "crew" => Loc.Get("phone.app.clients"),
+            "bills" or "products" => Loc.Get("phone.app.bills"),
+            "shops" => Loc.Get("phone.app.shops"),
+            "underground" => Loc.Get("phone.app.underground"),
+            "automation" => Loc.Get("phone.app.automation"),
+            "grimoire" => Loc.Get("phone.app.grimoire"),
+            "map" or "radio" => Loc.Get("phone.app.map_radio"),
+            _ => Loc.Get("phone.home.title"),
+        };
+
+        void BuildPhoneHomeGrid(BasementWorldState w)
         {
             _phoneContent.Add(CreateStyledLabel(11, new Color(0.76f, 0.82f, 0.92f), bold: true, text: Loc.Get("phone.home.title")));
 
@@ -2047,54 +2651,72 @@ namespace JogoIncremental
                     flexDirection = FlexDirection.Row,
                     flexWrap = Wrap.Wrap,
                     justifyContent = Justify.FlexStart,
-                    paddingTop = 8,
+                    paddingTop = 10,
                 },
             };
 
             bool ring = w.Landlord != null && w.Landlord.IsIntercomRinging;
             string ordersBadge = ring ? "!" : (w.ActiveOrders.Count > 0 ? w.ActiveOrders.Count.ToString() : null);
 
-            grid.Add(CreatePhoneAppTile("orders", Loc.Get("phone.app.orders"), ordersBadge, ring));
-            grid.Add(CreatePhoneAppTile("products", Loc.Get("phone.app.products"), packedCount > 0 ? packedCount.ToString() : null, false));
-            grid.Add(CreatePhoneAppTile("shops", Loc.Get("phone.app.shops"), null, false));
-            grid.Add(CreatePhoneAppTile("underground", Loc.Get("phone.app.underground"), null, false));
-            grid.Add(CreatePhoneAppTile("crew", Loc.Get("phone.app.crew"), w.HasHiredOperator ? $"{w.HiredOperatorsCount}/{w.MaxOperatorsAllowed}" : null, false));
-            grid.Add(CreatePhoneAppTile("map", Loc.Get("phone.app.map"), null, false));
-            grid.Add(CreatePhoneAppTile("grimoire", Loc.Get("phone.app.grimoire"), w.AlchemySeals > 0 ? w.AlchemySeals.ToString() : null, false));
-            grid.Add(CreatePhoneAppTile("radio", Loc.Get("phone.app.radio"), null, false));
+            int unlockedCols = w.ClientLoyalty?.UnlockedCollectibles != null ? w.ClientLoyalty.UnlockedCollectibles.Count : 0;
+            string clientsBadge = unlockedCols > 0 ? $"{unlockedCols}/6" : null;
+
+            bool billUrgent = roomController.IsPowerCutByUnpaidBill
+                              || (w.WeeklyBills != null && w.WeeklyBills.CurrentBillDueDollars > 0);
+            string billsBadge = roomController.IsPowerCutByUnpaidBill
+                ? "!"
+                : (w.WeeklyBills != null && w.WeeklyBills.CurrentBillDueDollars > 0 ? "$" : null);
+
+            int drippersActive = w.Automation?.DripperPotInstanceIds != null ? w.Automation.DripperPotInstanceIds.Count : 0;
+            int transitCount = w.Automation?.TransitItems != null ? w.Automation.TransitItems.Count : 0;
+            string autoBadge = (drippersActive + transitCount) > 0 ? (drippersActive + transitCount).ToString() : null;
+
+            int rep = w.GlobalUpgrades != null ? w.GlobalUpgrades.ReputationPoints : 0;
+            string grimBadge = rep > 0 ? rep.ToString() : null;
+
+            // Grade 4×2 limpa (8 apps)
+            grid.Add(CreatePhoneAppTile("orders", "orders", Loc.Get("phone.app.orders"), ordersBadge, ring));
+            grid.Add(CreatePhoneAppTile("clients", "reputation", Loc.Get("phone.app.clients"), clientsBadge, false));
+            grid.Add(CreatePhoneAppTile("bills", "mail", Loc.Get("phone.app.bills"), billsBadge, billUrgent));
+            grid.Add(CreatePhoneAppTile("shops", "shops", Loc.Get("phone.app.shops"), null, false));
+            grid.Add(CreatePhoneAppTile("underground", "underground", Loc.Get("phone.app.underground"), null, false));
+            grid.Add(CreatePhoneAppTile("automation", "catalog", Loc.Get("phone.app.automation"), autoBadge, false));
+            grid.Add(CreatePhoneAppTile("grimoire", "grimoire", Loc.Get("phone.app.grimoire"), grimBadge, false));
+            grid.Add(CreatePhoneAppTile("map", "map", Loc.Get("phone.app.map_radio"), null, false));
 
             _phoneContent.Add(grid);
         }
 
-        Button CreatePhoneAppTile(string appKey, string title, string badgeText, bool urgentBadge)
+        Button CreatePhoneAppTile(string appKey, string iconKey, string title, string badgeText, bool urgentBadge)
         {
             var tile = new Button(() =>
             {
                 _activePhoneApp = appKey;
                 RefreshAllUi();
             });
-            tile.style.width = 104;
-            tile.style.height = 84;
+            tile.style.width = 82;
+            tile.style.height = 88;
             tile.style.flexDirection = FlexDirection.Column;
             tile.style.alignItems = Align.Center;
             tile.style.justifyContent = Justify.Center;
             tile.style.marginRight = 6;
             tile.style.marginBottom = 8;
-            tile.style.paddingLeft = 4;
-            tile.style.paddingRight = 4;
+            tile.style.paddingLeft = 3;
+            tile.style.paddingRight = 3;
             tile.style.paddingTop = 6;
             tile.style.paddingBottom = 4;
             tile.style.backgroundColor = new Color(0.13f, 0.15f, 0.21f, 0.96f);
             SetRadius(tile, 12f);
             SetBorder(tile, 1f, new Color(0.45f, 0.56f, 0.78f, 0.28f));
 
-            tile.Add(UiIconRegistry.CreateIconImage(UiIconRegistry.GetPhoneAppIcon(appKey), 44f, 0f));
-            Label lbl = CreateStyledLabel(10, new Color(0.90f, 0.92f, 0.98f), bold: true, text: title);
+            tile.Add(UiIconRegistry.CreateIconImage(UiIconRegistry.GetPhoneAppIcon(iconKey), 40f, 0f));
+            Label lbl = CreateStyledLabel(9, new Color(0.90f, 0.92f, 0.98f), bold: true, text: title);
+            lbl.style.fontSize = 9.5f;
             lbl.style.whiteSpace = WhiteSpace.NoWrap;
-            lbl.style.width = 96;
+            lbl.style.width = 76;
             lbl.style.overflow = Overflow.Hidden;
             lbl.style.unityTextAlign = TextAnchor.MiddleCenter;
-            lbl.style.marginTop = 4;
+            lbl.style.marginTop = 5;
             tile.Add(lbl);
 
             if (!string.IsNullOrEmpty(badgeText))
@@ -2113,9 +2735,9 @@ namespace JogoIncremental
             return tile;
         }
 
+        // App 1: Mensagens (Pedidos + Contra-Proposta + Interfone + Estrelas ★ do Cliente)
         void BuildPhoneOrdersApp(BasementWorldState w, int packedCount)
         {
-            // Banner do Interfone do Síndico quando Aroma alto aciona a portaria!
             if (w.Landlord != null && w.Landlord.IsIntercomRinging)
             {
                 var intercomCard = CreateCardContainer(highlighted: true);
@@ -2144,7 +2766,6 @@ namespace JogoIncremental
                 _phoneContent.Add(intercomCard);
             }
 
-            // Atalho rápido para o Underground quando precisar de sementes
             Button goUg = CreateActionButton(Loc.Get("phone.orders.go_underground"), () => roomController.SetUndergroundShopScreen(true));
             goUg.style.backgroundColor = new Color(0.16f, 0.34f, 0.26f);
             goUg.style.marginBottom = 8;
@@ -2156,17 +2777,26 @@ namespace JogoIncremental
                 int capturedIdx = i;
                 int matchingCount = CountMatchingPacksForOrder(w.Batches, ord);
                 bool canDeliver = matchingCount >= ord.RequiredCount;
+                CityClientId clientId = ResolveClientIdFromNameKey(ord.ClientNameKey);
+                int clientStars = roomController.GetClientStars(clientId);
 
                 var card = CreateCardContainer(highlighted: canDeliver);
                 var headerRow = CreateCardHeaderRow();
-                headerRow.Add(CreateStyledLabel(13, new Color(0.96f, 0.88f, 0.68f), bold: true, text: Loc.Get(ord.ClientNameKey)));
-                if (ord.IsVipSubscription)
-                    headerRow.Add(CreatePillBadge(Loc.Get("phone.order.vip_badge"), new Color(0.36f, 0.22f, 0.44f), new Color(0.96f, 0.78f, 1.0f)));
+                headerRow.Add(CreateStyledLabel(12, new Color(0.96f, 0.88f, 0.68f), bold: true,
+                    text: Loc.Format("phone.orders.client_stars", Loc.Get(ord.ClientNameKey), FormatStars(clientStars))));
 
-                headerRow.Add(CreatePillBadge(
+                var rightBadges = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center } };
+                if (ord.IsVipSubscription)
+                {
+                    Label vip = CreatePillBadge(Loc.Get("phone.order.vip_badge"), new Color(0.36f, 0.22f, 0.44f), new Color(0.96f, 0.78f, 1.0f));
+                    vip.style.marginRight = 4;
+                    rightBadges.Add(vip);
+                }
+                rightBadges.Add(CreatePillBadge(
                     Loc.Format("phone.orders.ready_ratio", Mathf.Min(matchingCount, ord.RequiredCount), ord.RequiredCount),
                     canDeliver ? new Color(0.16f, 0.34f, 0.24f) : new Color(0.22f, 0.22f, 0.28f),
                     canDeliver ? new Color(0.56f, 0.96f, 0.68f) : new Color(0.84f, 0.86f, 0.92f)));
+                headerRow.Add(rightBadges);
                 card.Add(headerRow);
 
                 string minGradeTxt = Loc.Get(GrimoirePrestigeRules.LocalizationKeyForGrade(ord.MinGrade));
@@ -2255,74 +2885,248 @@ namespace JogoIncremental
             }
         }
 
-        void BuildPhoneProductsApp(BasementWorldState w)
+        // App 2: Clientes & Troféus (★1–★5 dos 5 clientes + Vitrine dos 6 Colecionáveis 3D Permanentes)
+        void BuildPhoneClientsAndCollectiblesApp(BasementWorldState w)
         {
-            _phoneContent.Add(CreateStyledLabel(12, new Color(0.96f, 0.88f, 0.62f), bold: true, text: Loc.Get("phone.products.title")));
+            Label clientsHdr = CreateStyledLabel(12, new Color(0.96f, 0.88f, 0.62f), bold: true, text: Loc.Get("phone.clients.title"));
+            clientsHdr.style.marginBottom = 6;
+            _phoneContent.Add(clientsHdr);
 
-            IReadOnlyList<StrainSpec> strains = EdiblesAndStrainsRules.AllStrains;
-            for (int i = 0; i < strains.Count; i++)
+            for (int c = 0; c < ClientLoyaltyState.ClientCount; c++)
             {
-                StrainSpec sp = strains[i];
-                CannabisStrainId captured = sp.Id;
-                bool active = w.Storage.SelectedPlantStrain == captured;
-                PrimaryInputKind seedKind = StorageShelfAndInventoryRules.SeedInputForStrain(captured);
-                int seedQty = w.Storage.GetPrimaryCount(seedKind);
-                int pkgQty = CountPackagedByStrainAndKind(w.Batches, ProductKind.FlowerPack, captured);
+                CityClientId client = (CityClientId)c;
+                int stars = roomController.GetClientStars(client);
+                int deliveries = roomController.GetClientDeliveries(client);
+                bool isMax = stars >= ClientLoyaltyState.MaxStars;
+                int nextGoal = isMax
+                    ? ClientLoyaltyState.DeliveriesForStar[ClientLoyaltyState.MaxStars - 1]
+                    : ClientLoyaltyState.DeliveriesForStar[Mathf.Clamp(stars, 1, ClientLoyaltyState.MaxStars - 1)];
+                float progress01 = isMax ? 1f : Mathf.Clamp01(nextGoal > 0 ? (float)deliveries / nextGoal : 1f);
 
-                var card = CreateCardContainer(highlighted: active);
-                var row = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, justifyContent = Justify.SpaceBetween } };
-                var left = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, flexShrink = 1 } };
-                left.Add(UiIconRegistry.CreateIconImage(UiIconRegistry.GetProductIcon(ProductKind.FlowerPack, captured), 36f, 8f));
-                var col = new VisualElement { style = { flexDirection = FlexDirection.Column } };
-                col.Add(CreateStyledLabel(12, new Color(0.95f, 0.96f, 0.98f), bold: true, text: Loc.Get(sp.NameKey)));
-                col.Add(CreateStyledLabel(10, new Color(0.76f, 0.84f, 0.90f),
-                    text: Loc.Format("phone.products.stats", sp.PriceMultiplier.ToString("F2", Loc.Culture), sp.GrowthSpeedMultiplier.ToString("F2", Loc.Culture))));
-                col.Add(CreateStyledLabel(10, new Color(0.68f, 0.92f, 0.76f),
-                    text: Loc.Format("phone.products.seeds_stock", seedQty, pkgQty)));
-                left.Add(col);
-                row.Add(left);
-                card.Add(row);
+                var card = CreateCardContainer(highlighted: isMax);
+                var hdr = CreateCardHeaderRow();
+                hdr.Add(CreateStyledLabel(12, new Color(0.96f, 0.94f, 0.98f), bold: true, text: Loc.Get(GetClientNameKey(client))));
+                hdr.Add(CreatePillBadge(
+                    FormatStars(stars),
+                    isMax ? new Color(0.36f, 0.26f, 0.10f) : new Color(0.18f, 0.20f, 0.28f),
+                    new Color(1.00f, 0.86f, 0.34f)));
+                card.Add(hdr);
 
-                card.Add(CreateCardDivider());
-                Button selBtn = CreateActionButton(
-                    Loc.Get(active ? "shop.underground.active_strain" : "shop.underground.select_strain"),
-                    () => roomController.SelectPlantStrain(captured));
-                if (active)
-                {
-                    selBtn.style.backgroundColor = new Color(0.22f, 0.44f, 0.32f);
-                    SetBorder(selBtn, 1.5f, new Color(0.48f, 0.96f, 0.64f));
-                }
-                card.Add(selBtn);
+                Label roleLbl = CreateStyledLabel(10, new Color(0.76f, 0.82f, 0.90f), text: Loc.Get(GetClientRoleKey(client)));
+                roleLbl.style.marginTop = 2;
+                card.Add(roleLbl);
+
+                var progBg = new VisualElement();
+                progBg.style.height = 6;
+                progBg.style.marginTop = 5;
+                progBg.style.backgroundColor = new Color(0.16f, 0.18f, 0.24f);
+                SetBorder(progBg, 1f, new Color(1f, 1f, 1f, 0.08f));
+                SetRadius(progBg, 3f);
+                var progFill = new VisualElement();
+                progFill.style.height = Length.Percent(100f);
+                progFill.style.width = Length.Percent(progress01 * 100f);
+                progFill.style.backgroundColor = isMax ? new Color(0.98f, 0.82f, 0.30f) : new Color(0.42f, 0.86f, 0.62f);
+                SetRadius(progFill, 2f);
+                progBg.Add(progFill);
+                card.Add(progBg);
+
+                Label progTxt = CreateStyledLabel(
+                    10,
+                    isMax ? new Color(1.0f, 0.88f, 0.44f) : new Color(0.70f, 0.84f, 0.90f),
+                    text: isMax ? Loc.Get("phone.clients.max_stars") : Loc.Format("phone.clients.progress", deliveries, nextGoal));
+                progTxt.style.marginTop = 3;
+                card.Add(progTxt);
+
                 _phoneContent.Add(card);
             }
 
-            int brownieCount = 0;
-            for (int i = 0; i < w.Batches.Count; i++)
+            // Vitrine dos 6 Colecionáveis 3D Permanentes
+            int unlockedTotal = w.ClientLoyalty?.UnlockedCollectibles != null ? w.ClientLoyalty.UnlockedCollectibles.Count : 0;
+            Label colHdr = CreateStyledLabel(12, new Color(0.98f, 0.84f, 0.46f), bold: true,
+                text: Loc.Format("phone.clients.collectibles_title", unlockedTotal));
+            colHdr.style.marginTop = 6;
+            colHdr.style.marginBottom = 6;
+            _phoneContent.Add(colHdr);
+
+            for (int k = 0; k < 6; k++)
             {
-                if (w.Batches[i].Stage == BatchStage.Packaged && w.Batches[i].Kind == ProductKind.ArtisanBrownie)
-                    brownieCount++;
+                CollectibleId colId = (CollectibleId)k;
+                bool unlocked = roomController.HasCollectible(colId);
+
+                var colCard = CreateCardContainer(highlighted: unlocked);
+                if (!unlocked)
+                    colCard.style.opacity = 0.62f;
+
+                var row = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center } };
+                Image iconImg = UiIconRegistry.CreateIconImage(UiIconRegistry.GetCollectibleIcon(colId), 36f, 10f);
+                if (!unlocked)
+                    iconImg.style.opacity = 0.45f;
+                row.Add(iconImg);
+
+                var info = new VisualElement { style = { flexDirection = FlexDirection.Column, flexShrink = 1, flexGrow = 1 } };
+                var titleRow = CreateCardHeaderRow();
+                titleRow.Add(CreateStyledLabel(11, unlocked ? new Color(1.0f, 0.88f, 0.48f) : new Color(0.84f, 0.86f, 0.92f), bold: true,
+                    text: Loc.Get(GetCollectibleNameKey(colId))));
+                titleRow.Add(CreatePillBadge(
+                    Loc.Get(unlocked ? "phone.clients.collectible_unlocked" : "phone.clients.collectible_locked"),
+                    unlocked ? new Color(0.18f, 0.36f, 0.24f) : new Color(0.22f, 0.22f, 0.28f),
+                    unlocked ? new Color(0.56f, 0.98f, 0.70f) : new Color(0.76f, 0.78f, 0.86f)));
+                info.Add(titleRow);
+
+                Label desc = CreateStyledLabel(10, new Color(0.78f, 0.84f, 0.90f), text: Loc.Get(GetCollectibleDescKey(colId)));
+                desc.style.whiteSpace = WhiteSpace.Normal;
+                desc.style.marginTop = 2;
+                info.Add(desc);
+
+                row.Add(info);
+                colCard.Add(row);
+                _phoneContent.Add(colCard);
             }
-            var brownieCard = CreateCardContainer();
-            var brRow = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center } };
-            brRow.Add(UiIconRegistry.CreateIconImage(UiIconRegistry.GetProductIcon(ProductKind.ArtisanBrownie, CannabisStrainId.BrisaVerde), 36f, 8f));
-            var brCol = new VisualElement { style = { flexDirection = FlexDirection.Column } };
-            brCol.Add(CreateStyledLabel(12, new Color(0.98f, 0.84f, 0.56f), bold: true, text: Loc.Get("product.brownie")));
-            brCol.Add(CreateStyledLabel(10, new Color(0.80f, 0.84f, 0.90f), text: Loc.Format("phone.products.brownie_stats", brownieCount)));
-            brRow.Add(brCol);
-            brownieCard.Add(brRow);
-            _phoneContent.Add(brownieCard);
         }
 
+        // App 3: Boletos & Bicos Rápidos (Boleto Semanal + 3 Bicos 0W anti-softlock)
+        void BuildPhoneBillsAndOddJobsApp(BasementWorldState w)
+        {
+            WeeklyBillState bill = w.WeeklyBills ?? new WeeklyBillState();
+            bool hasDue = bill.CurrentBillDueDollars > 0;
+            bool powerCut = roomController.IsPowerCutByUnpaidBill || bill.IsPowerCutByUnpaidBill;
+
+            var billCard = CreateCardContainer(highlighted: hasDue || powerCut);
+            if (powerCut)
+            {
+                billCard.style.backgroundColor = new Color(0.24f, 0.12f, 0.13f, 0.98f);
+                SetBorder(billCard, 1.5f, new Color(0.98f, 0.36f, 0.32f, 0.85f));
+            }
+
+            billCard.Add(CreateStyledLabel(13, new Color(0.98f, 0.86f, 0.54f), bold: true, text: Loc.Get("phone.bills.title")));
+            Label cycleLbl = CreateStyledLabel(
+                10,
+                new Color(0.78f, 0.84f, 0.90f),
+                text: Loc.Format(
+                    "phone.bills.cycle_info",
+                    bill.DaysSinceLastBill,
+                    Loc.Money(WeeklyBillState.WeeklyCondoBaseDollars),
+                    Loc.Money(bill.AccruedPowerDollars),
+                    Loc.Money(bill.AccruedCondoFinesDollars)));
+            cycleLbl.style.whiteSpace = WhiteSpace.Normal;
+            cycleLbl.style.marginTop = 3;
+            billCard.Add(cycleLbl);
+
+            if (powerCut)
+            {
+                Label cutLbl = CreateStyledLabel(11, new Color(1.0f, 0.46f, 0.40f), bold: true, text: Loc.Get("phone.bills.power_cut_status"));
+                cutLbl.style.whiteSpace = WhiteSpace.Normal;
+                cutLbl.style.marginTop = 5;
+                billCard.Add(cutLbl);
+            }
+
+            if (hasDue)
+            {
+                Label dueLbl = CreateStyledLabel(13, new Color(1.0f, 0.78f, 0.42f), bold: true,
+                    text: Loc.Format("phone.bills.current_due", Loc.Money(bill.CurrentBillDueDollars)));
+                dueLbl.style.marginTop = 5;
+                billCard.Add(dueLbl);
+
+                if (bill.OverdueDays > 0)
+                {
+                    Label ovLbl = CreateStyledLabel(10, new Color(1.0f, 0.54f, 0.42f),
+                        text: Loc.Format("phone.bills.overdue_warn", bill.OverdueDays));
+                    ovLbl.style.whiteSpace = WhiteSpace.Normal;
+                    ovLbl.style.marginTop = 2;
+                    billCard.Add(ovLbl);
+                }
+
+                billCard.Add(CreateCardDivider());
+                var payRow = new VisualElement { style = { flexDirection = FlexDirection.Row, flexWrap = Wrap.Wrap } };
+                Button payFullBtn = CreateActionButton(
+                    Loc.Format("phone.bills.pay_full_btn", Loc.Money(bill.CurrentBillDueDollars)),
+                    () => roomController.TryPayWeeklyBill(0));
+                payFullBtn.style.backgroundColor = new Color(0.20f, 0.42f, 0.30f);
+                payFullBtn.style.marginBottom = 4;
+                payFullBtn.SetEnabled(w.MoneyDollars > 0);
+                payRow.Add(payFullBtn);
+
+                int partialCap = Math.Min(50, bill.CurrentBillDueDollars);
+                Button payPartialBtn = CreateActionButton(
+                    Loc.Format("phone.bills.pay_partial_btn", Loc.Money(partialCap)),
+                    () => roomController.TryPayWeeklyBill(50));
+                payPartialBtn.style.marginBottom = 4;
+                payPartialBtn.SetEnabled(w.MoneyDollars > 0);
+                payRow.Add(payPartialBtn);
+
+                billCard.Add(payRow);
+            }
+            else
+            {
+                Label okLbl = CreateStyledLabel(11, new Color(0.56f, 0.94f, 0.68f), bold: true, text: Loc.Get("phone.bills.all_clear"));
+                okLbl.style.marginTop = 5;
+                billCard.Add(okLbl);
+            }
+
+            _phoneContent.Add(billCard);
+
+            // Seção 2: 3 Bicos Rápidos Sem Energia (0W, garantia anti-softlock!)
+            Label jobsHdr = CreateStyledLabel(12, new Color(0.62f, 0.94f, 0.78f), bold: true, text: Loc.Get("phone.jobs.title"));
+            jobsHdr.style.marginTop = 4;
+            _phoneContent.Add(jobsHdr);
+
+            Label jobsSub = CreateStyledLabel(10, new Color(0.76f, 0.82f, 0.88f), text: Loc.Get("phone.jobs.subtitle"));
+            jobsSub.style.whiteSpace = WhiteSpace.Normal;
+            jobsSub.style.marginTop = 2;
+            jobsSub.style.marginBottom = 6;
+            _phoneContent.Add(jobsSub);
+
+            bool hasEnergy = w.PlayerNeeds == null || w.PlayerNeeds.Energy01 >= 0.05f;
+            OddJobKind[] jobs =
+            {
+                OddJobKind.FoodTruckShift,
+                OddJobKind.AlleyCourier,
+                OddJobKind.ConvenienceRestock,
+            };
+
+            for (int i = 0; i < jobs.Length; i++)
+            {
+                OddJobKind kind = jobs[i];
+                int payout = DayCycleAndBillsRules.GetOddJobPayoutDollars(kind);
+
+                var jobCard = CreateCardContainer(highlighted: hasEnergy);
+                var jh = CreateCardHeaderRow();
+                jh.Add(CreateStyledLabel(12, new Color(0.96f, 0.94f, 0.98f), bold: true, text: Loc.Get(GetOddJobNameKey(kind))));
+                jh.Add(CreatePillBadge("+" + Loc.Money(payout), new Color(0.18f, 0.34f, 0.24f), new Color(0.58f, 0.98f, 0.70f)));
+                jobCard.Add(jh);
+
+                Label jDesc = CreateStyledLabel(10, new Color(0.78f, 0.84f, 0.90f), text: Loc.Get(GetOddJobDescKey(kind)));
+                jDesc.style.whiteSpace = WhiteSpace.Normal;
+                jDesc.style.marginTop = 3;
+                jobCard.Add(jDesc);
+
+                jobCard.Add(CreateCardDivider());
+                Button doBtn = CreateActionButton(
+                    hasEnergy ? Loc.Format("phone.jobs.do_btn", Loc.Money(payout)) : Loc.Get("phone.jobs.need_energy"),
+                    () => roomController.TryPerformOddJob(kind));
+                doBtn.SetEnabled(hasEnergy);
+                jobCard.Add(doBtn);
+                _phoneContent.Add(jobCard);
+            }
+        }
+
+        // App 4: Lojas (Atalhos 3D + Restock não-sementes incluindo os 3 novos insumos)
         void BuildPhoneShopsApp(BasementWorldState w)
         {
             _phoneContent.Add(CreateStyledLabel(12, new Color(0.96f, 0.88f, 0.62f), bold: true, text: Loc.Get("phone.shops.title")));
 
             var navCard = CreateCardContainer();
             var navRow = new VisualElement { style = { flexDirection = FlexDirection.Row, flexWrap = Wrap.Wrap } };
-            navRow.Add(CreateActionButton(Loc.Get("convenience.title"), () => roomController.SetConvenienceScreen(true)));
+            Button convBtn = CreateActionButton(Loc.Get("convenience.title"), () => roomController.SetConvenienceScreen(true));
+            convBtn.style.marginBottom = 4;
             Button hwBtn = CreateActionButton(Loc.Get("shop.hardware.title"), () => roomController.SetHardwareShopScreen(true));
-            hwBtn.style.marginTop = 4;
+            hwBtn.style.marginBottom = 4;
+            Button ugShortcutBtn = CreateActionButton(Loc.Get("shop.underground.title"), () => roomController.SetUndergroundShopScreen(true));
+            ugShortcutBtn.style.backgroundColor = new Color(0.16f, 0.34f, 0.26f);
+            ugShortcutBtn.style.marginBottom = 4;
+            navRow.Add(convBtn);
             navRow.Add(hwBtn);
+            navRow.Add(ugShortcutBtn);
             navCard.Add(navRow);
             _phoneContent.Add(navCard);
 
@@ -2331,18 +3135,9 @@ namespace JogoIncremental
             restockHdr.style.marginBottom = 4;
             _phoneContent.Add(restockHdr);
 
-            // Restock SOMENTE de suprimentos legítimos (Terra, Fertilizante, Base Cozinha, Ziplock) — SEM sementes!
-            PrimaryInputKind[] legitSupplies =
+            for (int i = 0; i < NonSeedHardwareSupplies.Length; i++)
             {
-                PrimaryInputKind.SoilBag,
-                PrimaryInputKind.EmptyZipPouch,
-                PrimaryInputKind.Fertilizer,
-                PrimaryInputKind.KitchenBase,
-            };
-
-            for (int i = 0; i < legitSupplies.Length; i++)
-            {
-                PrimaryInputKind kind = legitSupplies[i];
+                PrimaryInputKind kind = NonSeedHardwareSupplies[i];
                 PrimaryInputSpec sp = StorageShelfAndInventoryRules.GetInputSpec(kind);
                 int qty = w.Storage.GetPrimaryCount(kind);
                 bool canBuy = w.MoneyDollars >= sp.UnitCostDollars
@@ -2368,12 +3163,22 @@ namespace JogoIncremental
             _phoneContent.Add(ugHintCard);
         }
 
-        void BuildPhoneUndergroundApp()
+        // App 5: Underground (Kael + Desconto 15% se tiver GeneticVial + Resumo de Cepas)
+        void BuildPhoneUndergroundApp(BasementWorldState w)
         {
             Button openDioramaBtn = CreateActionButton(Loc.Get("nav.underground_btn"), () => roomController.SetUndergroundShopScreen(true));
             openDioramaBtn.style.backgroundColor = new Color(0.16f, 0.38f, 0.28f);
             openDioramaBtn.style.marginBottom = 8;
             _phoneContent.Add(openDioramaBtn);
+
+            if (roomController.HasCollectible(CollectibleId.GeneticVial))
+            {
+                var discCard = CreateCardContainer(highlighted: true);
+                discCard.style.backgroundColor = new Color(0.14f, 0.24f, 0.20f, 0.96f);
+                SetBorder(discCard, 1f, new Color(0.46f, 0.96f, 0.68f, 0.70f));
+                discCard.Add(CreateStyledLabel(11, new Color(0.62f, 0.98f, 0.76f), bold: true, text: Loc.Get("shop.underground.discount_badge")));
+                _phoneContent.Add(discCard);
+            }
 
             IReadOnlyList<UndergroundContactSpec> activeContacts = UndergroundShopRules.GetActiveContacts();
             for (int i = 0; i < activeContacts.Count; i++)
@@ -2389,55 +3194,196 @@ namespace JogoIncremental
                 pitch.style.whiteSpace = WhiteSpace.Normal;
                 pitch.style.marginTop = 4;
                 card.Add(pitch);
+                _phoneContent.Add(card);
+            }
+
+            // Resumo de cepas + seleção rápida
+            IReadOnlyList<StrainSpec> strains = EdiblesAndStrainsRules.AllStrains;
+            for (int i = 0; i < strains.Count; i++)
+            {
+                StrainSpec sp = strains[i];
+                CannabisStrainId captured = sp.Id;
+                bool active = w.Storage.SelectedPlantStrain == captured;
+                PrimaryInputKind seedKind = StorageShelfAndInventoryRules.SeedInputForStrain(captured);
+                int seedQty = w.Storage.GetPrimaryCount(seedKind);
+                int pkgQty = CountPackagedByStrainAndKind(w.Batches, ProductKind.FlowerPack, captured);
+
+                var card = CreateCardContainer(highlighted: active);
+                var row = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center } };
+                row.Add(UiIconRegistry.CreateIconImage(UiIconRegistry.GetProductIcon(ProductKind.FlowerPack, captured), 32f, 8f));
+                var col = new VisualElement { style = { flexDirection = FlexDirection.Column, flexShrink = 1 } };
+                col.Add(CreateStyledLabel(12, new Color(0.95f, 0.96f, 0.98f), bold: true, text: Loc.Get(sp.NameKey)));
+                col.Add(CreateStyledLabel(10, new Color(0.68f, 0.92f, 0.76f), text: Loc.Format("phone.products.seeds_stock", seedQty, pkgQty)));
+                row.Add(col);
+                card.Add(row);
+
                 card.Add(CreateCardDivider());
-                card.Add(CreateActionButton(Loc.Get("phone.orders.go_underground"), () => roomController.SetUndergroundShopScreen(true)));
+                Button selBtn = CreateActionButton(
+                    Loc.Get(active ? "shop.underground.active_strain" : "shop.underground.select_strain"),
+                    () => roomController.SelectPlantStrain(captured));
+                StyleToggleButton(selBtn, active);
+                card.Add(selBtn);
                 _phoneContent.Add(card);
             }
         }
 
-        void BuildPhoneCrewApp(BasementWorldState w)
+        // App 6: Engenhocas (Portas IN/OUT, Gotejador de Cobre em Vasos, Recarga de Filtro de Carvão)
+        void BuildPhoneAutomationApp(BasementWorldState w)
         {
-            var crewCard = CreateCardContainer(highlighted: w.HasHiredOperator);
-            var crewHeader = CreateCardHeaderRow();
-            crewHeader.Add(CreateStyledLabel(14, new Color(0.62f, 0.94f, 0.74f), bold: true, text: Loc.Get("phone.crew.botanist_name")));
-            crewHeader.Add(CreatePillBadge($"{w.HiredOperatorsCount}/{w.MaxOperatorsAllowed}", new Color(0.16f, 0.28f, 0.24f), new Color(0.56f, 0.96f, 0.74f)));
-            crewCard.Add(crewHeader);
+            AutomationState auto = w.Automation ?? new AutomationState();
+            int dripperStock = w.Storage != null ? w.Storage.GetOwnedFurnitureCount(BasementItemKind.CopperDripper) : 0;
+            int charcoalStock = w.Storage != null ? w.Storage.GetPrimaryCount(PrimaryInputKind.CharcoalRefill) : 0;
+            int activeDrippers = auto.DripperPotInstanceIds != null ? auto.DripperPotInstanceIds.Count : 0;
+            int transitCount = auto.TransitItems != null ? auto.TransitItems.Count : 0;
 
-            Label crewDesc = CreateStyledLabel(12, new Color(0.78f, 0.82f, 0.88f), text: Loc.Get("phone.crew.botanist_desc"));
-            crewDesc.style.whiteSpace = WhiteSpace.Normal;
-            crewDesc.style.marginTop = 4;
-            crewCard.Add(crewDesc);
-            crewCard.Add(CreateCardDivider());
+            var guideCard = CreateCardContainer(highlighted: true);
+            guideCard.Add(CreateStyledLabel(12, new Color(0.62f, 0.92f, 0.98f), bold: true, text: Loc.Get("phone.auto.title")));
+            Label guideTxt = CreateStyledLabel(10, new Color(0.82f, 0.88f, 0.94f), text: Loc.Get("phone.auto.ports_guide"));
+            guideTxt.style.whiteSpace = WhiteSpace.Normal;
+            guideTxt.style.marginTop = 3;
+            guideCard.Add(guideTxt);
 
-            if (w.HiredOperatorsCount < w.MaxOperatorsAllowed)
+            Label sumTxt = CreateStyledLabel(10, new Color(0.96f, 0.86f, 0.56f), bold: true,
+                text: Loc.Format("phone.auto.summary", activeDrippers, transitCount, dripperStock, charcoalStock));
+            sumTxt.style.whiteSpace = WhiteSpace.Normal;
+            sumTxt.style.marginTop = 5;
+            guideCard.Add(sumTxt);
+            _phoneContent.Add(guideCard);
+
+            // Seção Vasos & Gotejadores de Cobre (0W)
+            Label potsHdr = CreateStyledLabel(11, new Color(0.62f, 0.94f, 0.74f), bold: true, text: Loc.Get("phone.auto.pots_title"));
+            potsHdr.style.marginBottom = 4;
+            _phoneContent.Add(potsHdr);
+
+            if (w.Pots == null || w.Pots.Count == 0)
             {
-                Button hireBtn = CreateActionButton(
-                    Loc.Format("phone.crew.hire_btn", Loc.Money(BasementSliceRules.HireCostDollars)),
-                    () => roomController.TryHireOperator());
-                hireBtn.SetEnabled(w.MoneyDollars >= BasementSliceRules.HireCostDollars);
-                hireBtn.style.marginBottom = 6;
-                crewCard.Add(hireBtn);
+                var emptyCard = CreateCardContainer();
+                emptyCard.Add(CreateStyledLabel(10, new Color(0.76f, 0.80f, 0.86f), text: Loc.Get("phone.auto.no_pots")));
+                _phoneContent.Add(emptyCard);
             }
             else
             {
-                Label limitLbl = CreateStyledLabel(11, new Color(0.95f, 0.80f, 0.46f),
-                    text: Loc.Format("op.limit.reached", w.HiredOperatorsCount, w.MaxOperatorsAllowed));
-                limitLbl.style.whiteSpace = WhiteSpace.Normal;
-                limitLbl.style.marginBottom = 6;
-                crewCard.Add(limitLbl);
+                for (int i = 0; i < w.Pots.Count; i++)
+                {
+                    PotStationState pot = w.Pots[i];
+                    int potId = pot.InstanceId;
+                    bool hasDripper = auto.DripperPotInstanceIds != null && auto.DripperPotInstanceIds.Contains(potId);
+
+                    var potCard = CreateCardContainer(highlighted: hasDripper);
+                    var row = CreateCardHeaderRow();
+                    var left = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center } };
+                    left.Add(UiIconRegistry.CreateIconImage(UiIconRegistry.GetFurnitureIcon(BasementItemKind.CopperDripper), 22f, 6f));
+                    left.Add(CreateStyledLabel(11, new Color(0.94f, 0.95f, 0.98f), bold: true, text: Loc.Format("phone.auto.pot_label", potId)));
+                    row.Add(left);
+
+                    if (hasDripper)
+                    {
+                        row.Add(CreatePillBadge(Loc.Get("phone.auto.dripper_active"), new Color(0.16f, 0.36f, 0.24f), new Color(0.58f, 0.98f, 0.70f)));
+                    }
+                    else
+                    {
+                        Button attachBtn = CreateActionButton(Loc.Get("phone.auto.attach_dripper_btn"),
+                            () => roomController.TryAttachCopperDripperToPot(potId));
+                        attachBtn.style.fontSize = 10;
+                        attachBtn.SetEnabled(dripperStock > 0);
+                        row.Add(attachBtn);
+                    }
+
+                    potCard.Add(row);
+                    _phoneContent.Add(potCard);
+                }
             }
 
-            if (w.HasHiredOperator)
+            // Seção Filtros de Carvão & Recarga
+            Label filtersHdr = CreateStyledLabel(11, new Color(0.96f, 0.84f, 0.56f), bold: true, text: Loc.Get("phone.auto.filters_title"));
+            filtersHdr.style.marginTop = 6;
+            filtersHdr.style.marginBottom = 4;
+            _phoneContent.Add(filtersHdr);
+
+            int filterCount = 0;
+            if (w.PlacedItems != null)
             {
-                Button talkBtn = CreateActionButton(Loc.Get("op.chat.open_btn"), () => roomController.OpenOperatorChat());
-                talkBtn.style.backgroundColor = new Color(0.20f, 0.36f, 0.32f);
-                crewCard.Add(talkBtn);
+                for (int i = 0; i < w.PlacedItems.Count; i++)
+                {
+                    PlacedFurnitureItem item = w.PlacedItems[i];
+                    if (!string.Equals(item.ItemId, "carbon_filter", StringComparison.Ordinal))
+                        continue;
+
+                    filterCount++;
+                    int filterId = item.InstanceId;
+                    int charges = AutomationState.DefaultCarbonFilterCharges;
+                    if (auto.FilterRefillChargesByInstanceId != null
+                        && auto.FilterRefillChargesByInstanceId.TryGetValue(filterId, out int stored))
+                    {
+                        charges = stored;
+                    }
+                    bool depleted = charges <= 0;
+
+                    var fCard = CreateCardContainer(highlighted: depleted);
+                    var row = CreateCardHeaderRow();
+                    var left = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, flexShrink = 1 } };
+                    left.Add(UiIconRegistry.CreateIconImage(UiIconRegistry.GetFurnitureIcon(BasementItemKind.CarbonFilter), 22f, 6f));
+                    left.Add(CreateStyledLabel(11, depleted ? new Color(1.0f, 0.56f, 0.46f) : new Color(0.94f, 0.95f, 0.98f), bold: true,
+                        text: Loc.Format("phone.auto.filter_label", filterId, charges, AutomationState.DefaultCarbonFilterCharges)));
+                    row.Add(left);
+
+                    if (depleted)
+                        row.Add(CreatePillBadge(Loc.Get("phone.auto.filter_low"), new Color(0.38f, 0.16f, 0.16f), new Color(1.0f, 0.62f, 0.54f)));
+
+                    Button refillBtn = CreateActionButton(Loc.Get("phone.auto.refill_filter_btn"),
+                        () => roomController.TryRefillCarbonFilter(filterId));
+                    refillBtn.style.fontSize = 10;
+                    refillBtn.SetEnabled(charcoalStock > 0 && charges < AutomationState.DefaultCarbonFilterCharges);
+                    row.Add(refillBtn);
+
+                    fCard.Add(row);
+                    _phoneContent.Add(fCard);
+                }
             }
 
-            _phoneContent.Add(crewCard);
+            if (filterCount == 0)
+            {
+                var noFilterCard = CreateCardContainer();
+                Label nfLbl = CreateStyledLabel(10, new Color(0.76f, 0.80f, 0.86f), text: Loc.Get("phone.auto.no_filters"));
+                nfLbl.style.whiteSpace = WhiteSpace.Normal;
+                noFilterCard.Add(nfLbl);
+                _phoneContent.Add(noFilterCard);
+            }
         }
 
-        void BuildPhoneMapApp(BasementWorldState w)
+        // App 7: Grimório (Atalho para o Grimório Contínuo)
+        void BuildPhoneGrimoireApp(BasementWorldState w)
+        {
+            GlobalUpgradeState upg = w.GlobalUpgrades ?? new GlobalUpgradeState();
+            int totalLv = 0;
+            for (int i = 0; i < GlobalUpgradeState.CategoryCount; i++)
+                totalLv += upg.GetLevel((GlobalUpgradeCategory)i);
+
+            var card = CreateCardContainer(highlighted: true);
+            card.Add(CreateStyledLabel(13, new Color(0.92f, 0.78f, 1.0f), bold: true, text: Loc.Get("grimoire.continuous.title")));
+            Label sum = CreateStyledLabel(11, new Color(0.84f, 0.88f, 0.96f),
+                text: Loc.Format("phone.grimoire.summary", upg.ReputationPoints, upg.ReputationCap, totalLv));
+            sum.style.marginTop = 4;
+            card.Add(sum);
+
+            Label sub = CreateStyledLabel(10, new Color(0.76f, 0.84f, 0.90f), text: Loc.Get("grimoire.continuous.subtitle"));
+            sub.style.whiteSpace = WhiteSpace.Normal;
+            sub.style.marginTop = 4;
+            card.Add(sub);
+
+            card.Add(CreateCardDivider());
+            Button openBtn = CreateActionButton(Loc.Get("phone.grimoire.open_full"), () =>
+            {
+                _isGrimoireOpen = !_isGrimoireOpen;
+                RefreshAllUi();
+            });
+            openBtn.style.backgroundColor = new Color(0.38f, 0.22f, 0.56f);
+            card.Add(openBtn);
+            _phoneContent.Add(card);
+        }
+
+        // App 8: Mapa & Rádio (Destinos 3D + Mapa 2: Adega de Cogumelos Rep 100/100 + Fita Lo-Fi + Estatísticas)
+        void BuildPhoneMapAndRadioApp(BasementWorldState w)
         {
             _phoneContent.Add(CreateStyledLabel(12, new Color(0.96f, 0.88f, 0.62f), bold: true, text: Loc.Get("phone.map.title")));
 
@@ -2454,6 +3400,61 @@ namespace JogoIncremental
             AddMapVenueRow(RoomCameraViewMode.ConvenienceStore, Loc.Get("phone.map.venue.convenience"), 0f);
             AddMapVenueRow(RoomCameraViewMode.HardwareShop, Loc.Get("phone.map.venue.hardware"), 0f);
             AddMapVenueRow(RoomCameraViewMode.UndergroundShop, Loc.Get("phone.map.venue.underground"), 0f);
+
+            // Card do Mapa 2: Adega de Cogumelos (Rep 100/100)
+            int rep = w.GlobalUpgrades != null ? w.GlobalUpgrades.ReputationPoints : 0;
+            int repCap = w.GlobalUpgrades != null ? Math.Max(1, w.GlobalUpgrades.ReputationCap) : GlobalUpgradeState.DefaultBasementReputationCap;
+            bool cellarReady = rep >= repCap;
+
+            var nextMapCard = CreateCardContainer(highlighted: cellarReady);
+            var nmHdr = CreateCardHeaderRow();
+            nmHdr.Add(CreateStyledLabel(12, cellarReady ? new Color(1.0f, 0.88f, 0.40f) : new Color(0.86f, 0.82f, 0.96f), bold: true,
+                text: Loc.Get("phone.map.next_map_title")));
+            nmHdr.Add(CreatePillBadge(
+                Loc.Format("hud.rep_badge", rep, repCap),
+                cellarReady ? new Color(0.36f, 0.26f, 0.10f) : new Color(0.20f, 0.18f, 0.30f),
+                cellarReady ? new Color(1.0f, 0.88f, 0.40f) : new Color(0.84f, 0.78f, 1.0f)));
+            nextMapCard.Add(nmHdr);
+
+            Label nmDesc = CreateStyledLabel(10, cellarReady ? new Color(0.96f, 0.90f, 0.62f) : new Color(0.76f, 0.80f, 0.88f),
+                text: Loc.Format(cellarReady ? "phone.map.next_map_ready" : "phone.map.next_map_locked", rep, repCap));
+            nmDesc.style.whiteSpace = WhiteSpace.Normal;
+            nmDesc.style.marginTop = 3;
+            nextMapCard.Add(nmDesc);
+            _phoneContent.Add(nextMapCard);
+
+            // Seletor de Fita Lo-Fi
+            var tapeCard = CreateCardContainer();
+            tapeCard.Add(CreateStyledLabel(12, new Color(0.96f, 0.88f, 0.62f), bold: true, text: Loc.Get("menu.radio_tape")));
+            tapeCard.Add(CreateCardDivider());
+
+            int currentTape = roomController.Audio != null ? roomController.Audio.CurrentTapeIndex : 0;
+            for (int t = 0; t < 3; t++)
+            {
+                int captured = t;
+                Button tb = CreateActionButton(Loc.Get($"menu.tape.{t + 1}"), () =>
+                {
+                    roomController.Audio?.SelectTape(captured);
+                    RefreshAllUi();
+                });
+                tb.style.marginBottom = 4;
+                StyleToggleButton(tb, currentTape == t);
+                tapeCard.Add(tb);
+            }
+            _phoneContent.Add(tapeCard);
+
+            // Estatísticas da safra
+            var statsCard = CreateCardContainer();
+            statsCard.Add(CreateStyledLabel(12, new Color(0.68f, 0.88f, 0.98f), bold: true, text: Loc.Get("phone.radio.stats_title")));
+            string bestGrade = Loc.Get(GrimoirePrestigeRules.LocalizationKeyForGrade(roomController.BestManualGradeAchieved));
+            Label body = CreateStyledLabel(
+                11,
+                new Color(0.82f, 0.86f, 0.92f),
+                text: Loc.Format("phone.radio.stats_body", bestGrade, w.TotalOrdersDelivered, Loc.Money(w.RunNetWorthEarnedDollars)));
+            body.style.whiteSpace = WhiteSpace.Normal;
+            body.style.marginTop = 4;
+            statsCard.Add(body);
+            _phoneContent.Add(statsCard);
         }
 
         void AddMapVenueRow(RoomCameraViewMode mode, string title, float cooldownSec)
@@ -2476,66 +3477,124 @@ namespace JogoIncremental
             _phoneContent.Add(card);
         }
 
-        void BuildPhoneGrimoireApp(BasementWorldState w)
+        // =====================================================================
+        // HELPERS DE CHAVES, ESTRELAS, NOTAS E COMPONENTES VISUAIS CARBON
+        // =====================================================================
+        static CityClientId ResolveClientIdFromNameKey(string clientNameKey)
         {
-            long goal = GrimoirePrestigeRules.GetPrestigeThresholdDollars(w.PrestigeCount);
-            var card = CreateCardContainer(highlighted: true);
-            card.Add(CreateStyledLabel(13, new Color(0.92f, 0.78f, 1.0f), bold: true, text: Loc.Get("ui.grimoire")));
-            Label hdr = CreateStyledLabel(11, new Color(0.84f, 0.88f, 0.96f), text: Loc.Format("grimoire.header", w.AlchemySeals, w.PrestigeCount));
-            hdr.style.marginTop = 4;
-            card.Add(hdr);
-            Label prog = CreateStyledLabel(11, new Color(0.76f, 0.90f, 0.82f),
-                text: Loc.Format("grimoire.prestige_locked", Loc.Money(w.RunNetWorthEarnedDollars), Loc.Money(goal)));
-            prog.style.marginTop = 4;
-            card.Add(prog);
-            card.Add(CreateCardDivider());
-            Button openBtn = CreateActionButton(Loc.Get("phone.grimoire.open_full"), () =>
-            {
-                _isGrimoireOpen = !_isGrimoireOpen;
-                RefreshAllUi();
-            });
-            openBtn.style.backgroundColor = new Color(0.38f, 0.22f, 0.56f);
-            card.Add(openBtn);
-            _phoneContent.Add(card);
+            if (string.IsNullOrEmpty(clientNameKey))
+                return CityClientId.Maya;
+
+            if (clientNameKey.Contains(".2.", StringComparison.Ordinal) || clientNameKey.Contains("leo", StringComparison.OrdinalIgnoreCase))
+                return CityClientId.Leo;
+            if (clientNameKey.Contains(".3.", StringComparison.Ordinal) || clientNameKey.Contains("clarice", StringComparison.OrdinalIgnoreCase))
+                return CityClientId.Clarice;
+            if (clientNameKey.Contains(".4.", StringComparison.Ordinal) || clientNameKey.Contains("bruno", StringComparison.OrdinalIgnoreCase))
+                return CityClientId.ChefBruno;
+            if (clientNameKey.Contains(".5.", StringComparison.Ordinal) || clientNameKey.Contains("sombra", StringComparison.OrdinalIgnoreCase))
+                return CityClientId.Sombra;
+            return CityClientId.Maya;
         }
 
-        void BuildPhoneRadioApp(BasementWorldState w)
+        static string FormatStars(int stars)
         {
-            var tapeCard = CreateCardContainer();
-            tapeCard.Add(CreateStyledLabel(12, new Color(0.96f, 0.88f, 0.62f), bold: true, text: Loc.Get("menu.radio_tape")));
-            tapeCard.Add(CreateCardDivider());
-
-            int currentTape = roomController.Audio != null ? roomController.Audio.CurrentTapeIndex : 0;
-            for (int t = 0; t < 3; t++)
-            {
-                int captured = t;
-                Button tb = CreateActionButton(Loc.Get($"menu.tape.{t + 1}"), () =>
-                {
-                    roomController.Audio?.SelectTape(captured);
-                    RefreshAllUi();
-                });
-                tb.style.marginBottom = 4;
-                if (currentTape == t)
-                {
-                    tb.style.backgroundColor = new Color(0.22f, 0.42f, 0.34f);
-                    SetBorder(tb, 1.5f, new Color(0.48f, 0.94f, 0.66f));
-                }
-                tapeCard.Add(tb);
-            }
-            _phoneContent.Add(tapeCard);
-
-            var statsCard = CreateCardContainer();
-            statsCard.Add(CreateStyledLabel(12, new Color(0.68f, 0.88f, 0.98f), bold: true, text: Loc.Get("phone.radio.stats_title")));
-            string bestGrade = Loc.Get(GrimoirePrestigeRules.LocalizationKeyForGrade(roomController.BestManualGradeAchieved));
-            Label body = CreateStyledLabel(
-                11,
-                new Color(0.82f, 0.86f, 0.92f),
-                text: Loc.Format("phone.radio.stats_body", bestGrade, w.TotalOrdersDelivered, Loc.Money(w.RunNetWorthEarnedDollars)));
-            body.style.whiteSpace = WhiteSpace.Normal;
-            body.style.marginTop = 4;
-            statsCard.Add(body);
-            _phoneContent.Add(statsCard);
+            int filled = Mathf.Clamp(stars, 1, ClientLoyaltyState.MaxStars);
+            return new string('★', filled) + new string('☆', ClientLoyaltyState.MaxStars - filled);
         }
+
+        static string GetClientNameKey(CityClientId client) => client switch
+        {
+            CityClientId.Maya => "client.maya.name",
+            CityClientId.Leo => "client.leo.name",
+            CityClientId.Clarice => "client.clarice.name",
+            CityClientId.ChefBruno => "client.bruno.name",
+            _ => "client.sombra.name",
+        };
+
+        static string GetClientRoleKey(CityClientId client) => client switch
+        {
+            CityClientId.Maya => "client.maya.role",
+            CityClientId.Leo => "client.leo.role",
+            CityClientId.Clarice => "client.clarice.role",
+            CityClientId.ChefBruno => "client.bruno.role",
+            _ => "client.sombra.role",
+        };
+
+        static string GetCollectibleNameKey(CollectibleId id) => id switch
+        {
+            CollectibleId.VinylGolden => "collectible.vinyl_golden.name",
+            CollectibleId.VintageLantern => "collectible.vintage_lantern.name",
+            CollectibleId.MasterKey => "collectible.master_key.name",
+            CollectibleId.CopperSpatula => "collectible.copper_spatula.name",
+            CollectibleId.GeneticVial => "collectible.genetic_vial.name",
+            _ => "collectible.legend_plaque.name",
+        };
+
+        static string GetCollectibleDescKey(CollectibleId id) => id switch
+        {
+            CollectibleId.VinylGolden => "collectible.vinyl_golden.desc",
+            CollectibleId.VintageLantern => "collectible.vintage_lantern.desc",
+            CollectibleId.MasterKey => "collectible.master_key.desc",
+            CollectibleId.CopperSpatula => "collectible.copper_spatula.desc",
+            CollectibleId.GeneticVial => "collectible.genetic_vial.desc",
+            _ => "collectible.legend_plaque.desc",
+        };
+
+        static string GetOddJobNameKey(OddJobKind kind) => kind switch
+        {
+            OddJobKind.FoodTruckShift => "job.food_truck.name",
+            OddJobKind.AlleyCourier => "job.alley_courier.name",
+            _ => "job.convenience_restock.name",
+        };
+
+        static string GetOddJobDescKey(OddJobKind kind) => kind switch
+        {
+            OddJobKind.FoodTruckShift => "job.food_truck.desc",
+            OddJobKind.AlleyCourier => "job.alley_courier.desc",
+            _ => "job.convenience_restock.desc",
+        };
+
+        static string GetUpgradeCategoryNameKey(GlobalUpgradeCategory cat) => cat switch
+        {
+            GlobalUpgradeCategory.Pots => "grimoire.upgrade.pots.name",
+            GlobalUpgradeCategory.UvLamps => "grimoire.upgrade.uv.name",
+            GlobalUpgradeCategory.Exhaust => "grimoire.upgrade.exhaust.name",
+            GlobalUpgradeCategory.InfusionAndPacking => "grimoire.upgrade.infusion.name",
+            GlobalUpgradeCategory.Automation => "grimoire.upgrade.automation.name",
+            _ => "grimoire.upgrade.breaker.name",
+        };
+
+        static string GetUpgradeCategoryDescKey(GlobalUpgradeCategory cat) => cat switch
+        {
+            GlobalUpgradeCategory.Pots => "grimoire.upgrade.pots.desc",
+            GlobalUpgradeCategory.UvLamps => "grimoire.upgrade.uv.desc",
+            GlobalUpgradeCategory.Exhaust => "grimoire.upgrade.exhaust.desc",
+            GlobalUpgradeCategory.InfusionAndPacking => "grimoire.upgrade.infusion.desc",
+            GlobalUpgradeCategory.Automation => "grimoire.upgrade.automation.desc",
+            _ => "grimoire.upgrade.breaker.desc",
+        };
+
+        static string GetGradeShortCode(CraftGrade grade) => grade switch
+        {
+            CraftGrade.E => "E",
+            CraftGrade.D => "D",
+            CraftGrade.C => "C",
+            CraftGrade.B => "B",
+            CraftGrade.A => "A",
+            CraftGrade.S => "S",
+            _ => "S+",
+        };
+
+        static Color GetGradeAccentColor(CraftGrade grade) => grade switch
+        {
+            CraftGrade.E => new Color(0.80f, 0.78f, 0.72f),
+            CraftGrade.D => new Color(0.92f, 0.74f, 0.44f),
+            CraftGrade.C => new Color(0.56f, 0.90f, 0.62f),
+            CraftGrade.B => new Color(0.46f, 0.84f, 0.98f),
+            CraftGrade.A => new Color(0.84f, 0.66f, 1.00f),
+            CraftGrade.S => new Color(1.00f, 0.84f, 0.34f),
+            _ => new Color(1.00f, 0.62f, 0.90f),
+        };
 
         static bool IsSeedInput(PrimaryInputKind kind) =>
             kind == PrimaryInputKind.SeedBrisaVerde
@@ -2686,8 +3745,8 @@ namespace JogoIncremental
             Button btn = CreateActionButton(text, onClick);
             btn.style.fontSize = 10;
             btn.style.marginRight = 3;
-            btn.style.paddingLeft = 6;
-            btn.style.paddingRight = 6;
+            btn.style.paddingLeft = 5;
+            btn.style.paddingRight = 5;
             btn.style.paddingTop = 3;
             btn.style.paddingBottom = 3;
             return btn;

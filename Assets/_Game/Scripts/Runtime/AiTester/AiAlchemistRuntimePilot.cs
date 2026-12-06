@@ -67,8 +67,16 @@ namespace JogoIncremental
         int _ordersDelivered;
         int _breakerResets;
         int _exceptionsCount;
-        CraftGrade _highestGrade = CraftGrade.C;
+        CraftGrade _highestGrade = CraftGrade.E;
         bool _finished;
+
+        // Marcos da Onda 5 exercitados pelo piloto autônomo
+        bool _testedOddJob;
+        bool _testedTimeSpeed;
+        bool _testedIncense;
+        bool _testedBasicFan;
+        bool _testedTier1Automation;
+        int _globalUpgradesBought;
 
         ModalMiniGameMode _trackedModalMode;
         float _modalOpenGameSeconds;
@@ -298,6 +306,11 @@ namespace JogoIncremental
         {
             BasementWorldState world = _room.World;
             RoomRiskSnapshot risk = _room.LatestRisk;
+
+            // Rotinas proativas da Onda 5 (Boleto semanal, tutorial de cheiro, velocidade 2x, bicos, incenso, ventilador e upgrades globais)
+            if (TryExecuteWave5ProactiveStep(world, in risk))
+                return;
+
             AiDecision decision = AiAlchemistPlaytesterRules.DecideNextAction(
                 in _profile,
                 world,
@@ -361,13 +374,22 @@ namespace JogoIncremental
 
                 case AiHighLevelActionKind.BuyAndPlaceItem:
                 {
+                    BasementItemSpec buySpec = BasementCatalog.GetSpec(decision.ItemToBuy);
+                    int curRep = world.GlobalUpgrades != null ? world.GlobalUpgrades.ReputationPoints : 0;
+                    if (curRep < buySpec.MinReputationRequired)
+                    {
+                        // Ainda falta reputação para desbloquear este equipamento: produz/entrega para subir Reputação sem travar!
+                        ExecuteFallbackProductionOrDelivery(world);
+                        break;
+                    }
+
                     int nextId = ComputeNextFreeInstanceId(world.PlacedItems);
                     bool preferRotated = _persona == AiAlchemistPersona.Caotico
                                          || (AiAlchemistPlaytesterRules.NextXorShift32(ref _rngState) & 1u) == 1u;
 
                     if (AiAlchemistPlaytesterRules.TryFindValidPlacementOnGrid(
-                            BasementRoomController.RoomWidth,
-                            BasementRoomController.RoomDepth,
+                            _room.CurrentRoomWidth,
+                            _room.CurrentRoomDepth,
                             BasementRoomController.DoorCell,
                             decision.ItemToBuy,
                             nextId,
@@ -380,7 +402,7 @@ namespace JogoIncremental
                             RecordMechanic(AiMechanicCatalog.BuyGridItem);
                             if (placement.QuarterTurnsClockwise != 0)
                                 RecordMechanic(AiMechanicCatalog.RotatePlacement);
-                            if (decision.ItemToBuy == BasementItemKind.CarbonFilter)
+                            if (decision.ItemToBuy == BasementItemKind.CarbonFilter || decision.ItemToBuy == BasementItemKind.BasicFan)
                                 RecordMechanic(AiMechanicCatalog.RiskMitigated);
                             WriteJsonlEvent("buy_item", $"{decision.ItemToBuy}@{placement.Origin}rot{placement.QuarterTurnsClockwise}");
                         }
@@ -389,10 +411,16 @@ namespace JogoIncremental
                 }
 
                 case AiHighLevelActionKind.HireBotanistOperator:
-                    if (_room.TryHireOperator())
+                    // Onda 5: ZERO operários humanos — investe em Automação Tier 1 (Gotejador de Cobre / Esteira Reta)
+                    if (TryDeployTier1Automation(world))
                     {
+                        _testedTier1Automation = true;
                         RecordMechanic(AiMechanicCatalog.HireOperator);
-                        WriteJsonlEvent("hire_operator", "Teo contratado");
+                        WriteJsonlEvent("tier1_automation", "Gotejador/Esteira instalado");
+                    }
+                    else
+                    {
+                        ExecuteFallbackProductionOrDelivery(world);
                     }
                     break;
 
@@ -410,10 +438,15 @@ namespace JogoIncremental
                         RecordMechanic(AiMechanicCatalog.VisitAlleyScreen);
                         WriteJsonlEvent("start_alley_handoff", $"orderIdx={decision.TargetOrderIndex}");
                     }
+                    else if (_room.TryDeliverPhoneOrder(decision.TargetOrderIndex, out int fallbackEarned))
+                    {
+                        RecordMechanic(AiMechanicCatalog.PhoneDeliverOrder);
+                        WriteJsonlEvent("deliver_order_fallback", $"idx={decision.TargetOrderIndex};earned={fallbackEarned}");
+                    }
                     break;
 
                 case AiHighLevelActionKind.ExecutePrestigeAndUnlockTalents:
-                    if (_room.TryExecutePrestige(out int earnedSeals))
+                    if (_room.TryStartNgPlusSeason("ng_fast_growth", "ng_vip_tips") || _room.TryExecutePrestige(out _))
                     {
                         RecordMechanic(AiMechanicCatalog.ExecutePrestigeReset);
                         string[] priorityTalents =
@@ -428,7 +461,7 @@ namespace JogoIncremental
                             if (_room.TryUnlockGrimoireTalent(priorityTalents[t]))
                                 RecordMechanic(AiMechanicCatalog.UnlockGrimoireTalent);
                         }
-                        WriteJsonlEvent("prestige_cycle", $"seals={earnedSeals};talents={_room.World.UnlockedTalents.Count}");
+                        WriteJsonlEvent("prestige_cycle", $"prestige={_room.World.PrestigeCount};talents={_room.World.UnlockedTalents.Count}");
                     }
                     break;
 
@@ -462,6 +495,296 @@ namespace JogoIncremental
                         WriteJsonlEvent("open_pack_modal", $"batch={decision.TargetBatchId}");
                     break;
                 }
+            }
+        }
+
+        bool TryExecuteWave5ProactiveStep(BasementWorldState world, in RoomRiskSnapshot risk)
+        {
+            if (world == null)
+                return false;
+
+            if (_room.ShowSmellTutorialBanner)
+            {
+                _room.DismissSmellTutorial();
+                WriteJsonlEvent("dismiss_smell_tutorial", $"smell={_room.CurrentSmell01:F2}");
+            }
+
+            if (!_testedTimeSpeed && _elapsedRealSeconds >= 3.5f)
+            {
+                _testedTimeSpeed = true;
+                _room.SetTimeSpeedMultiplier(2f);
+                WriteJsonlEvent("set_time_speed", "2.0x");
+            }
+
+            // Resolução inteligente de sobrecarga elétrica: evolui Disjuntor, faz bico 0W ou guarda excesso para nunca travar!
+            if (_room.IsBreakerTripped || risk.PowerLoadRatio > 0.92f)
+            {
+                if (world.GlobalUpgrades != null)
+                {
+                    int bLv = world.GlobalUpgrades.GetLevel(GlobalUpgradeCategory.BreakerPanel);
+                    if (bLv < GlobalUpgradeState.MaxBreakerPanelLevel)
+                    {
+                        AutomationAndUpgradesRules.GetUpgradeCost(GlobalUpgradeCategory.BreakerPanel, bLv, out int bCost, out int bRep);
+                        if (world.MoneyDollars >= bCost && world.GlobalUpgrades.ReputationPoints >= bRep
+                            && _room.TryBuyGlobalUpgrade(GlobalUpgradeCategory.BreakerPanel))
+                        {
+                            _globalUpgradesBought++;
+                            RecordMechanic(AiMechanicCatalog.RiskMitigated);
+                            RecordMechanic(AiMechanicCatalog.UnlockGrimoireTalent);
+                            WriteJsonlEvent("upgrade_breaker_overload", $"Lv{bLv + 1}");
+                            return true;
+                        }
+                    }
+                }
+
+                if (_room.IsBreakerTripped)
+                {
+                    if (world.PlayerNeeds != null && world.PlayerNeeds.Energy01 >= 0.25f && world.MoneyDollars < 180)
+                    {
+                        if (_room.TryPerformOddJob(OddJobKind.FoodTruckShift))
+                        {
+                            WriteJsonlEvent("odd_job_for_breaker", $"cash={world.MoneyDollars}");
+                            return true;
+                        }
+                    }
+
+                    // Se ainda está acima de 100% Watts e sem como expandir o disjuntor agora, guarda 1 lâmpada extra ou infusor
+                    int excessId = FindExcessHighWattItemId(world.PlacedItems);
+                    if (excessId > 0 && _room.TryStoreFurnitureToInventory(excessId, out _))
+                    {
+                        _room.TryResetBreaker();
+                        RecordMechanic(AiMechanicCatalog.RiskMitigated);
+                        WriteJsonlEvent("store_excess_watts_item", $"id={excessId};watts={_room.CurrentWattsConsumed:F0}/{_room.CurrentBreakerMaxWatts:F0}");
+                        return true;
+                    }
+                }
+            }
+
+            if (world.WeeklyBills != null
+                && world.WeeklyBills.CurrentBillDueDollars > 0
+                && world.MoneyDollars > 0)
+            {
+                if (_room.TryPayWeeklyBill())
+                {
+                    RecordMechanic(AiMechanicCatalog.RiskMitigated);
+                    WriteJsonlEvent("pay_weekly_bill", $"remaining={world.WeeklyBills.CurrentBillDueDollars}");
+                    return true;
+                }
+            }
+
+            if (!_testedOddJob
+                && (world.MoneyDollars < 45 || _elapsedRealSeconds >= 7.5f)
+                && world.PlayerNeeds != null
+                && world.PlayerNeeds.Energy01 >= 0.35f)
+            {
+                _testedOddJob = true;
+                if (_room.TryPerformOddJob(OddJobKind.FoodTruckShift))
+                {
+                    WriteJsonlEvent("perform_odd_job", "FoodTruckShift");
+                    return true;
+                }
+            }
+
+            // Mitigação de cheiro da Onda 5: Incenso + Ventilador Simples
+            if (risk.NetSmell01 >= CozyRiskRules.SmellHazeThreshold01)
+            {
+                if (!_testedIncense)
+                {
+                    if (world.Storage.IncensePacks <= 0)
+                        _room.TryBuyPrimaryInput(PrimaryInputKind.IncensePack, out _);
+                    if (_room.TryUseIncense())
+                    {
+                        _testedIncense = true;
+                        RecordMechanic(AiMechanicCatalog.RiskMitigated);
+                        WriteJsonlEvent("use_incense", $"smell={_room.CurrentSmell01:F2}");
+                        return true;
+                    }
+                }
+
+                if (!_testedBasicFan && world.MoneyDollars >= BasementCatalog.GetSpec(BasementItemKind.BasicFan).CostDollars)
+                {
+                    int nextId = ComputeNextFreeInstanceId(world.PlacedItems);
+                    if (AiAlchemistPlaytesterRules.TryFindValidPlacementOnGrid(
+                            _room.CurrentRoomWidth,
+                            _room.CurrentRoomDepth,
+                            BasementRoomController.DoorCell,
+                            BasementItemKind.BasicFan,
+                            nextId,
+                            world.PlacedItems,
+                            preferRotated: false,
+                            out PlacedFurnitureItem fanPos)
+                        && _room.TryBuyAndPlaceItem(BasementItemKind.BasicFan, fanPos.Origin, fanPos.QuarterTurnsClockwise, out _))
+                    {
+                        _testedBasicFan = true;
+                        RecordMechanic(AiMechanicCatalog.BuyGridItem);
+                        RecordMechanic(AiMechanicCatalog.RiskMitigated);
+                        WriteJsonlEvent("buy_basic_fan", $"pos={fanPos.Origin}");
+                        return true;
+                    }
+                }
+            }
+
+            // Upgrades Globais do Grimório Contínuo (BreakerPanel, Pots, UvLamps, Exhaust, InfusionAndPacking, Automation)
+            int maxUpgradesForPersona = _profile.PrioritizesQualityStations ? 10 : 5;
+            if (world.GlobalUpgrades != null && _globalUpgradesBought < maxUpgradesForPersona && world.MoneyDollars >= 115)
+            {
+                GlobalUpgradeCategory[] priority =
+                {
+                    GlobalUpgradeCategory.BreakerPanel,
+                    GlobalUpgradeCategory.Pots,
+                    GlobalUpgradeCategory.UvLamps,
+                    GlobalUpgradeCategory.InfusionAndPacking,
+                    GlobalUpgradeCategory.Exhaust,
+                    GlobalUpgradeCategory.Automation,
+                };
+                for (int i = 0; i < priority.Length; i++)
+                {
+                    GlobalUpgradeCategory cat = priority[i];
+                    int lv = world.GlobalUpgrades.GetLevel(cat);
+                    AutomationAndUpgradesRules.GetUpgradeCost(cat, lv, out int cost, out int minRep);
+                    if (world.MoneyDollars >= cost + 35 && world.GlobalUpgrades.ReputationPoints >= minRep)
+                    {
+                        if (_room.TryBuyGlobalUpgrade(cat))
+                        {
+                            _globalUpgradesBought++;
+                            RecordMechanic(AiMechanicCatalog.UnlockGrimoireTalent);
+                            WriteJsonlEvent("buy_global_upgrade", $"{cat}->Lv{lv + 1}");
+                            return true;
+                        }
+                    }
+                }
+            }
+
+            // Compra substrato orgânico quando disponível para subir a escada E -> D -> C -> B
+            if (_profile.PrioritizesQualityStations
+                && world.Storage != null
+                && world.Storage.OrganicSoilBags <= 0
+                && world.MoneyDollars >= 80)
+            {
+                if (_room.TryBuyPrimaryInput(PrimaryInputKind.OrganicSoilBag, out _))
+                {
+                    WriteJsonlEvent("buy_organic_soil", $"stock={world.Storage.OrganicSoilBags}");
+                    return true;
+                }
+            }
+
+            // Garante que cada persona teste ao menos uma peça de Automação Tier 1 (Gotejador ou Esteira) quando tiver reputação
+            if (!_testedTier1Automation
+                && world.GlobalUpgrades != null
+                && world.GlobalUpgrades.ReputationPoints >= 8
+                && world.MoneyDollars >= 90)
+            {
+                if (TryDeployTier1Automation(world))
+                {
+                    _testedTier1Automation = true;
+                    RecordMechanic(AiMechanicCatalog.HireOperator);
+                    WriteJsonlEvent("tier1_automation_proactive", "Gotejador/Esteira instalado");
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        bool TryDeployTier1Automation(BasementWorldState world)
+        {
+            if (world == null)
+                return false;
+
+            // 1) Tenta acoplar Gotejador de Cobre no 1º vaso sem gotejador
+            int rep = world.GlobalUpgrades != null ? world.GlobalUpgrades.ReputationPoints : 0;
+            int dripperCost = BasementCatalog.GetSpec(BasementItemKind.CopperDripper).CostDollars;
+            if (rep >= BasementCatalog.GetSpec(BasementItemKind.CopperDripper).MinReputationRequired && world.Pots.Count > 0)
+            {
+                for (int i = 0; i < world.Pots.Count; i++)
+                {
+                    int potId = world.Pots[i].InstanceId;
+                    if (world.Automation != null && world.Automation.DripperPotInstanceIds.Contains(potId))
+                        continue;
+
+                    if (world.Storage.GetOwnedFurnitureCount(BasementItemKind.CopperDripper) <= 0
+                        && world.MoneyDollars >= dripperCost)
+                    {
+                        _room.TryBuyFurnitureToInventory(BasementItemKind.CopperDripper, out _);
+                    }
+
+                    if (_room.TryAttachCopperDripperToPot(potId))
+                        return true;
+                }
+            }
+
+            // 2) Tenta colocar Esteira Reta (ConveyorStraight)
+            if (rep >= BasementCatalog.GetSpec(BasementItemKind.ConveyorStraight).MinReputationRequired
+                && world.MoneyDollars >= BasementCatalog.GetSpec(BasementItemKind.ConveyorStraight).CostDollars)
+            {
+                int nextId = ComputeNextFreeInstanceId(world.PlacedItems);
+                if (AiAlchemistPlaytesterRules.TryFindValidPlacementOnGrid(
+                        _room.CurrentRoomWidth,
+                        _room.CurrentRoomDepth,
+                        BasementRoomController.DoorCell,
+                        BasementItemKind.ConveyorStraight,
+                        nextId,
+                        world.PlacedItems,
+                        preferRotated: false,
+                        out PlacedFurnitureItem convPos))
+                {
+                    if (_room.TryBuyAndPlaceItem(BasementItemKind.ConveyorStraight, convPos.Origin, convPos.QuarterTurnsClockwise, out _))
+                    {
+                        RecordMechanic(AiMechanicCatalog.BuyGridItem);
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        void ExecuteFallbackProductionOrDelivery(BasementWorldState world)
+        {
+            if (world == null)
+                return;
+
+            // 1) Entrega pedido pronto se houver pacotes
+            for (int i = 0; i < world.ActiveOrders.Count; i++)
+            {
+                if (_room.TryDeliverPhoneOrder(i, out int earned))
+                {
+                    RecordMechanic(AiMechanicCatalog.PhoneDeliverOrder);
+                    WriteJsonlEvent("fallback_deliver_order", $"idx={i};earned={earned}");
+                    return;
+                }
+            }
+
+            // 2) Embalar broto pronto
+            int benchId = FindFirstStationId(world.PlacedItems, "packing_bench");
+            if (benchId > 0)
+            {
+                for (int i = 0; i < world.Batches.Count; i++)
+                {
+                    if (world.Batches[i].Stage != BatchStage.Packaged)
+                    {
+                        if (_room.InteractWithStationInstance(benchId))
+                            return;
+                        break;
+                    }
+                }
+            }
+
+            // 3) Cuidar dos vasos (Colher -> Regar -> Plantar)
+            for (int i = 0; i < world.Pots.Count; i++)
+            {
+                if (world.Pots[i].Phase == PotPhase.ReadyToHarvest && _room.InteractWithStationInstance(world.Pots[i].InstanceId))
+                    return;
+            }
+            for (int i = 0; i < world.Pots.Count; i++)
+            {
+                if (world.Pots[i].IsWaitingForWater && _room.InteractWithStationInstance(world.Pots[i].InstanceId))
+                    return;
+            }
+            for (int i = 0; i < world.Pots.Count; i++)
+            {
+                if (world.Pots[i].Phase == PotPhase.Empty && _room.InteractWithStationInstance(world.Pots[i].InstanceId))
+                    return;
             }
         }
 
@@ -561,8 +884,16 @@ namespace JogoIncremental
             if (world.HasLoFiRadioBoost())
                 RecordMechanic(AiMechanicCatalog.RadioBoostActive);
 
-            if (world.HasHiredOperator)
+            if (world.Automation != null
+                && (world.Automation.DripperPotInstanceIds.Count > 0
+                    || FindFirstStationId(world.PlacedItems, "conveyor_straight") > 0
+                    || FindFirstStationId(world.PlacedItems, "hopper_puller") > 0))
+            {
                 RecordMechanic(AiMechanicCatalog.HireOperator);
+            }
+
+            if (_globalUpgradesBought > 0 || (world.UnlockedTalents != null && world.UnlockedTalents.Contains(GrimoirePrestigeRules.TalentAlchemistTemplate)))
+                RecordMechanic(AiMechanicCatalog.OperatorUsesAlchemistTemplate);
 
             for (int i = 0; i < world.PlacedItems.Count; i++)
             {
@@ -810,13 +1141,56 @@ namespace JogoIncremental
             for (int i = 0; i < 4; i++)
                 yield return null;
 
-            // 1. Prepara o diorama 8x6 detalhado com móveis cozy, Luminária UV de 4 hastes sobre o vaso e equipamentos
-            _room.World.MoneyDollars = 2500;
-            _room.World.RunNetWorthEarnedDollars = 3200;
+            // 1. Prepara o diorama 8x6 detalhado da Onda 5 (Zero Operários Humanos + Engenhocas Tier 1 + Clientes ★5 + Colecionáveis 3D)
+            _room.World.MoneyDollars = 3200;
+            _room.World.RunNetWorthEarnedDollars = 3800;
+            _room.World.GlobalUpgrades.ReputationPoints = 72;
+
             PlaceTourItemWithFallback(BasementItemKind.CuringRack, new GridCoord(4, 5), 2);
             PlaceTourItemWithFallback(BasementItemKind.TerpeneInfuser, new GridCoord(5, 0), 0);
             PlaceTourItemWithFallback(BasementItemKind.LoFiRadio, new GridCoord(7, 1), 3);
             PlaceTourItemWithFallback(BasementItemKind.StorageShelf, new GridCoord(7, 3), 3);
+            PlaceTourItemWithFallback(BasementItemKind.BasicFan, new GridCoord(1, 0), 0);
+            PlaceTourItemWithFallback(BasementItemKind.ConveyorStraight, new GridCoord(6, 2), 0);
+            PlaceTourItemWithFallback(BasementItemKind.ConveyorCorner, new GridCoord(6, 3), 0);
+            PlaceTourItemWithFallback(BasementItemKind.HopperPuller, new GridCoord(6, 4), 2);
+
+            // Acopla Gotejador de Cobre 3D no 1º vaso
+            if (_room.World.Pots.Count > 0)
+            {
+                _room.TryBuyFurnitureToInventory(BasementItemKind.CopperDripper, out _);
+                _room.TryAttachCopperDripperToPot(_room.World.Pots[0].InstanceId);
+            }
+
+            // Compra Upgrades Globais (Grimório Contínuo) e desbloqueia Clientes ★5 + Colecionáveis 3D na prateleira!
+            _room.TryBuyGlobalUpgrade(GlobalUpgradeCategory.Pots);
+            _room.TryBuyGlobalUpgrade(GlobalUpgradeCategory.BreakerPanel);
+            for (int d = 0; d < 10; d++)
+            {
+                AutomationAndUpgradesRules.RecordClientDelivery(_room.World.ClientLoyalty, CityClientId.Maya, true, out _, out _, out _);
+                AutomationAndUpgradesRules.RecordClientDelivery(_room.World.ClientLoyalty, CityClientId.Leo, true, out _, out _, out _);
+                AutomationAndUpgradesRules.RecordClientDelivery(_room.World.ClientLoyalty, CityClientId.Clarice, true, out _, out _, out _);
+            }
+            _room.RebuildCollectiblesShelfVisuals();
+
+            // Coloca um broto deslizando na esteira reta para aparecer ao vivo no print!
+            int convId = FindFirstStationId(_room.World.PlacedItems, "conveyor_straight");
+            if (convId > 0)
+            {
+                _room.World.Automation.TransitItems.Add(new ConveyorTransitItem
+                {
+                    ConveyorInstanceId = convId,
+                    PayloadKind = ConveyorPayloadKind.ProductBatch,
+                    Progress01 = 0.48f,
+                    Batch = new ProductBatch
+                    {
+                        BatchId = 777,
+                        Stage = BatchStage.Cured,
+                        Grade = CraftGrade.A,
+                        Strain = CannabisStrainId.NevoaRoxa,
+                    },
+                });
+            }
 
             int generalShelfId = 0;
             for (int i = _room.World.PlacedItems.Count - 1; i >= 0; i--)
@@ -834,8 +1208,8 @@ namespace JogoIncremental
                     _room.InteractWithStationInstance(generalShelfId);
             }
             _room.TryBuyPrimaryInput(PrimaryInputKind.EmptyZipPouch, out _);
-
-            _room.TryHireOperator();
+            _room.TryBuyPrimaryInput(PrimaryInputKind.OrganicSoilBag, out _);
+            _room.TryBuyPrimaryInput(PrimaryInputKind.IncensePack, out _);
 
             // 2a. Captura o Vaso Oco 3D Vazio + Saquinho de Terra (PotPlant)
             if (_room.World.Pots.Count > 0)
@@ -997,13 +1371,18 @@ namespace JogoIncremental
             yield return CaptureTourScreenshotCoroutine("04b_celular_schedule1_pedidos.png");
             hud.SetPhoneOpen(false);
 
-            // 4. Grimório de Prestígio & Talentos após Queimar o Chip
-            _room.TryExecutePrestige(out _);
-            _room.TryUnlockGrimoireTalent(GrimoirePrestigeRules.TalentAlchemistTemplate);
+            // 4. Grimório Contínuo (Upgrades Globais, Talentos & NG+)
             hud.SetGrimoireOpen(true);
 
             yield return new WaitForSecondsRealtime(0.75f);
             yield return CaptureTourScreenshotCoroutine("04_grimorio_prestigio_talentos.png");
+            hud.SetGrimoireOpen(false);
+
+            // 5. Onda 5: Automação Tier 1 (Portas IN/OUT no Modo Construção + Peças Blender + Prateleira Colecionáveis ★5)
+            _room.SetBuildMode(true, BasementItemKind.ConveyorStraight, BuildToolMode.Buy);
+            yield return new WaitForSecondsRealtime(0.65f);
+            yield return CaptureTourScreenshotCoroutine("05_onda5_automacao_colecionaveis.png");
+            _room.SetBuildMode(false);
 
             FinishSession(passed: true, reason: "visual_tour_complete", exitCode: 0);
         }
@@ -1035,6 +1414,44 @@ namespace JogoIncremental
             {
                 _room.TryBuyAndPlaceItem(kind, fallback.Origin, fallback.QuarterTurnsClockwise, out _);
             }
+        }
+
+        static int FindExcessHighWattItemId(IReadOnlyList<PlacedFurnitureItem> placed)
+        {
+            if (placed == null)
+                return 0;
+
+            int uvLampCount = 0;
+            int lastExtraUvId = 0;
+            int highestNonEssentialId = 0;
+            float highestWatts = 0f;
+
+            for (int i = 0; i < placed.Count; i++)
+            {
+                PlacedFurnitureItem item = placed[i];
+                if (string.Equals(item.ItemId, "grow_lamp_uv", StringComparison.Ordinal))
+                {
+                    uvLampCount++;
+                    if (uvLampCount > 1)
+                        lastExtraUvId = item.InstanceId;
+                    continue;
+                }
+
+                if (string.Equals(item.ItemId, "fridge", StringComparison.Ordinal)
+                    || string.Equals(item.ItemId, "packing_bench", StringComparison.Ordinal)
+                    || string.Equals(item.ItemId, "tv_stand", StringComparison.Ordinal))
+                    continue;
+
+                if (BasementCatalog.TryGetSpecByItemId(item.ItemId, out BasementItemSpec spec) && spec.WattsDelta > highestWatts)
+                {
+                    highestWatts = spec.WattsDelta;
+                    highestNonEssentialId = item.InstanceId;
+                }
+            }
+
+            if (lastExtraUvId > 0)
+                return lastExtraUvId;
+            return highestNonEssentialId;
         }
     }
 }

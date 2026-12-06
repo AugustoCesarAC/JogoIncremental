@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using JogoIncremental.Core;
 using UnityEngine;
@@ -10,7 +11,9 @@ namespace JogoIncremental
         public Renderer StatusBadgeRenderer;
         public Renderer TvScreenRenderer;
         public Light TvGlowLight;
+        public Light UvHaloLight;
         public Renderer ShelfCategoryBadgeRenderer;
+        public GameObject PortIndicatorRoot;
         public readonly List<GameObject> ShelfStockVisuals = new List<GameObject>();
         public readonly List<Renderer> AllRenderers = new List<Renderer>();
     }
@@ -149,6 +152,7 @@ namespace JogoIncremental
                         l.color = new Color(0.80f, 0.42f, 1.0f);
                         l.intensity = 1.75f;
                         l.range = 3.0f;
+                        result.UvHaloLight = l;
                     }
                     break;
                 }
@@ -425,7 +429,122 @@ namespace JogoIncremental
                     }
                     break;
                 }
+
+                case BasementItemKind.ConveyorStraight:
+                {
+                    if (!loadedBlenderModel)
+                    {
+                        Material rail = LoFiMaterialPalette.GetLit("ConvRailSteel", new Color(0.24f, 0.27f, 0.32f), 0.55f, 0.65f);
+                        Material roller = LoFiMaterialPalette.GetLit("ConvRollerBrass", new Color(0.70f, 0.58f, 0.34f), 0.65f, 0.55f);
+
+                        AddPrim(PrimitiveType.Cube, "RailL", new Vector3(-0.36f, 0.08f, 0f), new Vector3(0.08f, 0.14f, 0.96f), rail);
+                        AddPrim(PrimitiveType.Cube, "RailR", new Vector3(0.36f, 0.08f, 0f), new Vector3(0.08f, 0.14f, 0.96f), rail);
+                        for (int r = -2; r <= 2; r++)
+                        {
+                            AddPrim(PrimitiveType.Cylinder, "Roller_" + (r + 2), new Vector3(0f, 0.11f, r * 0.18f), new Vector3(0.07f, 0.34f, 0.07f), roller, euler: new Vector3(0f, 0f, 90f));
+                        }
+                        if (coll)
+                        {
+                            var clickBox = parent.gameObject.AddComponent<BoxCollider>();
+                            clickBox.isTrigger = true;
+                            clickBox.center = new Vector3(0f, 0.08f, 0f);
+                            clickBox.size = new Vector3(0.92f, 0.16f, 0.92f);
+                        }
+                    }
+                    break;
+                }
+
+                case BasementItemKind.ConveyorCorner:
+                {
+                    if (!loadedBlenderModel)
+                    {
+                        Material rail = LoFiMaterialPalette.GetLit("ConvRailSteel", new Color(0.24f, 0.27f, 0.32f), 0.55f, 0.65f);
+                        Material roller = LoFiMaterialPalette.GetLit("ConvRollerBrass", new Color(0.70f, 0.58f, 0.34f), 0.65f, 0.55f);
+
+                        AddPrim(PrimitiveType.Cube, "CornerBase", new Vector3(0f, 0.06f, 0f), new Vector3(0.84f, 0.10f, 0.84f), rail);
+                        AddPrim(PrimitiveType.Cylinder, "CornerRollA", new Vector3(0f, 0.12f, -0.20f), new Vector3(0.07f, 0.30f, 0.07f), roller, euler: new Vector3(0f, 0f, 90f));
+                        AddPrim(PrimitiveType.Cylinder, "CornerRollB", new Vector3(0.08f, 0.12f, 0.02f), new Vector3(0.07f, 0.30f, 0.07f), roller, euler: new Vector3(0f, -45f, 90f));
+                        AddPrim(PrimitiveType.Cylinder, "CornerRollC", new Vector3(0.22f, 0.12f, 0.08f), new Vector3(0.07f, 0.30f, 0.07f), roller, euler: new Vector3(90f, 0f, 0f));
+                        if (coll)
+                        {
+                            var clickBox = parent.gameObject.AddComponent<BoxCollider>();
+                            clickBox.isTrigger = true;
+                            clickBox.center = new Vector3(0f, 0.08f, 0f);
+                            clickBox.size = new Vector3(0.92f, 0.16f, 0.92f);
+                        }
+                    }
+                    break;
+                }
+
+                case BasementItemKind.HopperPuller:
+                {
+                    if (!loadedBlenderModel)
+                    {
+                        Material steel = LoFiMaterialPalette.GetLit("HopperSteel", new Color(0.30f, 0.34f, 0.40f), 0.58f, 0.60f);
+                        Material copper = LoFiMaterialPalette.GetLit("HopperCopper", new Color(0.82f, 0.48f, 0.26f), 0.66f, 0.65f);
+
+                        AddPrim(PrimitiveType.Cube, "HopperBase", new Vector3(0f, 0.16f, 0f), new Vector3(0.68f, 0.32f, 0.68f), steel, keepCollider: true);
+                        AddPrim(PrimitiveType.Cube, "HopperChute", new Vector3(0f, 0.56f, 0f), new Vector3(0.76f, 0.46f, 0.72f), copper, keepCollider: true);
+                        AddPrim(PrimitiveType.Cube, "HopperSpoutOut", new Vector3(0f, 0.28f, 0.38f), new Vector3(0.36f, 0.18f, 0.24f), steel);
+                    }
+                    break;
+                }
+
+                case BasementItemKind.CopperDripper:
+                {
+                    if (!loadedBlenderModel)
+                    {
+                        Material copper = LoFiMaterialPalette.GetLit("DripperCopper", new Color(0.84f, 0.48f, 0.25f), 0.70f, 0.68f);
+                        Material glass = LoFiMaterialPalette.GetTransparentLit("DripperGlass", new Color(0.72f, 0.90f, 0.96f, 0.38f), 0.90f);
+
+                        AddPrim(PrimitiveType.Cylinder, "DripperStand", new Vector3(0f, 0.26f, 0f), new Vector3(0.18f, 0.26f, 0.18f), copper, keepCollider: true);
+                        AddPrim(PrimitiveType.Cylinder, "DripperTank_Glass", new Vector3(0f, 0.56f, 0f), new Vector3(0.24f, 0.18f, 0.24f), glass);
+                        AddPrim(PrimitiveType.Cylinder, "DripperNozzle", new Vector3(-0.14f, 0.48f, 0f), new Vector3(0.04f, 0.16f, 0.04f), copper, euler: new Vector3(0f, 0f, 65f));
+                    }
+                    break;
+                }
+
+                case BasementItemKind.BasicFan:
+                {
+                    if (!loadedBlenderModel)
+                    {
+                        Material body = LoFiMaterialPalette.GetLit("FanBodyMint", new Color(0.42f, 0.56f, 0.54f), 0.48f, 0.30f);
+                        Material grill = LoFiMaterialPalette.GetLit("FanGrillSteel", new Color(0.24f, 0.27f, 0.32f), 0.60f, 0.65f);
+
+                        AddPrim(PrimitiveType.Cylinder, "FanBase", new Vector3(0f, 0.05f, 0f), new Vector3(0.46f, 0.05f, 0.46f), grill, keepCollider: true);
+                        AddPrim(PrimitiveType.Cylinder, "FanStem", new Vector3(0f, 0.42f, 0f), new Vector3(0.08f, 0.36f, 0.08f), grill);
+                        AddPrim(PrimitiveType.Cylinder, "FanCage", new Vector3(0f, 0.86f, 0f), new Vector3(0.56f, 0.10f, 0.56f), body, keepCollider: true, euler: new Vector3(90f, 0f, 0f));
+                    }
+                    break;
+                }
+
+                case BasementItemKind.IndustrialExhaust:
+                {
+                    if (!loadedBlenderModel)
+                    {
+                        Material steel = LoFiMaterialPalette.GetLit("ExhaustSteel", new Color(0.32f, 0.36f, 0.42f), 0.58f, 0.72f);
+                        Material dark = LoFiMaterialPalette.GetLit("ExhaustBlades", new Color(0.14f, 0.16f, 0.20f), 0.40f, 0.50f);
+
+                        AddPrim(PrimitiveType.Cube, "ExhaustHousing", new Vector3(0f, 0.56f, 0f), new Vector3(0.84f, 1.12f, 0.74f), steel, keepCollider: true);
+                        AddPrim(PrimitiveType.Cylinder, "ExhaustIntake", new Vector3(0f, 0.64f, 0.38f), new Vector3(0.62f, 0.06f, 0.62f), dark, euler: new Vector3(90f, 0f, 0f));
+                        AddPrim(PrimitiveType.Cylinder, "ExhaustTopDuct", new Vector3(0f, 1.24f, 0f), new Vector3(0.44f, 0.14f, 0.44f), steel);
+                    }
+                    break;
+                }
+
+                case BasementItemKind.BreakerBox:
+                {
+                    if (!loadedBlenderModel)
+                    {
+                        Material steel = LoFiMaterialPalette.GetLit("BreakerSteel", new Color(0.38f, 0.42f, 0.46f), 0.5f, 0.5f);
+                        AddPrim(PrimitiveType.Cube, "BreakerBoxBody", new Vector3(0f, 0.30f, 0f), new Vector3(0.36f, 0.48f, 0.14f), steel, keepCollider: true);
+                    }
+                    break;
+                }
             }
+
+            // Indicadores sutis de portas IN (azul) e OUT (âmbar) para estações/esteiras/funis/estantes/filtro
+            BuildPortIndicators(parent, kind, isGhostPreview, result);
 
             // No Modo Construção, desenha seta direcional discreta na frente (+Z) para o jogador enxergar para onde o móvel aponta!
             if (isGhostPreview)
@@ -440,6 +559,233 @@ namespace JogoIncremental
             }
 
             return result;
+        }
+
+        /// <summary>
+        /// Instancia o modelo 3D Blender 4.5 de um Colecionável ★5 (ou fallback estilizado dourado)
+        /// aplicando transparência URP limpa em sub-malhas *_Glass e *_Liquid.
+        /// </summary>
+        public static GameObject BuildCollectibleVisual(Transform parent, CollectibleId id)
+        {
+            string resourceName = id switch
+            {
+                CollectibleId.VinylGolden => "Art/Models/Col_VinilDourado_LoFi",
+                CollectibleId.VintageLantern => "Art/Models/Col_LampiaoVintage_LoFi",
+                CollectibleId.MasterKey => "Art/Models/Col_ChaveMestra_LoFi",
+                CollectibleId.CopperSpatula => "Art/Models/Col_EspatulaCobre_LoFi",
+                CollectibleId.GeneticVial => "Art/Models/Col_AmpolaGenetica_LoFi",
+                CollectibleId.NeighborhoodLegendPlaque => "Art/Models/Col_PlacaLenda_LoFi",
+                _ => null,
+            };
+
+            GameObject prefab = !string.IsNullOrEmpty(resourceName) ? Resources.Load<GameObject>(resourceName) : null;
+            if (prefab != null)
+            {
+                GameObject instance = UnityEngine.Object.Instantiate(prefab, parent, false);
+                instance.name = "Collectible_" + id;
+                instance.transform.localPosition = Vector3.zero;
+                instance.transform.localRotation = Quaternion.identity;
+                ApplyUrpGlassAndLiquidTransparency(instance);
+                return instance;
+            }
+
+            // Fallback limpo caso o .fbx não exista em testes headless
+            var fallbackRoot = new GameObject("CollectibleFallback_" + id);
+            fallbackRoot.transform.SetParent(parent, false);
+            Material gold = LoFiMaterialPalette.GetLit("CollectibleGold_" + id, new Color(0.95f, 0.76f, 0.28f), 0.72f, 0.55f, new Color(0.28f, 0.18f, 0.03f));
+            LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Cylinder, "TrophyPlinth", fallbackRoot.transform,
+                new Vector3(0f, 0.14f, 0f), new Vector3(0.22f, 0.14f, 0.22f), gold);
+            return fallbackRoot;
+        }
+
+        /// <summary>
+        /// Instancia o Gotejador de Cobre 3D acoplado à borda de um Vaso de Barro (0W, rega automática).
+        /// </summary>
+        public static GameObject AttachCopperDripperVisual(Transform potRoot)
+        {
+            if (potRoot == null)
+                return null;
+
+            Transform existing = potRoot.Find("CopperDripperAttachment");
+            if (existing != null)
+                return existing.gameObject;
+
+            var holder = new GameObject("CopperDripperAttachment");
+            holder.transform.SetParent(potRoot, false);
+            holder.transform.localPosition = new Vector3(0.32f, 0.0f, 0.0f);
+            holder.transform.localRotation = Quaternion.identity;
+
+            GameObject prefab = Resources.Load<GameObject>("Art/Models/GotejadorCobre_LoFi");
+            if (prefab != null)
+            {
+                GameObject inst = UnityEngine.Object.Instantiate(prefab, holder.transform, false);
+                inst.name = "GotejadorCobre_LoFi";
+                inst.transform.localPosition = Vector3.zero;
+                inst.transform.localRotation = Quaternion.identity;
+                ApplyUrpGlassAndLiquidTransparency(inst);
+            }
+            else
+            {
+                Material copper = LoFiMaterialPalette.GetLit("DripperCopper", new Color(0.84f, 0.48f, 0.25f), 0.70f, 0.68f);
+                Material glass = LoFiMaterialPalette.GetTransparentLit("DripperGlass", new Color(0.72f, 0.90f, 0.96f, 0.38f), 0.90f);
+                LoFiMaterialPalette.CreateStyledPrimitive(PrimitiveType.Cylinder, "DripperPost", holder.transform,
+                    new Vector3(0f, 0.24f, 0f), new Vector3(0.08f, 0.24f, 0.08f), copper);
+                LoFiMaterialPalette.CreateStyledPrimitive(PrimitiveType.Cylinder, "DripperTank_Glass", holder.transform,
+                    new Vector3(0f, 0.50f, 0f), new Vector3(0.16f, 0.12f, 0.16f), glass);
+            }
+
+            return holder;
+        }
+
+        /// <summary>
+        /// Aplica material URP transparente limpo (Ref_UrpLitTransparent via LoFiMaterialPalette)
+        /// em qualquer sub-malha cujo nome termine com "_Glass" ou "_Liquid".
+        /// </summary>
+        public static void ApplyUrpGlassAndLiquidTransparency(GameObject root)
+        {
+            if (root == null)
+                return;
+
+            Renderer[] renderers = root.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Renderer r = renderers[i];
+                if (r == null)
+                    continue;
+
+                bool isGlass = r.name.EndsWith("_Glass", StringComparison.OrdinalIgnoreCase);
+                bool isLiquid = !isGlass && r.name.EndsWith("_Liquid", StringComparison.OrdinalIgnoreCase);
+                if (!isGlass && !isLiquid)
+                    continue;
+
+                Color baseCol = isGlass
+                    ? new Color(0.76f, 0.90f, 0.96f, 0.34f)
+                    : new Color(0.36f, 0.84f, 0.56f, 0.68f);
+
+                Material currentMat = r.sharedMaterial;
+                if (currentMat != null)
+                {
+                    if (currentMat.HasProperty("_BaseColor"))
+                        baseCol = currentMat.GetColor("_BaseColor");
+                    else if (currentMat.HasProperty("_Color"))
+                        baseCol = currentMat.GetColor("_Color");
+                    baseCol.a = isGlass ? 0.34f : 0.68f;
+                }
+
+                string cacheKey = (isGlass ? "FbxGlass_" : "FbxLiquid_") + r.name;
+                Material transMat = LoFiMaterialPalette.GetTransparentLit(
+                    cacheKey,
+                    baseCol,
+                    smoothness: isGlass ? 0.92f : 0.86f,
+                    metallic: isGlass ? 0.05f : 0.02f);
+
+                Material[] mats = new Material[Mathf.Max(1, r.sharedMaterials.Length)];
+                for (int m = 0; m < mats.Length; m++)
+                    mats[m] = transMat;
+                r.sharedMaterials = mats;
+            }
+        }
+
+        static void BuildPortIndicators(
+            Transform parent,
+            BasementItemKind kind,
+            bool isGhostPreview,
+            DetailedFurnitureBuildResult result)
+        {
+            bool hasIn = false;
+            bool hasOut = false;
+            bool isCorner = kind == BasementItemKind.ConveyorCorner;
+
+            switch (kind)
+            {
+                case BasementItemKind.ClayPot:
+                case BasementItemKind.CuringRack:
+                case BasementItemKind.TerpeneInfuser:
+                case BasementItemKind.PackingBench:
+                case BasementItemKind.EdiblesKitchen:
+                case BasementItemKind.StorageShelf:
+                case BasementItemKind.ConveyorStraight:
+                case BasementItemKind.ConveyorCorner:
+                case BasementItemKind.HopperPuller:
+                    hasIn = true;
+                    hasOut = true;
+                    break;
+                case BasementItemKind.CarbonFilter:
+                    hasIn = true;
+                    hasOut = false;
+                    break;
+            }
+
+            if (!hasIn && !hasOut)
+                return;
+
+            BasementItemSpec spec = BasementCatalog.GetSpec(kind);
+            float halfW = spec.BaseWidth * 0.5f;
+            float halfD = spec.BaseDepth * 0.5f;
+
+            var portRoot = new GameObject("PortIndicatorRoot");
+            portRoot.transform.SetParent(parent, false);
+            portRoot.transform.localPosition = Vector3.zero;
+            portRoot.transform.localRotation = Quaternion.identity;
+
+            if (hasIn)
+            {
+                // Porta IN (azul ciano) na traseira local (-Z), apontando para dentro (+Z)
+                Material inMat = LoFiMaterialPalette.GetLit(
+                    "PortIndicatorInBlue",
+                    new Color(0.20f, 0.72f, 1.0f),
+                    smoothness: 0.7f,
+                    metallic: 0.1f,
+                    emission: new Color(0.10f, 0.44f, 0.72f));
+
+                float zIn = -halfD - 0.05f;
+                LoFiMaterialPalette.CreateStyledPrimitive(
+                    PrimitiveType.Cube, "PortInBar", portRoot.transform,
+                    new Vector3(0f, 0.07f, zIn - 0.05f), new Vector3(0.24f, 0.04f, 0.07f), inMat);
+                GameObject tipIn = LoFiMaterialPalette.CreateStyledPrimitive(
+                    PrimitiveType.Cube, "PortInTip", portRoot.transform,
+                    new Vector3(0f, 0.07f, zIn + 0.03f), new Vector3(0.14f, 0.04f, 0.14f), inMat);
+                tipIn.transform.localRotation = Quaternion.Euler(0f, 45f, 0f);
+            }
+
+            if (hasOut)
+            {
+                // Porta OUT (âmbar dourado) na frente (+Z) ou à direita (+X) na curva!
+                Material outMat = LoFiMaterialPalette.GetLit(
+                    "PortIndicatorOutAmber",
+                    new Color(1.0f, 0.72f, 0.18f),
+                    smoothness: 0.7f,
+                    metallic: 0.1f,
+                    emission: new Color(0.68f, 0.42f, 0.06f));
+
+                if (isCorner)
+                {
+                    float xOut = halfW + 0.05f;
+                    LoFiMaterialPalette.CreateStyledPrimitive(
+                        PrimitiveType.Cube, "PortOutBar", portRoot.transform,
+                        new Vector3(xOut - 0.04f, 0.07f, 0f), new Vector3(0.07f, 0.04f, 0.24f), outMat);
+                    GameObject tipOut = LoFiMaterialPalette.CreateStyledPrimitive(
+                        PrimitiveType.Cube, "PortOutTip", portRoot.transform,
+                        new Vector3(xOut + 0.04f, 0.07f, 0f), new Vector3(0.14f, 0.04f, 0.14f), outMat);
+                    tipOut.transform.localRotation = Quaternion.Euler(0f, 45f, 0f);
+                }
+                else
+                {
+                    float zOut = halfD + 0.05f;
+                    LoFiMaterialPalette.CreateStyledPrimitive(
+                        PrimitiveType.Cube, "PortOutBar", portRoot.transform,
+                        new Vector3(0f, 0.07f, zOut - 0.04f), new Vector3(0.24f, 0.04f, 0.07f), outMat);
+                    GameObject tipOut = LoFiMaterialPalette.CreateStyledPrimitive(
+                        PrimitiveType.Cube, "PortOutTip", portRoot.transform,
+                        new Vector3(0f, 0.07f, zOut + 0.04f), new Vector3(0.14f, 0.04f, 0.14f), outMat);
+                    tipOut.transform.localRotation = Quaternion.Euler(0f, 45f, 0f);
+                }
+            }
+
+            // Visível imediatamente no ghost; nos móveis colocados começa oculto e acende somente quando IsBuildMode == true!
+            portRoot.SetActive(isGhostPreview);
+            result.PortIndicatorRoot = portRoot;
         }
 
         static bool TryInstantiateBlenderModel(
@@ -465,6 +811,13 @@ namespace JogoIncremental
                 BasementItemKind.TvStand => "Art/Models/TvRetro_LoFi",
                 BasementItemKind.CarbonFilter => "Art/Models/FiltroCarvao_LoFi",
                 BasementItemKind.LoFiRadio => "Art/Models/RadioLoFi_LoFi",
+                BasementItemKind.ConveyorStraight => "Art/Models/EsteiraRoletes_LoFi",
+                BasementItemKind.ConveyorCorner => "Art/Models/EsteiraCurva_LoFi",
+                BasementItemKind.HopperPuller => "Art/Models/FunilPuxador_LoFi",
+                BasementItemKind.CopperDripper => "Art/Models/GotejadorCobre_LoFi",
+                BasementItemKind.BasicFan => "Art/Models/VentiladorSimples_LoFi",
+                BasementItemKind.IndustrialExhaust => "Art/Models/ExaustorIndustrial_LoFi",
+                BasementItemKind.BreakerBox => "Art/Models/QuadroDisjuntor_LoFi",
                 _ => null,
             };
 
@@ -475,10 +828,13 @@ namespace JogoIncremental
             if (prefab == null)
                 return false;
 
-            GameObject instance = Object.Instantiate(prefab, parent, false);
+            GameObject instance = UnityEngine.Object.Instantiate(prefab, parent, false);
             instance.name = "BlenderModel_" + kind;
             instance.transform.localPosition = Vector3.zero;
             instance.transform.localRotation = Quaternion.identity;
+
+            if (!isGhostPreview)
+                ApplyUrpGlassAndLiquidTransparency(instance);
 
             Renderer[] renderers = instance.GetComponentsInChildren<Renderer>(true);
             for (int i = 0; i < renderers.Length; i++)
@@ -494,12 +850,43 @@ namespace JogoIncremental
                 result.AllRenderers.Add(r);
             }
 
-            // Luminária UV não recebe collider para o clique passar direto para o Vaso embaixo!
-            if (addClickCollider && kind != BasementItemKind.UvGrowLamp)
+            // Esteiras baixas NÃO recebem colisor bloqueante (avatar caminha por cima), apenas trigger fino para clique no Modo Construção!
+            bool isWalkOverConveyor = kind == BasementItemKind.ConveyorStraight || kind == BasementItemKind.ConveyorCorner;
+            if (isWalkOverConveyor)
             {
+                Collider[] existingCols = instance.GetComponentsInChildren<Collider>(true);
+                for (int c = 0; c < existingCols.Length; c++)
+                {
+                    if (Application.isPlaying)
+                        UnityEngine.Object.Destroy(existingCols[c]);
+                    else
+                        UnityEngine.Object.DestroyImmediate(existingCols[c]);
+                }
+
+                if (addClickCollider)
+                {
+                    var triggerBox = instance.AddComponent<BoxCollider>();
+                    triggerBox.isTrigger = true;
+                    triggerBox.center = new Vector3(0f, 0.08f, 0f);
+                    triggerBox.size = new Vector3(0.92f, 0.16f, 0.92f);
+                }
+            }
+            else if (addClickCollider && kind != BasementItemKind.UvGrowLamp)
+            {
+                // Luminária UV não recebe collider para o clique passar direto para o Vaso embaixo!
                 var box = instance.AddComponent<BoxCollider>();
                 BasementItemSpec spec = BasementCatalog.GetSpec(kind);
-                float h = kind == BasementItemKind.ClayPot ? 0.48f : (kind == BasementItemKind.StorageShelf ? 1.48f : 0.96f);
+                float h = kind switch
+                {
+                    BasementItemKind.ClayPot => 0.48f,
+                    BasementItemKind.StorageShelf => 1.48f,
+                    BasementItemKind.IndustrialExhaust => 1.18f,
+                    BasementItemKind.BasicFan => 1.05f,
+                    BasementItemKind.HopperPuller => 0.85f,
+                    BasementItemKind.CopperDripper => 0.65f,
+                    BasementItemKind.BreakerBox => 0.56f,
+                    _ => 0.96f,
+                };
                 box.center = new Vector3(0f, h * 0.5f, 0f);
                 box.size = new Vector3(spec.BaseWidth * 0.88f, h, spec.BaseDepth * 0.82f);
             }
