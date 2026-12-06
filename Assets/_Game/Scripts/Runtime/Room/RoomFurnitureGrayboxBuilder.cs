@@ -58,7 +58,6 @@ namespace JogoIncremental
                     Material clayDark = LoFiMaterialPalette.GetLit("RoomClayRim", new Color(0.56f, 0.29f, 0.19f), 0.22f);
                     Material soil = LoFiMaterialPalette.GetLit("RoomPotSoil", new Color(0.22f, 0.15f, 0.10f), 0.10f);
                     Material green = LoFiMaterialPalette.GetLit("RoomPlantFoliage", new Color(0.34f, 0.74f, 0.38f), 0.32f);
-                    Material bud = LoFiMaterialPalette.GetLit("RoomPlantBud", new Color(0.48f, 0.86f, 0.44f), 0.38f, 0.05f, new Color(0.10f, 0.28f, 0.12f));
 
                     // Base de pratinho + corpo do vaso + borda saliente + terra recuada
                     AddPrim(PrimitiveType.Cylinder, "PotSaucer", new Vector3(0f, 0.03f, 0f), new Vector3(0.64f, 0.03f, 0.64f), clayDark);
@@ -68,24 +67,31 @@ namespace JogoIncremental
 
                     if (!isGhostPreview)
                     {
-                        // Planta composta (caule + 4 folhas cruzadas + copa florida) escalável pelo crescimento!
+                        // Planta composta (caule + 4 folhas palmeadas de cannabis + cola floral detalhada) escalável pelo crescimento!
                         var plantRoot = new GameObject("PlantFoliageRoot").transform;
                         plantRoot.SetParent(parent, false);
                         plantRoot.localPosition = new Vector3(0f, 0.46f, 0f);
                         plantRoot.localScale = Vector3.one * 0.01f;
 
                         LoFiMaterialPalette.CreateStyledPrimitive(PrimitiveType.Cylinder, "Stem", plantRoot,
-                            new Vector3(0f, 0.26f, 0f), new Vector3(0.08f, 0.26f, 0.08f), green);
+                            new Vector3(0f, 0.26f, 0f), new Vector3(0.065f, 0.26f, 0.065f), green);
                         for (int i = 0; i < 4; i++)
                         {
                             float yaw = i * 90f + 45f;
-                            GameObject leaf = LoFiMaterialPalette.CreateStyledPrimitive(PrimitiveType.Cube, "Leaf_" + i, plantRoot,
-                                Quaternion.Euler(0f, yaw, 0f) * new Vector3(0f, 0.34f, 0.20f),
-                                new Vector3(0.14f, 0.04f, 0.34f), green);
-                            leaf.transform.localRotation = Quaternion.Euler(24f, yaw, 0f);
+                            CannabisBudVisualBuilder.CreateCannabisFanLeaf(
+                                "FanLeaf_" + i,
+                                plantRoot,
+                                new Vector3(0f, 0.28f + (i % 2) * 0.07f, 0f),
+                                new Vector3(16f, yaw, 0f),
+                                0.34f,
+                                green);
                         }
-                        LoFiMaterialPalette.CreateStyledPrimitive(PrimitiveType.Sphere, "TopCola", plantRoot,
-                            new Vector3(0f, 0.56f, 0f), new Vector3(0.28f, 0.34f, 0.28f), bud);
+                        CannabisBudVisualBuilder.CreateDetailedBud(
+                            "TopCola",
+                            plantRoot,
+                            new Vector3(0f, 0.56f, 0f),
+                            uniformScale: 0.28f,
+                            variantSeed: instanceId);
 
                         plantRoot.gameObject.SetActive(false);
                         result.PlantDynamicVisual = plantRoot;
@@ -144,7 +150,6 @@ namespace JogoIncremental
                     Material wood = LoFiMaterialPalette.GetLit("CureFrameWood", new Color(0.48f, 0.33f, 0.21f), 0.28f);
                     Material brass = LoFiMaterialPalette.GetLit("CureRodBrass", new Color(0.82f, 0.66f, 0.30f), 0.65f, 0.6f);
                     Material fanMat = LoFiMaterialPalette.GetLit("CureFanSteel", new Color(0.28f, 0.32f, 0.38f), 0.5f, 0.5f);
-                    Material driedBud = LoFiMaterialPalette.GetLit("CureHangingBud", new Color(0.42f, 0.64f, 0.34f), 0.25f);
 
                     // Base de madeira + 2 colunas laterais em cavalete + barra superior de latão + 3 ramos pendurados + mini-ventilador
                     AddPrim(PrimitiveType.Cube, "RackBase", new Vector3(0f, 0.06f, 0f), new Vector3(1.76f, 0.12f, 0.68f), wood, keepCollider: true);
@@ -154,7 +159,15 @@ namespace JogoIncremental
                     AddPrim(PrimitiveType.Cylinder, "BrassRod", new Vector3(0f, 1.18f, 0f), new Vector3(0.045f, 0.76f, 0.045f), brass, euler: new Vector3(0f, 0f, 90f));
                     for (int i = -1; i <= 1; i++)
                     {
-                        AddPrim(PrimitiveType.Capsule, "DrySprig_" + (i + 1), new Vector3(i * 0.42f, 0.92f, 0f), new Vector3(0.16f, 0.20f, 0.16f), driedBud);
+                        Transform sprig = CannabisBudVisualBuilder.CreateDetailedBud(
+                            "DrySprig_" + (i + 1),
+                            parent,
+                            new Vector3(i * 0.42f, 0.94f, 0f),
+                            uniformScale: 0.22f,
+                            variantSeed: i + 2,
+                            overrideAllMaterial: isGhostPreview ? ghostOverrideMaterial : null);
+                        sprig.localRotation = Quaternion.Euler(180f, i * 28f, 0f);
+                        result.AllRenderers.AddRange(sprig.GetComponentsInChildren<Renderer>());
                     }
                     AddPrim(PrimitiveType.Cylinder, "SideAirFan", new Vector3(0.60f, 0.30f, 0f), new Vector3(0.32f, 0.14f, 0.32f), fanMat, euler: new Vector3(0f, 0f, 90f));
                     break;

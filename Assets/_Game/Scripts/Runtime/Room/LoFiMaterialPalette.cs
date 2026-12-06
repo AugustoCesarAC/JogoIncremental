@@ -63,6 +63,34 @@ namespace JogoIncremental
             return mat;
         }
 
+        public static Material GetTransparentLit(string key, Color albedoWithAlpha, float smoothness = 0.88f, float metallic = 0.02f)
+        {
+            string fullKey = "Trans_" + key;
+            if (Cache.TryGetValue(fullKey, out Material existing) && existing != null)
+                return existing;
+
+            Material refMat = Resources.Load<Material>("Shaders/Ref_UrpLitTransparent");
+            Material mat = refMat != null
+                ? new Material(refMat) { name = "LoFi_" + fullKey }
+                : new Material(ResolveUrpLitShader()) { name = "LoFi_" + fullKey };
+
+            ApplyLitProperties(mat, albedoWithAlpha, smoothness, metallic, null);
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.SetOverrideTag("RenderType", "Transparent");
+            if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+            if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 0f);
+            if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            if (mat.HasProperty("_SrcBlendAlpha")) mat.SetFloat("_SrcBlendAlpha", (float)UnityEngine.Rendering.BlendMode.One);
+            if (mat.HasProperty("_DstBlendAlpha")) mat.SetFloat("_DstBlendAlpha", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 0f);
+            if (mat.HasProperty("_Cull")) mat.SetFloat("_Cull", 0f);
+            mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+
+            Cache[fullKey] = mat;
+            return mat;
+        }
+
         public static Material CreateCutawayWallMaterial(string name, Color wallColor)
         {
             var mat = new Material(ResolveCutawayShader())

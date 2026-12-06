@@ -90,11 +90,12 @@ namespace JogoIncremental
         Transform _pipetteBulb;
         Transform _harmonicRing;
         Renderer _harmonicRingRenderer;
-        Renderer _infuserBudRenderer;
+        readonly List<Renderer> _infuserBudRenderers = new List<Renderer>();
         readonly List<Renderer> _infuserDropLamps = new List<Renderer>();
         float _pipetteSqueeze01;
         readonly List<Transform> _packBuds = new List<Transform>();
         readonly List<Vector3> _packBudHomePositions = new List<Vector3>();
+        readonly List<Quaternion> _packBudHomeRotations = new List<Quaternion>();
         readonly List<bool> _packBudUsed = new List<bool>();
         int _draggedBudIdx = -1;
         int _fallingBudIdx = -1;
@@ -105,6 +106,8 @@ namespace JogoIncremental
         float _packAccumulatedScore;
         Transform _zipSliderKnob;
         Transform _zipTopSealBar;
+        Transform _zipSealedProgressBar;
+        Transform _pouchFrontWallPivot;
         Transform _pouchBody;
         Transform _packOutputTray;
         readonly List<Transform> _alleyBills = new List<Transform>();
@@ -254,7 +257,7 @@ namespace JogoIncremental
                     SetupTerpeneInfuserScene();
                     break;
                 case ModalMiniGameMode.PackingBench:
-                    SetStageCameraPose(new Vector3(0f, 1.86f, -1.48f), pitchDeg: 47f, fovDeg: 35f);
+                    SetStageCameraPose(new Vector3(0f, 1.18f, -1.96f), pitchDeg: 26f, fovDeg: 33f);
                     SetupPackingBenchScene();
                     break;
                 case ModalMiniGameMode.AlleyHandoff:
@@ -945,12 +948,25 @@ namespace JogoIncremental
             _turntablePlantRoot.SetParent(_propsRoot, false);
             _turntablePlantRoot.localPosition = new Vector3(0f, 0.42f, 0f);
 
-            Material stemMat = LoFiMaterialPalette.GetLit("MatureStem", new Color(0.24f, 0.52f, 0.26f), 0.28f);
-            Material colaMat = LoFiMaterialPalette.GetLit("MatureCola", new Color(0.38f, 0.76f, 0.42f), 0.35f, 0.05f, new Color(0.10f, 0.24f, 0.10f));
+            Material stemMat = LoFiMaterialPalette.GetLit("MatureStem", new Color(0.24f, 0.50f, 0.24f), 0.28f);
+            Material fanLeafMat = LoFiMaterialPalette.GetLit("MatureFanLeaf", new Color(0.22f, 0.54f, 0.24f), 0.28f);
 
             LoFiMaterialPalette.CreateStyledPrimitive(
                 PrimitiveType.Cylinder, "MainTrunk", _turntablePlantRoot,
-                new Vector3(0f, 0.24f, 0f), new Vector3(0.06f, 0.26f, 0.06f), stemMat);
+                new Vector3(0f, 0.26f, 0f), new Vector3(0.055f, 0.28f, 0.055f), stemMat);
+
+            // Folhas palmeadas de cannabis na base da planta madura
+            for (int f = 0; f < 4; f++)
+            {
+                float fYaw = f * 90f + 45f;
+                CannabisBudVisualBuilder.CreateCannabisFanLeaf(
+                    "HarvestFanLeaf_" + f,
+                    _turntablePlantRoot,
+                    new Vector3(0f, 0.14f + (f % 2) * 0.04f, 0f),
+                    new Vector3(18f, fYaw, 0f),
+                    0.34f,
+                    fanLeafMat);
+            }
 
             _harvestBranches.Clear();
             for (int i = 0; i < 4; i++)
@@ -960,11 +976,22 @@ namespace JogoIncremental
                 pivot.SetParent(_turntablePlantRoot, false);
                 pivot.localRotation = Quaternion.Euler(0f, angDeg, 0f);
 
-                GameObject bud = LoFiMaterialPalette.CreateStyledPrimitive(
-                    PrimitiveType.Capsule, "HarvestCola_" + i, pivot,
-                    new Vector3(0f, 0.28f + (i % 2) * 0.06f, -0.18f), new Vector3(0.13f, 0.14f, 0.13f), colaMat, keepCollider: true);
-                bud.transform.localRotation = Quaternion.Euler(-28f, 0f, 0f);
-                _harvestBranches.Add(bud.transform);
+                // Pequeno galho ligando o tronco à cola
+                GameObject twig = LoFiMaterialPalette.CreateStyledPrimitive(
+                    PrimitiveType.Cylinder, "Twig_" + i, pivot,
+                    new Vector3(0f, 0.23f + (i % 2) * 0.06f, -0.09f), new Vector3(0.025f, 0.10f, 0.025f), stemMat);
+                twig.transform.localRotation = Quaternion.Euler(-52f, 0f, 0f);
+
+                Transform bud = CannabisBudVisualBuilder.CreateDetailedBud(
+                    "HarvestCola_" + i,
+                    pivot,
+                    new Vector3(0f, 0.30f + (i % 2) * 0.06f, -0.17f),
+                    uniformScale: 0.175f,
+                    variantSeed: i,
+                    addCollider: true,
+                    colliderRadius: 0.85f);
+                bud.localRotation = Quaternion.Euler(-26f, 0f, 0f);
+                _harvestBranches.Add(bud);
             }
         }
 
@@ -1017,7 +1044,6 @@ namespace JogoIncremental
             CurrentHintKey = "modal.cure.hint";
 
             Material brassMat = LoFiMaterialPalette.GetLit("CureBrass", new Color(0.78f, 0.62f, 0.28f), 0.65f, 0.6f);
-            Material budMat = LoFiMaterialPalette.GetLit("CureBud", new Color(0.42f, 0.72f, 0.36f), 0.3f);
             Material zoneMat = LoFiMaterialPalette.GetLit("CureSweetZone", new Color(0.28f, 0.82f, 0.52f), 0.4f, 0.05f, new Color(0.08f, 0.28f, 0.14f));
 
             // Barra superior do varal
@@ -1030,10 +1056,16 @@ namespace JogoIncremental
             for (int i = 0; i < 3; i++)
             {
                 float x = -0.32f + i * 0.32f;
-                GameObject b = LoFiMaterialPalette.CreateStyledPrimitive(
-                    PrimitiveType.Capsule, "RawBranch_" + i, _propsRoot,
-                    new Vector3(x, 0.16f, -0.18f), new Vector3(0.13f, 0.16f, 0.13f), budMat, keepCollider: true);
-                _cureBranches.Add(b.transform);
+                Transform b = CannabisBudVisualBuilder.CreateDetailedBud(
+                    "RawBranch_" + i,
+                    _propsRoot,
+                    new Vector3(x, 0.14f, -0.18f),
+                    uniformScale: 0.175f,
+                    variantSeed: i + 1,
+                    addCollider: true,
+                    colliderRadius: 0.85f);
+                b.localRotation = Quaternion.Euler(78f, -15f + i * 18f, 0f);
+                _cureBranches.Add(b);
             }
 
             // Medidor linear de fluxo de ar + faixa verde [0.42..0.62]
@@ -1061,7 +1093,8 @@ namespace JogoIncremental
                     if (br != null && br.localPosition.y < 0.4f && hitMatches(hit.transform, br))
                     {
                         float x = -0.32f + i * 0.32f;
-                        br.localPosition = new Vector3(x, 0.64f, 0f);
+                        br.localPosition = new Vector3(x, 0.65f, 0f);
+                        br.localRotation = Quaternion.Euler(180f, i * 25f, 0f);
                         _cureState.HungHooksCount++;
                         _onMicroActionPulse?.Invoke();
                         break;
@@ -1104,21 +1137,27 @@ namespace JogoIncremental
             Material rimMat = LoFiMaterialPalette.GetLit("InfuserDishRim", new Color(0.68f, 0.50f, 0.24f), 0.65f, 0.55f);
             Material targetGreenMat = LoFiMaterialPalette.GetLit("InfuserTargetEmerald", new Color(0.22f, 0.94f, 0.56f), 0.6f, 0.1f, new Color(0.08f, 0.44f, 0.22f));
             Material pulseGoldMat = LoFiMaterialPalette.CreateUniqueLit("InfuserPulseGold", new Color(0.98f, 0.78f, 0.22f), 0.72f);
-            Material budMat = LoFiMaterialPalette.CreateUniqueLit("InfuserBudMat", new Color(0.36f, 0.74f, 0.38f), 0.34f);
             Material glassMat = LoFiMaterialPalette.GetLit("InfuserPipetteGlass", new Color(0.86f, 0.66f, 0.26f), 0.85f);
             Material rubberMat = LoFiMaterialPalette.GetLit("InfuserBulbRubber", new Color(0.22f, 0.22f, 0.28f), 0.25f);
 
-            // Prato de vidro escuro + aro de latão + broto curado no centro
+            // Prato de vidro escuro + aro de latão + broto orgânico detalhado no centro
             LoFiMaterialPalette.CreateStyledPrimitive(
                 PrimitiveType.Cylinder, "CrystalDish", _propsRoot,
                 new Vector3(0f, 0.10f, 0f), new Vector3(0.76f, 0.05f, 0.76f), dishMat);
             CreateMeshChild("DishBrassRim", _propsRoot, GetOrCreateHollowAnnulusMesh(), rimMat,
                 new Vector3(0f, 0.155f, 0f), new Vector3(0.39f, 0.024f, 0.39f));
 
-            GameObject budGo = LoFiMaterialPalette.CreateStyledPrimitive(
-                PrimitiveType.Sphere, "InfuserCenterBud", _propsRoot,
-                new Vector3(0f, 0.19f, 0f), new Vector3(0.16f, 0.13f, 0.16f), budMat);
-            _infuserBudRenderer = budGo.GetComponent<Renderer>();
+            _infuserBudRenderers.Clear();
+            Transform infuserBud = CannabisBudVisualBuilder.CreateDetailedBud(
+                "InfuserCenterBud",
+                _propsRoot,
+                new Vector3(0f, 0.21f, 0f),
+                uniformScale: 0.18f,
+                variantSeed: 2,
+                addCollider: false,
+                useUniqueCalyxMaterial: true,
+                tintableCalyxRenderers: _infuserBudRenderers);
+            infuserBud.localRotation = Quaternion.Euler(12f, 22f, -8f);
 
             // 2 ANÉIS OCOS 3D nítidos: Alvo Fixo Verde (r=0.22) + Pulso Dourado (r=0.09..0.34)
             CreateMeshChild("TargetEmeraldRing", _propsRoot, GetOrCreateHollowAnnulusMesh(), targetGreenMat,
@@ -1191,10 +1230,15 @@ namespace JogoIncremental
                     if (_infuserHits < _infuserDropLamps.Count && _infuserDropLamps[_infuserHits] != null)
                         _infuserDropLamps[_infuserHits].material.color = new Color(1.0f, 0.86f, 0.24f);
                     _infuserHits++;
-                    if (_infuserBudRenderer != null)
+                    if (_infuserBudRenderers.Count > 0)
                     {
                         float goldT = Mathf.Clamp01(_infuserHits / 3f);
-                        _infuserBudRenderer.material.color = Color.Lerp(new Color(0.36f, 0.74f, 0.38f), new Color(0.86f, 0.82f, 0.34f), goldT);
+                        Color targetCol = Color.Lerp(new Color(0.36f, 0.72f, 0.32f), new Color(0.88f, 0.80f, 0.28f), goldT);
+                        for (int r = 0; r < _infuserBudRenderers.Count; r++)
+                        {
+                            if (_infuserBudRenderers[r] != null)
+                                _infuserBudRenderers[r].material.color = targetCol;
+                        }
                     }
                 }
                 else
@@ -1209,13 +1253,14 @@ namespace JogoIncremental
         }
 
         // =====================================================================
-        // 6. MESA DE EMBALAGEM ESTILO SCHEDULE I (1 BROTO POR EMBALAGEM + BANDEJA LATERAL!)
+        // 6. MESA DE EMBALAGEM ESTILO SCHEDULE I (SAQUINHO TRANSLÚCIDO EM PÉ + BROTOS DETALHADOS!)
         // =====================================================================
         void SetupPackingBenchScene()
         {
             int budsCount = Mathf.Clamp(_requestedBudsOnTableCount, 1, 5);
             _zipState = new ZipPackStepState { TotalBudsOnTable = budsCount, RequiredBuds = 1 };
             _draggedBudIdx = -1;
+            _fallingBudIdx = -1;
             _isDraggingSealedPouch = false;
             _packAccumulatedScore = 0f;
             CurrentTitleKey = "modal.pack.title";
@@ -1223,43 +1268,78 @@ namespace JogoIncremental
 
             Material trayWoodMat = LoFiMaterialPalette.GetLit("PackTrayWood", new Color(0.18f, 0.14f, 0.11f), 0.35f);
             Material trayRimMat = LoFiMaterialPalette.GetLit("PackTrayBrass", new Color(0.76f, 0.56f, 0.28f), 0.58f, 0.45f);
-            Material budMat = LoFiMaterialPalette.GetLit("PackBud", new Color(0.38f, 0.78f, 0.42f), 0.34f, 0.04f, new Color(0.10f, 0.24f, 0.10f));
+            Material prepMat = LoFiMaterialPalette.GetLit("PackPrepMat", new Color(0.15f, 0.17f, 0.20f), 0.22f);
+            Material holderSteelMat = LoFiMaterialPalette.GetLit("PackHolderSteel", new Color(0.24f, 0.26f, 0.31f), 0.55f, 0.62f);
+
+            // Tapete de preparo à esquerda onde os brotos curados descansam prontos para pegar
+            LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Cube, "BudPrepMat", _propsRoot,
+                new Vector3(-0.56f, 0.006f, -0.02f), new Vector3(0.48f, 0.014f, 0.54f), prepMat);
+            LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Cube, "BudPrepTrim", _propsRoot,
+                new Vector3(-0.56f, 0.004f, -0.02f), new Vector3(0.51f, 0.010f, 0.57f), trayRimMat);
+
+            // Berço/suporte metálico baixo no centro da mesa que mantém o saquinho em pé!
+            LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Cube, "PouchCradleBase", _propsRoot,
+                new Vector3(-0.02f, 0.016f, -0.02f), new Vector3(0.42f, 0.032f, 0.22f), holderSteelMat);
+            LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Cube, "PouchCradleClipBack", _propsRoot,
+                new Vector3(-0.02f, 0.065f, 0.055f), new Vector3(0.38f, 0.095f, 0.024f), holderSteelMat);
+            LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Cube, "PouchCradleClipFront", _propsRoot,
+                new Vector3(-0.02f, 0.052f, -0.088f), new Vector3(0.38f, 0.068f, 0.020f), holderSteelMat);
 
             // Bandeja lateral direita na mesa onde os pacotes fechados vão ficando guardados!
             _packOutputTray = new GameObject("CompletedPacksOutputTray").transform;
             _packOutputTray.SetParent(_propsRoot, false);
-            _packOutputTray.localPosition = new Vector3(0.58f, 0.02f, 0.02f);
+            _packOutputTray.localPosition = new Vector3(0.58f, 0.015f, -0.01f);
 
             LoFiMaterialPalette.CreateStyledPrimitive(
                 PrimitiveType.Cube, "TrayBase", _packOutputTray,
-                Vector3.zero, new Vector3(0.50f, 0.03f, 0.62f), trayWoodMat);
+                Vector3.zero, new Vector3(0.48f, 0.026f, 0.56f), trayWoodMat);
             LoFiMaterialPalette.CreateStyledPrimitive(
                 PrimitiveType.Cube, "TrayRimL", _packOutputTray,
-                new Vector3(-0.24f, 0.035f, 0f), new Vector3(0.025f, 0.055f, 0.62f), trayRimMat);
+                new Vector3(-0.23f, 0.032f, 0f), new Vector3(0.024f, 0.052f, 0.56f), trayRimMat);
             LoFiMaterialPalette.CreateStyledPrimitive(
                 PrimitiveType.Cube, "TrayRimR", _packOutputTray,
-                new Vector3(0.24f, 0.035f, 0f), new Vector3(0.025f, 0.055f, 0.62f), trayRimMat);
+                new Vector3(0.23f, 0.032f, 0f), new Vector3(0.024f, 0.052f, 0.56f), trayRimMat);
             LoFiMaterialPalette.CreateStyledPrimitive(
                 PrimitiveType.Cube, "TrayRimBack", _packOutputTray,
-                new Vector3(0f, 0.035f, 0.30f), new Vector3(0.50f, 0.055f, 0.025f), trayRimMat);
+                new Vector3(0f, 0.032f, 0.27f), new Vector3(0.48f, 0.052f, 0.024f), trayRimMat);
             LoFiMaterialPalette.CreateStyledPrimitive(
                 PrimitiveType.Cube, "TrayRimFront", _packOutputTray,
-                new Vector3(0f, 0.035f, -0.30f), new Vector3(0.50f, 0.055f, 0.025f), trayRimMat);
+                new Vector3(0f, 0.032f, -0.27f), new Vector3(0.48f, 0.052f, 0.024f), trayRimMat);
 
-            // Brotos soltos espalhados na esquerda da mesa (1 broto para cada embalagem!)
+            // Brotos 3D orgânicos detalhados (cálices + folhinhas + pistilos laranja!) na esquerda da mesa
             _packBuds.Clear();
             _packBudHomePositions.Clear();
+            _packBudHomeRotations.Clear();
             _packBudUsed.Clear();
+            Vector3[] budSlots =
+            {
+                new Vector3(-0.66f, 0.088f, -0.13f),
+                new Vector3(-0.46f, 0.088f, -0.10f),
+                new Vector3(-0.57f, 0.088f, 0.09f),
+                new Vector3(-0.70f, 0.088f, 0.14f),
+                new Vector3(-0.42f, 0.088f, 0.15f),
+            };
             for (int i = 0; i < budsCount; i++)
             {
-                int col = i % 2;
-                int row = i / 2;
-                Vector3 homePos = new Vector3(-0.66f + col * 0.19f, 0.085f, -0.18f + row * 0.18f);
-                GameObject b = LoFiMaterialPalette.CreateStyledPrimitive(
-                    PrimitiveType.Sphere, "LooseBud_" + i, _propsRoot,
-                    homePos, new Vector3(0.155f, 0.125f, 0.155f), budMat, keepCollider: true);
-                _packBuds.Add(b.transform);
+                Vector3 homePos = budSlots[i % budSlots.Length];
+                Quaternion homeRot = Quaternion.Euler(76f - (i % 2) * 14f, -24f + i * 38f, 18f - i * 16f);
+                Transform bud = CannabisBudVisualBuilder.CreateDetailedBud(
+                    "LooseBud_" + i,
+                    _propsRoot,
+                    homePos,
+                    uniformScale: 0.145f,
+                    variantSeed: i,
+                    addCollider: true,
+                    colliderRadius: 0.82f);
+                bud.localRotation = homeRot;
+                _packBuds.Add(bud);
                 _packBudHomePositions.Add(homePos);
+                _packBudHomeRotations.Add(homeRot);
                 _packBudUsed.Add(false);
             }
 
@@ -1268,39 +1348,115 @@ namespace JogoIncremental
 
         void SpawnFreshEmptyPouchInCenter()
         {
-            Material pouchMat = LoFiMaterialPalette.GetLit("PouchClear", new Color(0.62f, 0.78f, 0.88f), 0.78f);
-            Material trackMat = LoFiMaterialPalette.GetLit("ZipTrackDark", new Color(0.20f, 0.28f, 0.36f), 0.45f);
-            Material sliderMat = LoFiMaterialPalette.GetLit("ZipCyan", new Color(0.24f, 0.88f, 0.98f), 0.55f, 0.1f, new Color(0.08f, 0.38f, 0.48f));
+            // Plástico cristalino URP: parede traseira translúcida e janela frontal quase invisível para VER o broto lá dentro!
+            Material backFilmMat = LoFiMaterialPalette.GetTransparentLit("PouchBackFilmV2", new Color(0.76f, 0.89f, 0.98f, 0.24f), 0.85f);
+            Material frontFilmMat = LoFiMaterialPalette.GetTransparentLit("PouchFrontWindowV2", new Color(0.90f, 0.97f, 1.00f, 0.13f), 0.96f);
+            Material seamMat = LoFiMaterialPalette.GetTransparentLit("PouchCrimpedSeamV2", new Color(0.88f, 0.95f, 1.00f, 0.52f), 0.72f);
+            Material sheenMat = LoFiMaterialPalette.GetTransparentLit("PouchPlasticSheen", new Color(1.00f, 1.00f, 1.00f, 0.22f), 0.98f);
+            Material labelMat = LoFiMaterialPalette.GetLit("PouchCraftLabel", new Color(0.92f, 0.84f, 0.68f), 0.24f);
+            Material labelInkMat = LoFiMaterialPalette.GetLit("PouchLabelInk", new Color(0.24f, 0.56f, 0.30f), 0.25f);
+            Material trackRedLineMat = LoFiMaterialPalette.GetLit("ZipTrackRedStripe", new Color(0.88f, 0.30f, 0.28f), 0.55f);
+            Material trackMat = LoFiMaterialPalette.GetLit("ZipTrackGuideV2", new Color(0.18f, 0.66f, 0.86f), 0.65f, 0.08f, new Color(0.04f, 0.20f, 0.28f));
+            Material sealedBarMat = LoFiMaterialPalette.GetLit("ZipTrackSealed", new Color(0.24f, 0.88f, 0.58f), 0.62f, 0.05f, new Color(0.06f, 0.26f, 0.14f));
+            Material sliderMat = LoFiMaterialPalette.GetLit("ZipCyan", new Color(0.22f, 0.88f, 1.00f), 0.65f, 0.12f, new Color(0.08f, 0.36f, 0.48f));
+            Material mouthCavityMat = LoFiMaterialPalette.GetTransparentLit("PouchMouthShadow", new Color(0.06f, 0.08f, 0.11f, 0.62f), 0.15f);
 
             var pouchRoot = new GameObject("ZiplockPouch_" + (_zipState.CompletedPacksInTrayCount + 1)).transform;
             pouchRoot.SetParent(_propsRoot, false);
-            pouchRoot.localPosition = new Vector3(-0.04f, 0.22f, -0.02f);
-            pouchRoot.localRotation = Quaternion.Euler(-14f, 0f, 0f);
+            pouchRoot.localPosition = new Vector3(-0.02f, 0.27f, -0.02f);
+            pouchRoot.localRotation = Quaternion.Euler(0f, -8f, 0f);
             _pouchBody = pouchRoot;
 
+            // Collider invisível no corpo do saquinho para agarrar e levar à bandeja depois de fechado
+            var grabCol = pouchRoot.gameObject.AddComponent<BoxCollider>();
+            grabCol.center = new Vector3(0f, 0.02f, 0f);
+            grabCol.size = new Vector3(0.36f, 0.46f, 0.14f);
+
+            // Parede traseira translúcida + aba superior aberta para trás (+18°) + listra vermelha clássica de ziplock
             LoFiMaterialPalette.CreateStyledPrimitive(
-                PrimitiveType.Cube, "PouchPocket", _pouchBody,
-                Vector3.zero, new Vector3(0.34f, 0.38f, 0.08f), pouchMat, keepCollider: true);
+                PrimitiveType.Cube, "PouchBackWall", _pouchBody,
+                new Vector3(0f, -0.01f, 0.042f), new Vector3(0.34f, 0.41f, 0.004f), backFilmMat);
+            LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Cube, "PouchTopFlapBack", _pouchBody,
+                new Vector3(0f, 0.232f, 0.060f), new Vector3(0.34f, 0.068f, 0.004f), backFilmMat)
+                .transform.localRotation = Quaternion.Euler(18f, 0f, 0f);
+            LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Cube, "ZipBackRedStripe", _pouchBody,
+                new Vector3(0f, 0.198f, 0.042f), new Vector3(0.336f, 0.012f, 0.006f), trackRedLineMat);
 
+            // Fundo reforçado + costuras laterais finas (moldura selada térmica)
+            LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Cube, "PouchBottomGusset", _pouchBody,
+                new Vector3(0f, -0.215f, 0.002f), new Vector3(0.342f, 0.014f, 0.088f), seamMat);
+            LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Cube, "PouchSeamLeft", _pouchBody,
+                new Vector3(-0.168f, -0.01f, 0.008f), new Vector3(0.010f, 0.42f, 0.056f), seamMat);
+            LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Cube, "PouchSeamRight", _pouchBody,
+                new Vector3(0.168f, -0.01f, 0.008f), new Vector3(0.010f, 0.42f, 0.056f), seamMat);
+
+            // Sombra sutil interna no fundo da boca aberta (faz o olho ler imediatamente que o topo está ABERTO!)
+            LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Cube, "PouchOpenMouthCue", _pouchBody,
+                new Vector3(0f, 0.180f, 0.002f), new Vector3(0.312f, 0.012f, 0.082f), mouthCavityMat);
+
+            // Parede frontal cristalina articulada pela base: inclinada aberta em V (-15°) para mostrar a boca bem aberta!
+            _pouchFrontWallPivot = new GameObject("PouchFrontWallPivot").transform;
+            _pouchFrontWallPivot.SetParent(_pouchBody, false);
+            _pouchFrontWallPivot.localPosition = new Vector3(0f, -0.21f, -0.036f);
+            _pouchFrontWallPivot.localRotation = Quaternion.Euler(-15f, 0f, 0f);
+
+            LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Cube, "PouchFrontWindow", _pouchFrontWallPivot,
+                new Vector3(0f, 0.205f, 0f), new Vector3(0.336f, 0.41f, 0.004f), frontFilmMat);
+            // Reflexo diagonal sutil de celofane/plástico na frente
+            LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Cube, "PouchFrontSheen", _pouchFrontWallPivot,
+                new Vector3(-0.07f, 0.22f, -0.003f), new Vector3(0.028f, 0.30f, 0.002f), sheenMat)
+                .transform.localRotation = Quaternion.Euler(0f, 0f, -18f);
+            LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Cube, "PouchTopFlapFront", _pouchFrontWallPivot,
+                new Vector3(0f, 0.440f, -0.012f), new Vector3(0.336f, 0.062f, 0.004f), frontFilmMat)
+                .transform.localRotation = Quaternion.Euler(-20f, 0f, 0f);
+
+            // Pequena etiqueta artesanal Lo-Fi no canto inferior direito do plástico (deixa o centro 100% livre pro broto!)
+            LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Cube, "PouchFrontLabel", _pouchFrontWallPivot,
+                new Vector3(0.095f, 0.066f, -0.005f), new Vector3(0.106f, 0.062f, 0.004f), labelMat);
+            LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Cube, "PouchLabelStripe", _pouchFrontWallPivot,
+                new Vector3(0.095f, 0.066f, -0.008f), new Vector3(0.078f, 0.014f, 0.003f), labelInkMat);
+
+            // Trilho ciano do Ziplock na borda frontal + barra de selagem verde + puxador ergonômico
             _zipTopSealBar = LoFiMaterialPalette.CreateStyledPrimitive(
-                PrimitiveType.Cube, "ZipSealTrack", _pouchBody,
-                new Vector3(0f, 0.20f, 0f), new Vector3(0.35f, 0.035f, 0.09f), trackMat, keepCollider: true).transform;
+                PrimitiveType.Cube, "ZipSealTrack", _pouchFrontWallPivot,
+                new Vector3(0f, 0.408f, -0.004f), new Vector3(0.340f, 0.015f, 0.012f), trackMat).transform;
 
-            _zipSliderKnob = LoFiMaterialPalette.CreateStyledPrimitive(
-                PrimitiveType.Cube, "ZipSliderKnob", _pouchBody,
-                new Vector3(-0.155f, 0.205f, -0.045f), new Vector3(0.075f, 0.068f, 0.11f), sliderMat, keepCollider: true).transform;
+            _zipSealedProgressBar = LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Cube, "ZipSealedProgress", _pouchBody,
+                new Vector3(-0.168f, 0.198f, -0.044f), new Vector3(0.002f, 0.018f, 0.010f), sealedBarMat).transform;
+
+            _zipSliderKnob = new GameObject("ZipSliderKnob").transform;
+            _zipSliderKnob.SetParent(_pouchBody, false);
+            _zipSliderKnob.localPosition = new Vector3(-0.158f, 0.198f, -0.056f);
+            LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Cube, "ZipSliderTab", _zipSliderKnob,
+                Vector3.zero, new Vector3(0.062f, 0.052f, 0.044f), sliderMat, keepCollider: true);
+            LoFiMaterialPalette.CreateStyledPrimitive(
+                PrimitiveType.Cube, "ZipSliderGrip", _zipSliderKnob,
+                new Vector3(0f, 0f, -0.022f), new Vector3(0.022f, 0.036f, 0.012f), seamMat);
         }
 
         void TickPackingBench(Ray ray, Vector2 pointerUv, bool leftDown, bool leftHeld, bool leftUp, float dt)
         {
-            Plane tableDragPlane = new Plane(Vector3.up, _stageRoot.position + new Vector3(0f, 0.34f, 0f));
-            Plane verticalBudPlane = new Plane(Vector3.back, _stageRoot.position + new Vector3(0f, 0.24f, -0.02f));
+            Plane tableDragPlane = new Plane(Vector3.up, _stageRoot.position + new Vector3(0f, 0.26f, 0f));
+            Plane verticalBudPlane = new Plane(Vector3.back, _stageRoot.position + new Vector3(0f, 0.28f, -0.02f));
 
             // Bounce elástico sutil quando o broto cai dentro do saquinho!
             if (_pouchBounce01 > 0f && _pouchBody != null)
             {
                 _pouchBounce01 = Mathf.MoveTowards(_pouchBounce01, 0f, dt * 5.2f);
-                float squash = Mathf.Sin(_pouchBounce01 * Mathf.PI) * 0.12f;
+                float squash = Mathf.Sin(_pouchBounce01 * Mathf.PI) * 0.10f;
                 _pouchBody.localScale = new Vector3(1f + squash, 1f - squash, 1f + squash * 0.5f);
             }
 
@@ -1308,18 +1464,19 @@ namespace JogoIncremental
             if (_fallingBudIdx >= 0 && _fallingBudIdx < _packBuds.Count)
             {
                 Transform fallingBud = _packBuds[_fallingBudIdx];
-                _fallingBudVelY -= 7.2f * dt;
+                _fallingBudVelY -= 6.8f * dt;
                 Vector3 pos = fallingBud.localPosition;
                 pos.y += _fallingBudVelY * dt;
 
                 if (_fallingBudIntoPouch && _pouchBody != null)
                 {
                     Vector3 pouchPos = _pouchBody.localPosition;
-                    pos.x = Mathf.Lerp(pos.x, pouchPos.x, dt * 9f);
-                    pos.z = Mathf.Lerp(pos.z, pouchPos.z - 0.02f, dt * 9f);
+                    pos.x = Mathf.Lerp(pos.x, pouchPos.x, dt * 10f);
+                    pos.z = Mathf.Lerp(pos.z, pouchPos.z, dt * 10f);
                     fallingBud.localPosition = pos;
+                    fallingBud.localRotation = Quaternion.Slerp(fallingBud.localRotation, Quaternion.Euler(6f, 18f, -8f), dt * 8f);
 
-                    if (pos.y <= pouchPos.y - 0.02f)
+                    if (pos.y <= pouchPos.y - 0.05f)
                     {
                         if (StationMiniGameContract.TryDropSingleBudIntoPouch(ref _zipState))
                         {
@@ -1327,10 +1484,12 @@ namespace JogoIncremental
                             if (fallingBud.TryGetComponent(out Collider bc))
                                 bc.enabled = false;
                             fallingBud.SetParent(_pouchBody, worldPositionStays: false);
-                            fallingBud.localPosition = new Vector3(0f, -0.05f, -0.045f);
-                            fallingBud.localScale = new Vector3(0.145f, 0.125f, 0.09f);
+                            // Fica bem no meio entre a parede traseira e a janela frontal translúcida!
+                            fallingBud.localPosition = new Vector3(0f, -0.055f, 0.0f);
+                            fallingBud.localRotation = Quaternion.Euler(4f, 16f, -6f);
+                            fallingBud.localScale = Vector3.one * 0.145f;
                             _pouchBounce01 = 1f;
-                            SpawnBurstParticle(_pouchBody.position, new Color(0.42f, 0.88f, 0.48f));
+                            SpawnBurstParticle(_pouchBody.position + Vector3.up * 0.10f, new Color(0.42f, 0.88f, 0.48f));
                             _onMicroActionPulse?.Invoke();
                             CurrentHintKey = "modal.pack.hint_zip";
                         }
@@ -1343,16 +1502,18 @@ namespace JogoIncremental
                     pos.x = Mathf.Lerp(pos.x, home.x, dt * 6f);
                     pos.z = Mathf.Lerp(pos.z, home.z, dt * 6f);
                     fallingBud.localPosition = pos;
+                    fallingBud.localRotation = Quaternion.Slerp(fallingBud.localRotation, _packBudHomeRotations[_fallingBudIdx], dt * 8f);
                     if (pos.y <= home.y)
                     {
                         fallingBud.localPosition = home;
+                        fallingBud.localRotation = _packBudHomeRotations[_fallingBudIdx];
                         _fallingBudIdx = -1;
                     }
                 }
                 return;
             }
 
-            // 1º PASSO: Segurar 1 broto da mesa, levantar/arrastar acima da boca da embalagem e SOLTAR para cair naturalmente!
+            // 1º PASSO: Segurar 1 broto da mesa, levantar/arrastar acima da boca aberta do saquinho e SOLTAR para cair!
             if (!_zipState.AllBudsLoaded)
             {
                 CurrentHintKey = "modal.pack.hint";
@@ -1380,19 +1541,20 @@ namespace JogoIncremental
                     {
                         Vector3 pt = _stageRoot.InverseTransformPoint(ray.GetPoint(enter));
                         pt.x = Mathf.Clamp(pt.x, -0.82f, 0.45f);
-                        pt.y = Mathf.Clamp(pt.y, 0.14f, 0.96f);
+                        pt.y = Mathf.Clamp(pt.y, 0.12f, 0.88f);
                         draggedBud.localPosition = Vector3.Lerp(draggedBud.localPosition, new Vector3(pt.x, pt.y, -0.02f), dt * 20f);
+                        draggedBud.localRotation = Quaternion.Slerp(draggedBud.localRotation, Quaternion.Euler(8f, 18f, -6f), dt * 12f);
                     }
 
                     if (leftUp || !leftHeld)
                     {
-                        // Se soltou em qualquer altura acima da coluna da boca da embalagem, CAI NATURALMENTE lá dentro!
+                        // Se soltou em qualquer altura acima da coluna da boca do saquinho, CAI NATURALMENTE lá dentro!
                         bool alignedWithPouch = _pouchBody != null
                                                 && Mathf.Abs(draggedBud.localPosition.x - _pouchBody.localPosition.x) <= 0.30f
-                                                && draggedBud.localPosition.y >= _pouchBody.localPosition.y - 0.06f;
+                                                && draggedBud.localPosition.y >= _pouchBody.localPosition.y - 0.04f;
 
                         _fallingBudIdx = _draggedBudIdx;
-                        _fallingBudVelY = -0.30f;
+                        _fallingBudVelY = -0.25f;
                         _fallingBudIntoPouch = alignedWithPouch;
                         _draggedBudIdx = -1;
                     }
@@ -1400,23 +1562,34 @@ namespace JogoIncremental
                 return;
             }
 
-            // 2º PASSO: Fechar o Ziplock da embalagem atual!
+            // 2º PASSO: Fechar o Ziplock da embalagem atual (fecha a boca em V e preenche a selagem verde!)
             if (!_zipState.IsSealed)
             {
                 CurrentHintKey = "modal.pack.hint_zip";
                 if (leftHeld)
                 {
-                    float mapped01 = Mathf.InverseLerp(0.36f, 0.58f, pointerUv.x);
+                    float mapped01 = Mathf.InverseLerp(0.36f, 0.60f, pointerUv.x);
                     StationMiniGameContract.StepZipSlider(ref _zipState, mapped01);
+                    float z01 = _zipState.ZipProgress01;
                     if (_zipSliderKnob != null)
-                        _zipSliderKnob.localPosition = new Vector3(Mathf.Lerp(-0.155f, 0.155f, _zipState.ZipProgress01), 0.205f, -0.045f);
+                        _zipSliderKnob.localPosition = new Vector3(Mathf.Lerp(-0.158f, 0.158f, z01), 0.200f, -0.042f);
+                    if (_zipSealedProgressBar != null)
+                    {
+                        float barW = Mathf.Max(0.004f, 0.336f * z01);
+                        _zipSealedProgressBar.localScale = new Vector3(barW, 0.022f, 0.012f);
+                        _zipSealedProgressBar.localPosition = new Vector3(-0.168f + barW * 0.5f, 0.198f, -0.032f);
+                    }
+                    if (_pouchFrontWallPivot != null)
+                        _pouchFrontWallPivot.localRotation = Quaternion.Euler(Mathf.Lerp(-15f, -1.2f, z01), 0f, 0f);
                 }
 
                 CurrentLiveAccuracy01 = StationMiniGameContract.EvaluateZipPackScore01(in _zipState);
                 if (_zipState.IsSealed)
                 {
+                    if (_pouchFrontWallPivot != null)
+                        _pouchFrontWallPivot.localRotation = Quaternion.Euler(-1.2f, 0f, 0f);
                     if (_zipTopSealBar != null && _zipTopSealBar.TryGetComponent(out Renderer tr))
-                        tr.material = LoFiMaterialPalette.GetLit("ZipTrackSealed", new Color(0.24f, 0.86f, 0.62f), 0.6f);
+                        tr.material = LoFiMaterialPalette.GetLit("ZipTrackSealed", new Color(0.24f, 0.88f, 0.58f), 0.62f);
                     _onMicroActionPulse?.Invoke();
                     CurrentHintKey = "modal.pack.hint_toss";
                 }
@@ -1439,7 +1612,7 @@ namespace JogoIncremental
                 {
                     Vector3 pt = _stageRoot.InverseTransformPoint(ray.GetPoint(enter));
                     pt.x = Mathf.Clamp(pt.x, -0.35f, 0.78f);
-                    pt.z = Mathf.Clamp(pt.z, -0.26f, 0.26f);
+                    pt.z = Mathf.Clamp(pt.z, -0.24f, 0.24f);
                     _pouchBody.localPosition = Vector3.Lerp(_pouchBody.localPosition, new Vector3(pt.x, 0.28f, pt.z), dt * 20f);
                 }
 
@@ -1453,17 +1626,17 @@ namespace JogoIncremental
                         _onSinglePackCompleted?.Invoke(packScore01);
                         _onMicroActionPulse?.Invoke();
 
-                        // Estaciona o pacote fechado (com seu broto dentro!) empilhado na bandeja da direita!
+                        // Estaciona o pacote fechado (com seu broto detalhado visível dentro!) empilhado na bandeja da direita!
                         Collider[] cols = _pouchBody.GetComponentsInChildren<Collider>();
                         for (int c = 0; c < cols.Length; c++)
                             cols[c].enabled = false;
 
                         int stackIdx = _zipState.CompletedPacksInTrayCount - 1;
-                        float stackX = 0.52f + (stackIdx % 2) * 0.11f;
-                        float stackY = 0.075f + stackIdx * 0.052f;
-                        float stackZ = -0.10f + (stackIdx % 3) * 0.10f;
+                        float stackX = 0.56f + (stackIdx % 2) * 0.07f;
+                        float stackY = 0.085f + stackIdx * 0.068f;
+                        float stackZ = -0.08f + (stackIdx % 3) * 0.08f;
                         _pouchBody.localPosition = new Vector3(stackX, stackY, stackZ);
-                        _pouchBody.localRotation = Quaternion.Euler(78f, -8f + (stackIdx % 3) * 8f, 0f);
+                        _pouchBody.localRotation = Quaternion.Euler(82f, -10f + (stackIdx % 3) * 9f, 0f);
                         SpawnBurstParticle(_pouchBody.position, new Color(0.32f, 0.92f, 0.72f));
 
                         if (_zipState.IsComplete)
@@ -1473,14 +1646,14 @@ namespace JogoIncremental
                         }
                         else
                         {
-                            // Aparece imediatamente uma NOVA embalagem vazia no centro para o próximo broto!
+                            // Aparece imediatamente uma NOVA embalagem vazia no suporte central para o próximo broto!
                             SpawnFreshEmptyPouchInCenter();
                             CurrentHintKey = "modal.pack.hint";
                         }
                     }
                     else
                     {
-                        _pouchBody.localPosition = new Vector3(-0.04f, 0.22f, -0.02f);
+                        _pouchBody.localPosition = new Vector3(-0.02f, 0.27f, -0.02f);
                     }
                 }
             }
@@ -1864,8 +2037,12 @@ namespace JogoIncremental
             _cureBranches.Clear();
             _packBuds.Clear();
             _packBudHomePositions.Clear();
+            _packBudHomeRotations.Clear();
             _packBudUsed.Clear();
+            _infuserBudRenderers.Clear();
             _infuserDropLamps.Clear();
+            _pouchFrontWallPivot = null;
+            _zipSealedProgressBar = null;
             _alleyBills.Clear();
 
             if (_propsRoot == null)
